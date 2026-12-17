@@ -179,6 +179,8 @@
     svg.appendChild(g);
     polyPath(g, A.poly, "#555", "none");
     if (A.show16) A.reg16.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_16[i], S.rot.c16, "#6a5acd"));
+    if (A.show16) drawElementRing(svg, g, A.c, S.rot.c16);
+    if (A.show16 && $("chkPadas").checked && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
     if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_12[i], S.rot.c12, "#d08a1e"));
     const m = document.createElementNS(NS, "circle");
     m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
@@ -190,6 +192,59 @@
       m.addEventListener("pointermove", move); m.addEventListener("pointerup", up);
     });
     g.parentNode.appendChild(m);
+  }
+  // ---- Element ring (owner image, 17 Dec 2026): thin outer band per zone, outside the zone labels ----
+  const RING_IN = 186, RING_OUT = 194;
+  function ringDefs(svg) {
+    const d = document.createElementNS(NS, "defs");
+    const pat = document.createElementNS(NS, "pattern");
+    pat.setAttribute("id", "hatch-water"); pat.setAttribute("patternUnits", "userSpaceOnUse");
+    pat.setAttribute("width", "5"); pat.setAttribute("height", "5"); pat.setAttribute("patternTransform", "rotate(45)");
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "5"); bg.setAttribute("height", "5");
+    bg.setAttribute("fill", SUMV_ZONES.ELEMENT_COLOURS.water.hex);
+    const ln = document.createElementNS(NS, "line"); ln.setAttribute("x1", "0"); ln.setAttribute("y1", "0");
+    ln.setAttribute("x2", "0"); ln.setAttribute("y2", "5"); ln.setAttribute("stroke", "#fff"); ln.setAttribute("stroke-width", "1.6");
+    pat.appendChild(bg); pat.appendChild(ln); d.appendChild(pat); svg.appendChild(d);
+  }
+  function arcPoint(c, r, deg) { const a = deg * Math.PI / 180; return { x: c.x + r * Math.sin(a), y: c.y - r * Math.cos(a) }; }
+  function bandPath(c, r1, r2, a0, a1) {
+    const p1 = arcPoint(c, r2, a0), p2 = arcPoint(c, r2, a1), p3 = arcPoint(c, r1, a1), p4 = arcPoint(c, r1, a0);
+    return `M${p1.x},${p1.y} A${r2},${r2} 0 0 1 ${p2.x},${p2.y} L${p3.x},${p3.y} A${r1},${r1} 0 0 0 ${p4.x},${p4.y} Z`;
+  }
+  function drawElementRing(svg, g, c, rot) {
+    ringDefs(svg);
+    const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "element-ring");
+    SUMV_ZONES.ZONES_16.forEach(z => {
+      if (!z.element) return;                       // no colour in the image: nothing drawn
+      const half = z.width / 2, col = SUMV_ZONES.ELEMENT_COLOURS[z.element];
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", bandPath(c, RING_IN, RING_OUT, z.centre + rot - half, z.centre + rot + half));
+      p.setAttribute("fill", col.hatched ? "url(#hatch-water)" : col.hex);
+      p.setAttribute("stroke", "#fff"); p.setAttribute("stroke-width", "0.6");
+      p.setAttribute("data-ring", "element"); p.setAttribute("data-element", z.element);
+      const t = document.createElementNS(NS, "title"); t.textContent = `${z.name}: ${col.name} = ${z.element} (to confirm)`;
+      p.appendChild(t); grp.appendChild(p);
+    });
+    g.appendChild(grp);
+  }
+  // ---- Pada ring (optional, off by default): 32 pada = 4 sides x 8, labelled N1..N8, E1..E8, S1..S8, W1..W8 ----
+  function drawPadaRing(g, c, rot) {
+    const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "pada-ring");
+    const sides = [["N", -45], ["E", 45], ["S", 135], ["W", 225]];
+    sides.forEach(([lab, start]) => {
+      for (let k = 0; k < 8; k++) {
+        const a0 = start + k * 11.25 + rot, a1 = a0 + 11.25, mid = a0 + 5.6;
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", bandPath(c, 150, 166, a0, a1));
+        p.setAttribute("fill", "none"); p.setAttribute("stroke", "#8a93a3"); p.setAttribute("stroke-width", "0.5");
+        grp.appendChild(p);
+        const q = arcPoint(c, 158, mid), t = document.createElementNS(NS, "text");
+        t.setAttribute("x", q.x); t.setAttribute("y", q.y + 2.5); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", "6"); t.setAttribute("fill", "#5b6475"); t.textContent = lab + (k + 1);
+        grp.appendChild(t);
+      }
+    });
+    g.appendChild(grp);
   }
   function polyPath(g, poly, stroke, fill) {
     if (!poly.length) return;
@@ -248,7 +303,14 @@
       const cl = SUMV_CORE.classify(r.area, s);
       const sym = cl.colour === "green" ? "\u25B2 green" : cl.colour === "red" ? "\u25BC red" : "\u25CF grey";
       const li = document.createElement("li");
-      li.textContent = `${r.name}: ${shs[i].toFixed(1)}% ${sym}${cl.borderline ? " (borderline)" : ""}`;
+      const zc = SUMV_ZONES.ZONES_16.find(z => z.name === r.name) || {};
+      if (zc.elementColour) {
+        const chip = document.createElement("span"); chip.className = "chip-el";
+        chip.style.background = SUMV_ZONES.ELEMENT_COLOURS[zc.element].hex;
+        chip.title = `${zc.elementColour} = ${zc.element} (to confirm)`;
+        li.appendChild(chip);
+      }
+      li.appendChild(document.createTextNode(` ${r.name}: ${shs[i].toFixed(1)}% ${sym}${cl.borderline ? " (borderline)" : ""}`));
       tbl.appendChild(li);
     });
     wrap.appendChild(tbl);
@@ -317,6 +379,7 @@
     if (k === "map") drawEditor(); else render();
   });
   $("chkCommon").addEventListener("change", render);
+  $("chkPadas").addEventListener("change", render);
   $("chk16").addEventListener("change", render);
   $("chk12").addEventListener("change", render);
   if (FEATURE_OBJECTS) { /* objects are a later release; not reachable in this build */ }

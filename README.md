@@ -11,6 +11,9 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 ## Run tests
 `npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright; not run yet).
 
+## Element mapping (owner image, 17 Dec 2026)
+Element mapping read from owner image 17 Dec 2026, owner to confirm. Data is in `zones.js` (ZONES_16: `element`, `elementColour`). Blue = water (hatched), green = air, red = fire, yellow = earth. Uncoloured in the image: S, WSW, W, WNW, NW. NE is not named in the owner's reading: stored as null and flagged uncertain. The 12-zone chakra has no element colours.
+
 ## Scope note
 Objects (add, move, place) are a LATER release. The button is hidden in this build.
 

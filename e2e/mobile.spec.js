@@ -66,6 +66,22 @@ for (const [w, h] of SIZES) {
       await expect(page.locator(".zone-list li").first()).toContainText("%");
     });
 
+    test("element ring draws 10 coloured segments; legend is visible; padas toggle adds 32 labels", async ({ page }) => {
+      await page.goto(URL);
+      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
+      await page.evaluate(() => document.getElementById("ok-plan").click());
+      await page.locator("#chk16").check({ force: true });
+      // 16 zones minus 6 uncoloured = 10 coloured ring segments
+      await expect(page.locator('[data-ring="element"]')).toHaveCount(10);
+      await expect(page.locator("#legend")).toBeVisible();
+      await expect(page.locator("#legend")).toContainText("Ring = element, bars = above/below average");
+      await expect(page.locator('[data-testid="pada-ring"]')).toHaveCount(0);
+      await page.locator("#chkPadas").check({ force: true });
+      if ((await page.locator("#plan-pane").evaluate(el => el.clientWidth)) >= 300) {
+        await expect(page.locator('[data-testid="pada-ring"] text')).toHaveCount(32);
+      }
+    });
+
     test("no text is cut off horizontally", async ({ page }) => {
       await page.goto(URL);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

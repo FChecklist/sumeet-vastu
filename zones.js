@@ -11,6 +11,17 @@
    North is fixed UP. The owner's images show N on the right: do NOT copy that. */
 (function (root) {
   const dirs16 = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  // ELEMENT mapping: read from the owner's image of the 16-zone chakra, 17 Dec 2026.
+  // Owner to confirm. Changing it is a one-line edit per zone (element and elementColour).
+  // Colours: blue = water (hatched), green = air, red = fire, yellow = earth. Null = no colour in the image.
+  // NE is not named in the owner's reading: stored as null and FLAGGED as uncertain.
+  const ELEMENT_COLOURS = {
+    water: { name: "blue", hex: "#3d7bd9", hatched: true },
+    air:   { name: "green", hex: "#b6e3a6" },
+    fire:  { name: "red", hex: "#f4a6a0" },
+    earth: { name: "yellow", hex: "#f2d45c" }
+  };
+  const EL = { NNW: "water", N: "water", NNE: "water", ENE: "air", E: "air", ESE: "air", SE: "fire", SSE: "fire", SSW: "earth", SW: "earth" };
   const ZONES_16 = [
     { name: "NE", centre: 45 }, { name: "ENE", centre: 67.5 }, { name: "E", centre: 90 },
     { name: "ESE", centre: 112.5 }, { name: "SE", centre: 135 }, { name: "SSE", centre: 157.5 },
@@ -18,7 +29,11 @@
     { name: "WSW", centre: 247.5 }, { name: "W", centre: 270 }, { name: "WNW", centre: 292.5 },
     { name: "NW", centre: 315 }, { name: "NNW", centre: 337.5 }, { name: "N", centre: 0 },
     { name: "NNE", centre: 22.5 }
-  ].map(z => ({ ...z, width: 22.5 }));
+  ].map(z => {
+    const element = EL[z.name] || null;
+    return { ...z, width: 22.5, element, elementColour: element ? ELEMENT_COLOURS[element].name : null,
+      uncertain: z.name === "NE" };
+  });
   // Order above is NE..NNE clockwise from NE, as in the sheet, with N and NNE at the end.
   // The sheet's N zone is centred on 0 degrees: its range is -11.25 .. +11.25.
 
@@ -31,7 +46,7 @@
     { name: "W-NW", centre: 300 }, { name: "N-NW", centre: 330 }
   ].map(z => ({ ...z, width: 30 }));
 
-  const api = { ZONES_16, ZONES_12, dirs16 };
+  const api = { ZONES_16, ZONES_12, dirs16, ELEMENT_COLOURS };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ZONES = api;
 })(typeof window !== "undefined" ? window : globalThis);

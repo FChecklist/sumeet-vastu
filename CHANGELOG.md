@@ -1,3 +1,9 @@
+## 0.1.5 (17 Dec 2026): element ring, pada ring, legend
+- Element ring: thin outer band per zone on the 16-zone chakra (blue hatched = water, light green = air, light red = fire, yellow = earth). Element data in zones.js, read from the owner image; owner to confirm.
+- Padas: optional 32-pada ring (N1..W8), off by default, only when the pinned plan is at least 300 px wide.
+- Legend: 'Ring = element, bars = above/below average'. Element chip beside each zone name in the bar list.
+- Tests: element counts (3 blue, 3 green, 2 red, 2 yellow, 6 null); the 12-zone table has no colours.
+
 ## 0.1.4 (17 Dec 2026): compact bar, 30% plan, readable handles and charts
 - Pinned bottom bar compact (about 110 px): one row of three chips (16-zone, 12-zone, Common) and one rotation row: a Map / 16 / 12 switch choosing which layer the single slider turns.
 - Plan pinned at 30 percent of the viewport height.

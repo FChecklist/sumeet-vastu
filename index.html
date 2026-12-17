@@ -7,7 +7,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.1.4</title>
+<title>Sumeet Vastu Project (SUMV) v0.1.5</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -42,6 +42,10 @@
     <section class="card" id="analysis" hidden>
       <h2><span class="num">3</span> Chakra results</h2>
       <p class="msg">Tick the chakras in the bar below. Bars: <b>&#9650; green</b> = above average, <b>&#9660; red</b> = below average, <b>&#9679; grey</b> = in between.</p>
+      <div class="legend" id="legend" aria-label="Legend">
+        <p class="msg"><b>Ring = element, bars = above/below average.</b></p>
+        <p class="msg"><span class="sw" style="background:#3d7bd9"></span> blue = water (to confirm) &nbsp; <span class="sw" style="background:#b6e3a6"></span> light green = air &nbsp; <span class="sw" style="background:#f4a6a0"></span> light red = fire &nbsp; <span class="sw" style="background:#f2d45c"></span> yellow = earth</p>
+      </div>
       <div id="charts"></div>
       <div id="common" class="common"></div>
     </section>
@@ -53,6 +57,7 @@
       <label class="chip"><input type="checkbox" id="chk16"><span>&#9673; 16-zone</span></label>
       <label class="chip"><input type="checkbox" id="chk12"><span>&#9674; 12-zone</span></label>
       <label class="chip"><input type="checkbox" id="chkCommon"><span>&#9632; Common</span></label>
+      <label class="chip"><input type="checkbox" id="chkPadas"><span>Padas</span></label>
     </div>
     <div class="rotate-row">
       <div class="seg" role="radiogroup" aria-label="Layer to turn">

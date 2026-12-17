@@ -95,3 +95,18 @@ test("common region: intersect a zone region with the other chakra's wedge", () 
   // Both are the same north 90-degree wedge, so the overlap equals the zone area
   assert.ok(close(G.area(common), r16.area, 0.5));
 });
+
+// Element colours (owner image, 17 Dec 2026). Data in zones.js; owner to confirm.
+test("element table: 3 blue, 3 green, 2 red, 2 yellow, 6 null (NE is the uncertain zone)", () => {
+  const count = {};
+  Z.ZONES_16.forEach(z => { const k = z.elementColour || "null"; count[k] = (count[k] || 0) + 1; });
+  assert.deepEqual(count, { blue: 3, green: 3, red: 2, yellow: 2, null: 6 });
+  const ne = Z.ZONES_16.find(z => z.name === "NE");
+  assert.equal(ne.uncertain, true);
+  assert.equal(ne.elementColour, null);
+});
+test("element colours are only on the zones the owner image colours", () => {
+  const coloured = Z.ZONES_16.filter(z => z.element).map(z => z.name).sort();
+  assert.deepEqual(coloured, ["E", "ENE", "ESE", "N", "NNE", "NNW", "SE", "SSE", "SSW", "SW"]);
+  assert.equal(Z.ZONES_12.some(z => z.element), false); // 12-zone chakra: no invented colours
+});
