@@ -5,13 +5,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.1.0</title>
+<title>Sumeet Vastu Project (SUMV) v0.1.1</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="desktop-note" class="desktop-note">This app is made for a mobile phone. Please open it on your phone.</div>
 <main id="app">
-  <header><h1>Sumeet Vastu <span class="ver">v0.1.0</span></h1></header>
+  <header><h1>Sumeet Vastu <span class="ver">v0.1.1</span></h1></header>
 
   <!-- Step 1: intake (requirements 3 and 4) -->
   <section id="intake">
@@ -37,7 +37,7 @@
   <section id="analysis" hidden>
     <div class="checks">
       <label><input type="checkbox" id="chk16"> Mahavastu 16-zone chakra</label>
-      <label><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone chakra (PLACEHOLDER)</label>
+      <label><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone chakra</label>
     </div>
     <div class="row">
       <label>Rotate 16-zone layer <input id="rot-16" type="range" min="0" max="359" value="0"></label>
@@ -49,6 +49,7 @@
   </section>
 </main>
 <script src="zones.js"></script>
+<script src="geometry.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>

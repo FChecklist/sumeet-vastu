@@ -1,44 +1,98 @@
-// Project SUMV, version 0.1.0. Unit tests for core.js and zones.js (run: npm test).
+// Project SUMV, version 0.1.1. Unit tests: owner sample (Bar graph.xlsx), geometry, rules. Run: npm test
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("./core.js");
 const Z = require("./zones.js");
+const G = require("./geometry.js");
 
-test("average is the mean", () => {
-  assert.equal(C.average([2, 4, 6]), 4);
-  assert.equal(C.average([]), 0);
+// Owner sample, sheet 'Bar Graph', zones in sheet order NE..NNE
+const SAMPLE = [12047, 39431, 30529, 28770, 10414, 6687, 6194, 5652, 16462, 39405, 39525, 28345, 5520, 1220, 1115, 1313];
+const close = (a, b, eps = 0.05) => Math.abs(a - b) < eps;
+
+test("sample total is 272629", () => {
+  assert.equal(SAMPLE.reduce((s, v) => s + v, 0), 272629);
 });
-test("above-average formula: (average + highest) / 2", () => {
-  // values 2,4,6: average 4, highest 6 -> (4+6)/2 = 5
-  assert.equal(C.aboveLevel([2, 4, 6]), 5);
+test("sample AVG 17039.3125, UPPER 28282.15625, LOWER 9077.15625 (sheet values)", () => {
+  const s = C.summary(SAMPLE);
+  assert.ok(close(s.avg, 17039.3125, 0.001));
+  assert.ok(close(s.upper, 28282.15625, 0.001));
+  assert.ok(close(s.lower, 9077.15625, 0.001));
+  assert.equal(s.max, 39525);
+  assert.equal(s.min, 1115);
 });
-test("below-average formula: (average + lowest) / 2", () => {
-  // values 2,4,6: average 4, lowest 2 -> (4+2)/2 = 3
-  assert.equal(C.belowLevel([2, 4, 6]), 3);
+test("sample colours: green above UPPER, red below LOWER, strict", () => {
+  const s = C.summary(SAMPLE);
+  const col = SAMPLE.map(a => C.classify(a, s).colour);
+  // W 39525 and WSW 39405 and ENE 39431 are above upper; SE 10414 is above lower but below avg -> neutral
+  assert.equal(col[10], "green"); // W
+  assert.equal(col[9], "green");  // WSW
+  assert.equal(col[1], "green");  // ENE
+  assert.equal(col[4], "neutral"); // SE 10414 between LOWER 9077 and UPPER 28282
+  assert.equal(col[14], "red");   // N 1115 < LOWER
+  assert.equal(col[13], "red");   // NNW 1220 < LOWER
 });
-test("green above average, red below, even when equal", () => {
-  assert.deepEqual(C.statusOf([2, 4, 6]), ["red", "even", "green"]);
+test("borderline within 1 percent of a threshold", () => {
+  const s = { upper: 1000, lower: 100 };
+  assert.equal(C.classify(1005, s).borderline, true);
+  assert.equal(C.classify(1011, s).borderline, false);
+  assert.equal(C.classify(1000, s).colour, "neutral"); // equal is not strictly above
 });
-test("angle is clockwise from north", () => {
-  assert.equal(C.angleDeg(0, -1), 0);   // up = north
-  assert.equal(C.angleDeg(1, 0), 90);   // right = east
-  assert.equal(C.angleDeg(0, 1), 180);  // down = south
+test("shares add to 100 percent", () => {
+  const sh = C.shares(SAMPLE, 272629);
+  assert.ok(close(sh.reduce((s, v) => s + v, 0), 100, 1e-6));
 });
-test("16-zone table covers the full circle in 22.5 degree steps", () => {
+test("common category: green-green, red-red, conflict", () => {
+  assert.equal(C.commonCategory("green", "green"), "green-both");
+  assert.equal(C.commonCategory("red", "red"), "red-both");
+  assert.equal(C.commonCategory("green", "red"), "conflict");
+  assert.equal(C.commonCategory("red", "green"), "conflict");
+  assert.equal(C.commonCategory("neutral", "green"), null);
+});
+
+// Zone tables
+test("16 zones of 22.5 degrees, centred on named directions, N centred on 0", () => {
   assert.equal(Z.ZONES_16.length, 16);
-  assert.equal(Z.ZONES_16[15].end, 360);
+  const n = Z.ZONES_16.find(z => z.name === "N");
+  assert.equal(n.centre, 0);
+  assert.equal(n.width, 22.5);
+  assert.equal(Z.ZONES_16[0].name, "NE");
+  assert.equal(Z.ZONES_16[15].name, "NNE");
 });
-test("12-zone placeholder covers the full circle in 30 degree steps", () => {
-  assert.equal(Z.ZONES_12_PLACEHOLDER.length, 12);
-  assert.equal(Z.ZONES_12_PLACEHOLDER[11].end, 360);
+test("12 zones of 30 degrees, centres every 30 degrees", () => {
+  assert.equal(Z.ZONES_12.length, 12);
+  Z.ZONES_12.forEach((z, i) => assert.equal(z.centre, i * 30));
+  assert.ok(Z.ZONES_12.filter(z => z.inferred).length > 0); // offsets are flagged as inferred
 });
-test("common red/green area: green in 16 and red in 12 is found", () => {
-  const z16 = Z.ZONES_16, z12 = Z.ZONES_12_PLACEHOLDER;
-  const s16 = z16.map((_, i) => (i === 0 ? "green" : "red"));
-  const s12 = z12.map((_, i) => (i === 0 ? "red" : "green"));
-  const r = C.commonRedGreen(z16, s16, z12, s12);
-  // 16 zone 0 = 0..22.5 deg; 12 zone 0 = 0..30 deg which is red -> overlap 0..22 deg.
-  assert.ok(r.greenRed.includes(0) && r.greenRed.includes(22));
-  assert.ok(!r.greenRed.includes(23));
-  assert.equal(r.redGreen.length > 0, true);
+
+// Geometry
+test("wedge clipping of a square gives exact areas that sum to the square", () => {
+  const sq = [{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }]; // 100 x 100
+  const regions = G.zoneRegions(sq, { x: 0, y: 0 }, Z.ZONES_12, 0, 1e4);
+  const total = regions.reduce((s, r) => s + r.area, 0);
+  assert.ok(close(total, 10000, 0.5), "sum " + total);
+});
+test("north zone of a square centred on origin covers the top wedge", () => {
+  const sq = [{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }];
+  const r = G.zoneRegions(sq, { x: 0, y: 0 }, [{ name: "N", centre: 0, width: 90 }], 0, 1e4);
+  // Screen y grows downward, so north is the -y side. A 90-degree wedge from centre hits 1/4 of the square.
+  assert.ok(close(r[0].area, 2500, 1.0), "area " + r[0].area);
+});
+test("layer rotation moves the zone: rotating by 90 changes the N zone area", () => {
+  const plan = [{ x: 5, y: -60 }, { x: 20, y: -60 }, { x: 20, y: -10 }, { x: 5, y: -10 }]; // thin block, north-leaning (not symmetric)
+  const z = [{ name: "N", centre: 0, width: 30 }];
+  const a0 = G.zoneRegions(plan, { x: 0, y: 0 }, z, 0, 1e4)[0].area;
+  const a90 = G.zoneRegions(plan, { x: 0, y: 0 }, z, 90, 1e4)[0].area;
+  assert.ok(a0 > 0 && a90 < a0, `a0 ${a0} a90 ${a90}`);
+});
+test("centroid of a rectangle is its centre", () => {
+  const c = G.centroid([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 2 }, { x: 0, y: 2 }]);
+  assert.ok(close(c.x, 2, 1e-9) && close(c.y, 1, 1e-9));
+});
+test("common region: intersect a zone region with the other chakra's wedge", () => {
+  const sq = [{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }];
+  const r16 = G.zoneRegions(sq, { x: 0, y: 0 }, [{ name: "N", centre: 0, width: 90 }], 0, 1e4)[0];
+  const w12 = G.wedge({ x: 0, y: 0 }, -45, 45, 1e4); // 90 degree wedge centred on north
+  const common = G.clipByConvex(r16.poly, w12);
+  // Both are the same north 90-degree wedge, so the overlap equals the zone area
+  assert.ok(close(G.area(common), r16.area, 0.5));
 });
