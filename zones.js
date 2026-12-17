@@ -1,14 +1,13 @@
-/* Project SUMV, version 0.1.1. Change ID: SUMV-0.1.1-zones. Date 2026-12-17.
+/* Project SUMV, version 0.1.2. Change ID: SUMV-0.1.1-zones. Date 2026-12-17.
    Purpose: zone TABLES as DATA (not logic). Each zone = centre bearing and width, in degrees
    clockwise from NORTH (0 = up on the screen). Logic lives in geometry.js and core.js.
 
    16 zones (SOURCE: owner's sheet "Bar Graph", order NE..NNE clockwise from NE).
      Each zone is 22.5 degrees wide and CENTRED on its named direction (N = -11.25 .. +11.25).
 
-   12 zones (SOURCE: owner's image). Each zone is 30 degrees wide.
-     INFERRED from owner image, CONFIRM: the centre bearings below (0,30,...,330) are
-     inferred from the 12 labels N, N-NE, E-NE, E, E-SE, S-SE, S, S-SW, W-SW, W, W-NW, N-NW.
-     Owner must confirm these offsets before release.
+   12 zones (SOURCE: owner's image; CONFIRMED by owner 17 Dec 2026: "Do you confirm they sit
+     15 degrees either side of each label - YES"). Each zone is 30 degrees wide, centred on
+     N, N-NE, E-NE, E, E-SE, S-SE, S, S-SW, W-SW, W, W-NW, N-NW (bearings 0, 30, ..., 330).
    North is fixed UP. The owner's images show N on the right: do NOT copy that. */
 (function (root) {
   const dirs16 = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
@@ -24,12 +23,12 @@
   // The sheet's N zone is centred on 0 degrees: its range is -11.25 .. +11.25.
 
   const ZONES_12 = [
-    { name: "N", centre: 0 }, { name: "N-NE", centre: 30, inferred: true },
-    { name: "E-NE", centre: 60, inferred: true }, { name: "E", centre: 90 },
-    { name: "E-SE", centre: 120, inferred: true }, { name: "S-SE", centre: 150, inferred: true },
-    { name: "S", centre: 180 }, { name: "S-SW", centre: 210, inferred: true },
-    { name: "W-SW", centre: 240, inferred: true }, { name: "W", centre: 270 },
-    { name: "W-NW", centre: 300, inferred: true }, { name: "N-NW", centre: 330, inferred: true }
+    { name: "N", centre: 0 }, { name: "N-NE", centre: 30 },
+    { name: "E-NE", centre: 60 }, { name: "E", centre: 90 },
+    { name: "E-SE", centre: 120 }, { name: "S-SE", centre: 150 },
+    { name: "S", centre: 180 }, { name: "S-SW", centre: 210 },
+    { name: "W-SW", centre: 240 }, { name: "W", centre: 270 },
+    { name: "W-NW", centre: 300 }, { name: "N-NW", centre: 330 }
   ].map(z => ({ ...z, width: 30 }));
 
   const api = { ZONES_16, ZONES_12, dirs16 };

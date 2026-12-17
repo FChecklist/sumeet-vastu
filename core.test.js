@@ -58,10 +58,9 @@ test("16 zones of 22.5 degrees, centred on named directions, N centred on 0", ()
   assert.equal(Z.ZONES_16[0].name, "NE");
   assert.equal(Z.ZONES_16[15].name, "NNE");
 });
-test("12 zones of 30 degrees, centres every 30 degrees", () => {
+test("12 zones of 30 degrees, centres every 30 degrees (owner-confirmed)", () => {
   assert.equal(Z.ZONES_12.length, 12);
   Z.ZONES_12.forEach((z, i) => assert.equal(z.centre, i * 30));
-  assert.ok(Z.ZONES_12.filter(z => z.inferred).length > 0); // offsets are flagged as inferred
 });
 
 // Geometry

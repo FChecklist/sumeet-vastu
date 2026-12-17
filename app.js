@@ -146,7 +146,7 @@
   function bars(A) {
     const box = $("charts"); box.innerHTML = "";
     if (A.show16) box.appendChild(chart("16-zone (NE clockwise)", A.reg16, A.s16));
-    if (A.show12) box.appendChild(chart("12-zone (PLACEHOLDER offsets, confirm)", A.reg12, A.s12));
+    if (A.show12) box.appendChild(chart("12-zone (Sumeet Vastu, owner-confirmed)", A.reg12, A.s12));
   }
   // Bar chart with threshold lines (owner's Excel chart has none; these are added).
   function chart(title, regions, s) {

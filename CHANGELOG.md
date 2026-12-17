@@ -1,8 +1,10 @@
+## 0.1.2 (17 Dec 2026): 12-zone offsets confirmed by owner; inferred marker removed
+
 # Changelog: Sumeet Vastu Project (SUMV)
 
 ## 0.1.1 (17 Dec 2026), owner spec for requirements 10 to 17
 - 16-zone table from the owner's sheet (NE..NNE, 22.5 degrees, each centred on its direction).
-- 12-zone table (30 degrees, centres every 30 degrees). Offsets are INFERRED from the owner image: confirm.
+- 12-zone table (30 degrees, centred on N, N-NE, ..., N-NW). Owner confirmed 17 Dec 2026.
 - Area per zone by exact polygon-wedge clipping (not pixel counting).
 - Rules: AVG = total/n, UPPER = (AVG+MAX)/2, LOWER = (AVG+MIN)/2. GREEN > UPPER, RED < LOWER, strict. Borderline within 1%.
 - Bar charts per chakra with UPPER and LOWER lines, % share, borderline marker.
