@@ -1,3 +1,11 @@
+## 0.2.1 (17 Dec 2026): what counts in the zone area, centre of gravity (from Vastu Draw)
+- area.js (shared with the P10 Vastu Draw session): COUNTABLE list, DEFAULT_LEAVE_OUT (Balcony, Terrace, Open area, Garage, Verandah NOT counted; Courtyard, Stairs, Shaft, Lift counted), gravity() and centreMoved(). Ported from Vastu Draw commit 3b91503 (engine.js gravity, weight, centreMoved; app.js leave-out and centre rules).
+- Step 3c: Stairs or Lift. Step 4: Verandah, Balcony, Terrace, Courtyard, Shaft, Garage, Open area ('What is this area?').
+- One 'With X in the zone area' checkbox per type that exists in the plan, with Vastu Draw defaults. A live 'Counted area ... not counted ...' line.
+- Centre = centre of gravity of the counted rooms and types. 'Centre is right' checkbox; confirmation drops when walls or the counted set change; a note when the centre moved.
+- Tests: area.test.js (defaults equal Vastu Draw; gravity and centreMoved fixtures copied from Vastu Draw engine.test.js and edit.test.js); 32 unit tests and 14 Playwright tests pass.
+- Open: units are plan units (no scale in this build); centreMoved tolerance is 0.05 plan units (Vastu Draw uses 0.05 ft-scaled); no draggable centre marker in this version.
+
 ## 0.2.0 (17 Dec 2026): one screen, five steps, finger tracing, rooms, stairs, balcony
 - ONE SCREEN: map always pinned (40 percent); one step at a time in the bottom sheet; header with five step dots (done, current, locked) and the step name.
 - Step 1 Add plan: photo, image or PDF page. Remove plan image (keep traced walls, or remove everything), x on the thumbnail, Start over in the menu.

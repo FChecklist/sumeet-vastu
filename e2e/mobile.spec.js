@@ -105,9 +105,37 @@ for (const [w, h] of SIZES) {
       await page.locator("#stairs-ok").check({ force: true });
       await page.locator("#confirm").click();
       await expect(page.locator("#step-name")).toHaveText("4 Balcony and verandah");
-      await expect(page.locator("#count-out")).not.toBeChecked();   // default OFF
       await page.locator("#skip4").click();
       await expect(page.locator("#step-name")).toHaveText("5 Chakras and results");
+    });
+
+    test("outdoor types: counted checkboxes default off for verandah, centre confirm, live counted line", async ({ page }) => {
+      await openWithPlan(page);
+      await confirmTo(page, 3);
+      await page.locator("#rooms-ok").check({ force: true }).catch(() => {});
+      await page.locator('.sub[data-sub="3a"]').click();
+      await page.locator("#rooms-ok").check({ force: true });
+      await page.locator('.sub[data-sub="3b"]').click();
+      await page.locator("#baths-ok").check({ force: true });
+      await page.locator('.sub[data-sub="3c"]').click();
+      await page.locator("#stairs-ok").check({ force: true });
+      await page.locator("#confirm").click();                       // step 4
+      const box = await page.locator("#plan").boundingBox();
+      await page.mouse.move(box.x + box.width * 0.05, box.y + box.height * 0.5);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.6, { steps: 5 });
+      await page.mouse.up();
+      const box2 = page.locator("#count-list label", { hasText: "With verandah in the zone area" });
+      await expect(box2).toHaveCount(1);
+      await expect(box2.locator("input")).not.toBeChecked();         // Vastu Draw default: left out
+      await box2.locator("input").check({ force: true });
+      const lo = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).leaveOut.Verandah);
+      expect(lo).toBe(false);
+      await expect(page.locator("#counted-line")).toContainText("Counted area:");
+      await page.locator("#skip4").click();
+      await expect(page.locator("#centre-line")).toContainText("Centre of gravity");
+      await page.locator("#centre-ok").check({ force: true });
+      await expect(page.locator("#centre-line")).toContainText("(confirmed)");
     });
 
     test("refresh restores progress (step and walls)", async ({ page }) => {

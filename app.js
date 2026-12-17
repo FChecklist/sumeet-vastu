@@ -17,7 +17,8 @@
     step: 1, done: { 1: false, 2: false, 3: false, 4: false, 5: false },
     img: null, imgNote: "", walls: [], wallsOk: false,
     rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
-    outdoor: [], outdoorOk: false, countOut: false,
+    outdoor: [], outdoorOk: false,
+    leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
     show: { c16: false, c12: false, common: false, padas: false }
   });
@@ -149,24 +150,37 @@
     return { res, rooms: res.rooms.map(r => ({ ...r, key: roomKey(r), data: S.rooms[roomKey(r)] || {} })) };
   }
 
-  // ---------- zone areas: confirmed rooms, stairs, and outdoor (if counted) ----------
-  function includedPolys() {
-    const polys = [];
+  // ---------- faces: every area that can count (rooms, stairs, lift, outdoor types) ----------
+  // A face = { name, area, centre, polys } ; name is the room type or the structure type.
+  // Left-out types (Vastu Draw leaveOut) are skipped from the centre and from the zone area.
+  function skipFace(f) { return SUMV_AREA.leftOut(f.name, S.leaveOut); }
+  function faces() {
+    const out = [];
     const res = cells();
     if (S.roomsOk) {
       res.rooms.forEach(r => {
-        // every cell of the room as a small square, so the area is exact on the grid
-        const d = S.rooms[roomKey(r)];
-        if (!d || !d.type) return;
+        const polys = [];
         for (let i = 0; i < res.n * res.n; i++) {
           if (res.label[i] !== r.id) continue;
-          const x = (i % res.n) * SUMV_CELLS.GRID, y = Math.floor(i / res.n) * SUMV_CELLS.GRID, g = SUMV_CELLS.GRID;
+          const g = SUMV_CELLS.GRID, x = (i % res.n) * g, y = Math.floor(i / res.n) * g;
           polys.push([{ x, y }, { x: x + g, y }, { x: x + g, y: y + g }, { x, y: y + g }]);
         }
+        const d = S.rooms[roomKey(r)] || {};
+        out.push({ name: d.type || "", area: r.area, centre: { x: r.cx, y: r.cy }, polys, room: true });
       });
     }
-    if (S.stairsOk) S.stairs.forEach(s => polys.push(rectPoly(s)));
-    if (S.outdoorOk && S.countOut) S.outdoor.forEach(o => polys.push(rectPoly(o)));
+    if (S.stairsOk) S.stairs.forEach(s => out.push(structFace(s, s.kind || "Stairs")));
+    if (S.outdoorOk) S.outdoor.forEach(o => out.push(structFace(o, o.type)));
+    return out;
+  }
+  function structFace(r, name) {
+    const w = r.x1 - r.x0, h = r.y1 - r.y0;
+    return { name, area: w * h, centre: { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }, polys: [rectPoly(r)], room: false };
+  }
+  // Polygons that count in the zone area (not left out).
+  function includedPolys() {
+    const polys = [];
+    faces().forEach(f => { if (!skipFace(f)) f.polys.forEach(p => polys.push(p)); });
     return polys;
   }
   function rectPoly(r) { return [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }]; }
@@ -179,12 +193,10 @@
     });
     return zones.map((z, i) => ({ name: z.name, area: out[i], poly: [] }));
   }
+  // Centre = centre of gravity of the COUNTED faces (Vastu Draw gravity, see area.js). Fallback 200,200.
   function centreOf() {
-    const polys = includedPolys();
-    if (S.centre) return S.centre;
-    const pts = polys.flat();
-    if (!pts.length) return { x: 200, y: 200 };
-    return SUMV_GEO.centroid(pts);
+    const g = SUMV_AREA.gravity(faces().map(f => ({ area: f.area, centre: f.centre, name: f.name })), skipFace.bind(null));
+    return g ? { x: g.x, y: g.y } : { x: 200, y: 200 };
   }
 
   // ---------- drawing: map ----------
@@ -301,6 +313,7 @@
     mark();
     const r = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
     if (kind === "stairs") {
+      r.kind = $$('input[name="sk"]').find(x => x.checked).value;      // Stairs or Lift
       r.dir = $$('input[name="sd"]').find(x => x.checked).value; r.spiral = $("spiral").checked;
       S.stairs.push(r); S.stairsOk = false;
     } else {
@@ -516,6 +529,55 @@
     });
   }
 
+  // ---------- what counts in the zone area (Vastu Draw checkboxes, see area.js) ----------
+  // One checkbox per countable type that exists in the plan. Rooms and bathrooms always count.
+  function presentTypes() {
+    const names = [];
+    S.stairs.forEach(s => names.push(s.kind || "Stairs"));
+    S.outdoor.forEach(o => names.push(o.type));
+    return SUMV_AREA.COUNTABLE.filter(n => names.indexOf(n) >= 0);
+  }
+  function renderCountList() {
+    const box = $("count-list");
+    const types = presentTypes();
+    box.innerHTML = "";
+    const head = document.createElement("p"); head.className = "msg";
+    head.textContent = types.length ? "Tick what counts in the zone area. Rooms and bathrooms always count." : "Nothing to count yet: draw a balcony, verandah, stairs and so on first.";
+    box.appendChild(head);
+    types.forEach(t => {
+      const l = document.createElement("label"); l.className = "check";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !SUMV_AREA.leftOut(t, S.leaveOut);
+      cb.addEventListener("change", () => { mark(); S.leaveOut[t] = !cb.checked; save(); refresh(); });
+      l.appendChild(cb); l.appendChild(document.createTextNode(` With ${t.toLowerCase()} in the zone area`));
+      box.appendChild(l);
+    });
+  }
+  // Live line: counted area now, and the types left out.
+  function countedLine() {
+    const fs = faces();
+    const counted = fs.filter(f => !skipFace(f)).reduce((t, f) => t + f.area, 0);
+    const left = [...new Set(fs.filter(f => skipFace(f) && !f.room).map(f => f.name))];
+    return `Counted area: ${Math.round(counted)} sq units (no scale in this build); not counted: ${left.length ? left.join(", ") : "none"}.`;
+  }
+  // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
+  function centreSignature() {
+    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk });
+  }
+  // Compare with the last centre: a note when it really moved (Vastu Draw centreMoved, tolerance 0.05 units).
+  function updateCentreState() {
+    if (!S.img) return null;
+    const c = centreOf(), sig = centreSignature();
+    if (sig !== S.centreSig) {
+      const was = S.lastCentre;
+      if (was && SUMV_AREA.centreMoved(was, c, 0.05)) {
+        const d = Math.hypot(c.x - was.x, c.y - was.y);
+        S.centreNote = `Centre moved by ${d.toFixed(1)} units. Please check it and tick 'Centre is right'.`;
+      }
+      S.centreOk = false; S.centreSig = sig; S.lastCentre = c;
+    }
+    return c;
+  }
+
   // ---------- render ----------
   function refresh() {
     // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
@@ -534,7 +596,6 @@
     $("walls-ok").checked = S.wallsOk;
     $("rooms-ok").checked = S.roomsOk; $("baths-ok").checked = S.bathsOk; $("stairs-ok").checked = S.stairsOk;
     $("covered").checked = $("covered").checked;
-    $("count-out").checked = S.countOut;
     $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
     $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
     renderRoomPanels();
@@ -547,6 +608,11 @@
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
     $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    // zone-area choices and centre (step 4 and 5)
+    renderCountList(); $("counted-line").textContent = S.img ? countedLine() : "";
+    const cc = updateCentreState();
+    $("centre-ok").checked = S.centreOk;
+    $("centre-line").textContent = S.img ? `Centre of gravity ${S.centreOk ? "(confirmed)" : "(not confirmed)"}. ${S.centreNote || ""}` : "";
     // map and charts
     drawMap();
     const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
@@ -592,7 +658,7 @@
   $("bath-on").addEventListener("change", e => setRoomField("bath", e.target.checked));
   $$('input[name="bm"]').forEach(r => r.addEventListener("change", e => setRoomField("bathMode", e.target.value)));
   $("spiral").addEventListener("change", () => {});
-  $("count-out").addEventListener("change", e => { S.countOut = e.target.checked; save(); refresh(); });
+  $("centre-ok").addEventListener("change", e => { S.centreOk = e.target.checked; save(); refresh(); });
   $("covered").addEventListener("change", () => {});
   $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
   $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
