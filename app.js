@@ -97,6 +97,7 @@
     }
     S.centre = null; S.confirmed = false;
     $("thumb").src = S.img.href;
+    $("plan-empty").hidden = true;
     $("caption").textContent = name + " (" + w + " x " + h + " px), " + S.walls.length + " walls found";
     $("intake-msg").textContent = S.walls.length
       ? "Walls read from the image. Drag any wall end to correct it, then press Plan is correct."
@@ -177,7 +178,7 @@
     if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_12[i], S.rot.c12, "#d08a1e"));
     const m = document.createElementNS(NS, "circle");
     m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
-    m.style.touchAction = "none";
+    m.style.touchAction = "none"; m.style.pointerEvents = "auto";
     m.addEventListener("pointerdown", e => {
       m.setPointerCapture(e.pointerId);
       const move = ev => { S.centre = toPlan(svg, ev); render(); };
@@ -206,8 +207,8 @@
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
-    h.textContent = `${title}. AVG ${s.avg.toFixed(1)}, UPPER ${s.upper.toFixed(1)}, LOWER ${s.lower.toFixed(1)}`;
-    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110"); svg.setAttribute("class", "stage");
+    h.textContent = `${title}. Average ${s.avg.toFixed(1)}. Upper ${s.upper.toFixed(1)}. Lower ${s.lower.toFixed(1)}.`;
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110");
     const bw = 300 / regions.length, H = 80, base = 95, max = Math.max(s.max, 1);
     const shs = SUMV_CORE.shares(regions.map(r => r.area), s.total);
     regions.forEach((r, i) => {
@@ -216,33 +217,37 @@
       const rect = document.createElementNS(NS, "rect");
       rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh);
       rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
-      rect.setAttribute("fill", cl.colour === "green" ? "#2e9e4f" : cl.colour === "red" ? "#c33" : "#999");
+      rect.setAttribute("fill", cl.colour === "green" ? "#1f8a4c" : cl.colour === "red" ? "#c2332d" : "#8a93a3");
       svg.appendChild(rect);
-      const t = document.createElementNS(NS, "text");
-      t.setAttribute("x", 10 + i * bw); t.setAttribute("y", base + 9); t.setAttribute("font-size", 7);
-      t.textContent = r.name + (cl.borderline ? "*" : "");
-      svg.appendChild(t);
-      const p = document.createElementNS(NS, "text");
-      p.setAttribute("x", 10 + i * bw); p.setAttribute("y", base - bh - 2); p.setAttribute("font-size", 6);
-      p.textContent = shs[i].toFixed(1) + "%";
-      svg.appendChild(p);
     });
-    [s.upper, s.lower].forEach(v => {
+    [["Upper", s.upper], ["Lower", s.lower]].forEach(([lab, v]) => {
       const yy = base - (v / max) * H;
       const l = document.createElementNS(NS, "line");
       l.setAttribute("x1", 5); l.setAttribute("x2", 315); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
-      l.setAttribute("stroke", "#000"); l.setAttribute("stroke-dasharray", "3 3");
+      l.setAttribute("stroke", "#1d2330"); l.setAttribute("stroke-dasharray", "4 3");
       svg.appendChild(l);
     });
     wrap.appendChild(h); wrap.appendChild(svg);
+    // Readable list (14 px text): zone, share, colour as symbol + word
+    const tbl = document.createElement("ul"); tbl.className = "zone-list";
+    regions.forEach((r, i) => {
+      const cl = SUMV_CORE.classify(r.area, s);
+      const sym = cl.colour === "green" ? "\u25B2 green" : cl.colour === "red" ? "\u25BC red" : "\u25CF grey";
+      const li = document.createElement("li");
+      li.textContent = `${r.name}: ${shs[i].toFixed(1)}% ${sym}${cl.borderline ? " (borderline)" : ""}`;
+      tbl.appendChild(li);
+    });
+    wrap.appendChild(tbl);
     const note = document.createElement("p"); note.className = "msg";
-    note.textContent = "* borderline: within 1% of a threshold. Shares are % of the chakra total.";
+    note.textContent = "Dashed lines: upper and lower thresholds. Borderline = within 1% of a threshold.";
     wrap.appendChild(note);
     return wrap;
   }
   // Requirement 15: common area of the two colour maps, three results, each toggleable.
   function common(A) {
     const el = $("common"); el.innerHTML = "";
+    el.hidden = !$("chkCommon").checked;
+    if (el.hidden) return;
     if (!(A.show16 && A.show12)) { el.textContent = "Turn on both chakras to see the common area."; return; }
     const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
     const st16 = A.reg16.map(r => SUMV_CORE.classify(r.area, A.s16).colour);
@@ -289,9 +294,11 @@
   });
   $("file").addEventListener("change", e => { S.pdfFile = e.target.files[0]; });
   $("ok-plan").addEventListener("click", () => { S.confirmed = true; $("analysis").hidden = false; render(); });
-  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; drawEditor(); });
-  $("rot-16").addEventListener("input", e => { S.rot.c16 = +e.target.value; render(); });
-  $("rot-12").addEventListener("input", e => { S.rot.c12 = +e.target.value; render(); });
+  const lab = (id, v) => { $(id + "-v").textContent = v + "\u00B0"; };
+  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; lab("rot-map", e.target.value); drawEditor(); });
+  $("rot-16").addEventListener("input", e => { S.rot.c16 = +e.target.value; lab("rot-16", e.target.value); render(); });
+  $("rot-12").addEventListener("input", e => { S.rot.c12 = +e.target.value; lab("rot-12", e.target.value); render(); });
+  $("chkCommon").addEventListener("change", render);
   $("chk16").addEventListener("change", render);
   $("chk12").addEventListener("change", render);
   if (FEATURE_OBJECTS) { /* objects are a later release; not reachable in this build */ }

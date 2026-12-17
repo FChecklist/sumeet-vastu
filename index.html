@@ -1,6 +1,8 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.1.0. Change ID: SUMV-0.1.0-ui. Date 2026-12-17.
-     Purpose: the single screen of the mobile-only web app (stage 1). -->
+<!-- Project SUMV, version 0.1.3. Change ID: SUMV-0.1.3-ui. Date 2026-12-17.
+     Purpose: one page. Plan pinned at the TOP (sticky), steps and charts scroll in the MIDDLE,
+     chakra and rotation controls pinned at the BOTTOM. Built for a 360 to 480 px side pane, and
+     a centred column (max 480 px) on a laptop browser. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,46 +11,56 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="desktop-note" class="desktop-note">This app is made for a mobile phone. Please open it on your phone.</div>
-<main id="app">
-  <header><h1>Sumeet Vastu <span class="ver">v0.1.3</span></h1></header>
-
-  <!-- Step 1: intake (requirements 3 and 4) -->
-  <section id="intake">
-    <p>Take a photo, or upload an image or PDF of the plan.</p>
-    <input id="file" type="file" accept="image/*,application/pdf" capture="environment">
-    <p id="intake-msg" class="msg"></p>
-    <div id="pdf-picker" class="row" hidden><label>PDF page <select id="pdf-page"></select></label></div>
-    <div class="row"><img id="thumb" alt="Uploaded plan thumbnail" width="64" height="64" style="object-fit:contain"><span id="caption" class="msg"></span></div>
-  </section>
-
-  <!-- Step 2: plan editing (requirements 5 to 9) -->
-  <section id="editor" hidden>
-    <p class="hint">Drag a wall end with your finger. Then press Plan is correct. (Objects are a later release.)</p>
-    <div class="row">
-      <button id="ok-plan">Plan is correct</button>
-    </div>
-    <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan"></svg>
-    <div class="row">
-      <label>Map rotation <input id="rot-map" type="range" min="0" max="359" value="0"></label>
+<div id="desktop-note" class="desktop-note">Open this on a phone, or in a narrow side pane (360 to 480 px wide).</div>
+<div id="app">
+  <!-- TOP: the plan, always visible (sticky) -->
+  <section id="plan-pane" aria-label="Plan">
+    <div class="stage-wrap">
+      <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan with map layer and walls"></svg>
+      <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra overlay (north up)"></svg>
+      <p id="plan-empty" class="empty">No plan yet. Use Step 1 below.</p>
     </div>
   </section>
 
-  <!-- Step 3: chakras and charts (requirements 10 to 19) -->
-  <section id="analysis" hidden>
+  <!-- MIDDLE: steps, bar charts and numbers (scrolls) -->
+  <main id="scroll">
+    <section class="card" id="step1">
+      <h2><span class="num">1</span> Add the plan</h2>
+      <p>Take a photo, or upload an image or PDF of the plan.</p>
+      <input id="file" class="file" type="file" accept="image/*,application/pdf" capture="environment">
+      <p id="intake-msg" class="msg" role="status"></p>
+      <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>
+      <div class="row thumb-row"><img id="thumb" alt="Uploaded plan thumbnail" width="56" height="56"><span id="caption" class="msg"></span></div>
+    </section>
+
+    <section class="card" id="editor" hidden>
+      <h2><span class="num">2</span> Check the walls</h2>
+      <p>Drag a wall end with your finger to correct it. Objects are a later release.</p>
+      <button id="ok-plan" class="btn primary">&#10003; Plan is correct</button>
+    </section>
+
+    <section class="card" id="analysis" hidden>
+      <h2><span class="num">3</span> Chakra results</h2>
+      <p class="msg">Tick the chakras in the bar below. Bars: <b>&#9650; green</b> = above average, <b>&#9660; red</b> = below average, <b>&#9679; grey</b> = in between.</p>
+      <div id="charts"></div>
+      <div id="common" class="common"></div>
+    </section>
+  </main>
+
+  <!-- BOTTOM: chakra checkboxes and rotation sliders (pinned) -->
+  <nav id="bottom-bar" aria-label="Chakra controls">
     <div class="checks">
-      <label><input type="checkbox" id="chk16"> Mahavastu 16-zone chakra</label>
-      <label><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone chakra</label>
+      <label class="check"><input type="checkbox" id="chk16"> Mahavastu 16-zone</label>
+      <label class="check"><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone</label>
+      <label class="check"><input type="checkbox" id="chkCommon"> Common area</label>
     </div>
-    <div class="row">
-      <label>Rotate 16-zone layer <input id="rot-16" type="range" min="0" max="359" value="0"></label>
-      <label>Rotate 12-zone layer <input id="rot-12" type="range" min="0" max="359" value="0"></label>
+    <div class="sliders">
+      <label class="slider">Map <span id="rot-map-v">0&deg;</span><input id="rot-map" type="range" min="0" max="359" value="0"></label>
+      <label class="slider">16-zone layer <span id="rot-16-v">0&deg;</span><input id="rot-16" type="range" min="0" max="359" value="0"></label>
+      <label class="slider">12-zone layer <span id="rot-12-v">0&deg;</span><input id="rot-12" type="range" min="0" max="359" value="0"></label>
     </div>
-    <svg id="chakra" class="stage" viewBox="0 0 400 400" aria-label="Chakra overlay"></svg>
-    <div class="charts" id="charts"></div>
-    <p id="common" class="msg"></p>
-  </section>
-</main>
+  </nav>
+</div>
 <script src="zones.js"></script>
 <script src="detect.js"></script>
 <script src="geometry.js"></script>

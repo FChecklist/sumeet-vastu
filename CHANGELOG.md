@@ -1,4 +1,9 @@
-## 0.1.3 (17 Dec 2026): map layer visible, inner walls, PDF intake, objects hidden
+## 0.1.3 (17 Dec 2026): map layer visible, inner walls, PDF intake, objects hidden, one-page layout
+- One page: sticky plan at top (38 vh), scrolling steps and charts in the middle, pinned chakra checkboxes and rotation sliders at the bottom.
+- Designed for 360, 390 and 480 px side panes; centred column max 480 px on laptops. Touch targets 44 px; text 14 px minimum.
+- Bar lists give zone, share and colour as symbol plus word (green up, red down, grey circle).
+- Chakra overlays stay north up; the Map slider turns the map layer only (decision kept from 0.1.1).
+- Playwright spec covers sticky plan, bottom bar, image, add-object absence, chakra toggles and widths 360/390/480 (not run in this session).
 - Uploaded image is the MAP LAYER (shown under the walls); map rotation turns image + walls together; north stays up for chakras.
 - Inner walls traced (own detector, detect.js): long dark horizontal and vertical runs, merged. Walls are draggable.
 - PDF: page 1 rendered with pdf.js (vendored in vendor/, no CDN); page picker when more than one page.
