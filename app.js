@@ -533,10 +533,11 @@
   function roomGate() {
     const n = rooms().length, gaps = gapsNow().length;
     const blocked = n === 0 || (gaps > 0 && !S.openIntended);
+    // no closed room is the real reason and takes priority; the intended tick only applies once a room exists (MJ-B6-1)
     let msg = "";
-    if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
-    else if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
-    return { n, gaps, blocked, msg };
+    if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
+    else if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
+    return { n, gaps, blocked, msg, intendedOffered: n > 0 && gaps > 0 };
   }
   // A room drawn inside another room (a closed loop): the user says whether it is a separate room or a hole (audit A2 M3).
   function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.isNestedIn(r.poly, o.poly)); }
@@ -547,7 +548,7 @@
     $("nested-choice").hidden = !nestedSel;
     if (nestedSel) NEST_RADIOS().forEach(i => { i.checked = (S.holes[selR.key] || "separate") === i.value; });
     $("open-msg").hidden = !g.msg; $("open-msg").textContent = g.msg;
-    $("open-intended-row").hidden = g.gaps === 0;
+    $("open-intended-row").hidden = !g.intendedOffered;
     $("open-ok").checked = S.openIntended;
     $("rooms-ok").disabled = g.blocked;
     if (g.blocked && S.roomsOk) { S.roomsOk = false; }
@@ -601,6 +602,7 @@
     S.done[S.step] = true;
     if (S.step < 5) S.step += 1;
     save(); refresh();
+    if (S.step === 5 && S.done[5]) $("results-ok").textContent = "Results confirmed.";
   }
   function gotoStep(n) {
     if (n === S.step) return;
@@ -827,7 +829,8 @@
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
     // step 1 controls
     $("thumb").hidden = !S.img; $("thumb-x").hidden = !S.img; $("remove-img").hidden = !S.img;
-    if (S.img) { $("thumb").src = S.img.href; $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
+    if (S.img && S.img.href) $("thumb").src = S.img.href;
+    if (S.img) { $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
     else $("caption").textContent = S.imgNote || "";
     $("walls-ok").checked = S.wallsOk;
     $("skip4").disabled = S.outdoor.length > 0;                       // Skip would delete the drawn areas: disabled until they are removed (m-B3-4)
@@ -846,6 +849,7 @@
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
     $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    $("pdf-restore").hidden = !(S.img && /\.pdf/i.test(S.img.name || "") && !lastFile);
     $("scale-status").textContent = S.measured ? "Sizes are set from your real length." : "approximate: set the scale to see sq ft";
     $("scale-box").hidden = !S.scaleMode;
     // zone-area choices and centre (step 4 and 5)
@@ -856,6 +860,12 @@
     // map and charts
     drawMap();
     const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
+    // without a picture the results cannot be drawn: say so, and disable the chips that would show them (MJ-B6-2)
+    const noPic = !S.img && S.step === 5;
+    $("results-why").hidden = !noPic;
+    if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
+    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : "";
+    ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
     if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
   }
 
@@ -890,7 +900,7 @@
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
   $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
-  $("replace-cancel").addEventListener("click", () => { pendingReplace = null; $("replace-choice").hidden = true; });
+  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
   $("replace-ok").addEventListener("click", async () => {
     const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
     if (!f) return;

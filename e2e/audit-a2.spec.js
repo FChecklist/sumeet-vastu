@@ -49,11 +49,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));
       });
       await page.reload();
-      await expect(page.locator("#open-msg")).toContainText("These walls do not close a room");
+      await expect(page.locator("#open-msg")).toContainText("No closed room yet");   // zero rooms is the real reason (B6)
       await expect(page.locator('[data-testid="open-end"]')).toHaveCount(2);
       await expect(page.locator("#rooms-ok")).toBeDisabled();
-      await expect(page.locator("#open-intended-row")).toBeVisible();
-      await page.locator("#open-ok").check({ force: true });
+      await expect(page.locator("#open-intended-row")).toBeHidden();              // no room yet: the intended tick is not offered
       await expect(page.locator("#rooms-ok")).toBeDisabled();          // still no room: zero rooms blocks it
     });
 

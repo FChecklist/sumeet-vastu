@@ -1,4 +1,7 @@
-## 0.2.10 (17 Dec 2026): audit A6 round (the class: what a change removes)
+## 0.2.10 (17 Dec 2026): audit A6 and B6 rounds (the class: what a change removes; the step 3 and step 5 gates)
+- B6 MJ-B6-1 (fixed): with open walls and no closed room, step 3 says 'No closed room yet. Draw the walls so that they close.' and does not offer the intended tick.
+- B6 MJ-B6-2 (fixed by stating it): without a picture, step 5 says 'Results need a plan picture. Add one in step 1.' and turns the chips off. Results are not drawn from traced walls alone (a choice, not a bug fix).
+- B6 minors: the Cancel on the PDF page question puts the page back; step 5 confirm says 'Results confirmed.'; the thumbnail is set only when the picture is there; after a refresh a PDF says 'Pick the PDF again to change pages.'; the element legend says which zones have no element; README version.
 - A6 MJ-A6-1 (fixed, and the class): one source of truth for user-made state and for what each trigger removes (invalidate.js: ITEMS, TRIGGERS). A new picture or a PDF page change asks before it removes anything the user drew (stairs, outdoor areas, room types, walls), even when there are no walls. The question lists exactly the removed items, generated from the table; if nothing user-made exists, there is no question. The message after a restart says 'Removed: ...'.
 - Tests: a generic test runs every trigger on a state where every item exists, and asserts that the cleared items equal the listed items, the kept items are unchanged, and every item is covered by the table. e2e audit-a6 (fails on 0.2.9).
 - Limits: the zone-area and what-counts choices are kept by a picture change; scale is kept (a changed picture size may need a new scale: not warned).

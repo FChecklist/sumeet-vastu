@@ -53,3 +53,6 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Start again: remove what is listed above" | replace question (restart choice) | none | - |
 | "Removed:" (followed by the removed items) | setImage after a restart | items removed as listed by the table | yes: sayAfterSave |
 | This will remove: (followed by the counted items, generated from invalidate.js) | replace question | none (the question itself) | generated from the table |
+| "Results need a plan picture. Add one in step 1." | refresh (step 5, no picture) | chips disabled, reason shown | yes |
+| "Results confirmed." | confirmStep (step 5) | step 5 confirmed | yes |
+| "Pick the PDF again to change pages." | refresh (PDF restored, no file in memory) | none | - |

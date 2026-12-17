@@ -66,6 +66,7 @@
           <div class="row"><button id="replace-cancel" class="btn">Cancel</button><button id="replace-ok" class="btn primary">Continue</button></div>
         </fieldset>
         <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>
+        <p id="pdf-restore" class="msg" hidden>Pick the PDF again to change pages.</p>
         <div class="thumbbox">
           <img id="thumb" alt="Uploaded plan thumbnail" width="56" height="56" hidden>
           <button id="thumb-x" class="xbtn" aria-label="Remove plan image" hidden>&times;</button>
@@ -178,7 +179,9 @@
 
       <!-- STEP 5 -->
       <div class="step" data-for="5" hidden>
-        <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth. NE: owner to confirm (no colour read from the image).</p>
+        <p id="results-why" class="msg" role="status" hidden></p>
+        <p id="results-ok" class="msg" role="status"></p>
+        <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth. NE, S, WSW, W, WNW and NW have no element on the owner's sheet (NE to confirm).</p>
         <label class="check"><input type="checkbox" id="centre-ok"> Centre is right</label>
         <p id="centre-line" class="msg"></p>
         <button id="centre-back" class="btn">Back to centre of gravity</button>
