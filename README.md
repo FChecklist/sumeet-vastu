@@ -16,3 +16,5 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 
 ## Source
 Components are new code for this stage; Vastu Draw code was used as a reference (its modules depend on its own globals, so none were copied as-is).
+
+Status (17 Dec 2026): code is on main by a bootstrap push; this branch is the review branch for stage 1 and the Cloudflare preview.
