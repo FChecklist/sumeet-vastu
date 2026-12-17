@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.4. Change ID: SUMV-0.1.1-core. Date 2026-12-17.
+/* Project SUMV, version 0.2.5. Change ID: SUMV-0.1.1-core. Date 2026-12-17.
    Purpose: the owner's rules, as plain functions (tested in core.test.js).
    AVG = total / count; UPPER = (AVG + MAX) / 2; LOWER = (AVG + MIN) / 2.
    GREEN = area > UPPER; RED = area < LOWER; otherwise NEUTRAL.

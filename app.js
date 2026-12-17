@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.4. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.5. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -82,6 +82,16 @@
       r.onsuccess = () => { db.close(); res(r.result || null); }; r.onerror = () => { db.close(); rej(r.error); };
     });
   }
+  // Delete the picture for good (MJ1). Resolves only when the record is gone; the caller checks the result.
+  async function idbDelete() {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(IMG_KEY);
+      tx.oncomplete = () => { db.close(); res(true); };
+      tx.onerror = () => { db.close(); rej(tx.error); }; tx.onabort = () => { db.close(); rej(tx.error); };
+    });
+  }
   // After a refresh: bring the picture back from IndexedDB, or say it is missing.
   async function hydrateImage() {
     if (!S.img || S.img.href) return;
@@ -154,22 +164,49 @@
     }
     const page = await pdfDoc.getPage(no);
     const v1 = page.getViewport({ scale: 1 });
+    // a page with no usable size cannot be shown: say so instead of drawing nothing (MJ3)
+    if (!(v1.width > 0 && v1.height > 0 && isFinite(v1.width) && isFinite(v1.height))) throw new Error("this page has no size");
     const vp = page.getViewport({ scale: 1400 / Math.max(v1.width, v1.height) });
     const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    // a page that renders completely blank was not read: say so instead of showing an empty plan (MJ3)
+    const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let ink = 0;
+    for (let i = 0; i < px.length; i += 4 * 97) if (px[i] + px[i + 1] + px[i + 2] < 720) ink++;
+    if (ink === 0) throw new Error("this page has no drawing");
     return c;
   }
   // The file the user chose is kept in memory (not in the input), so a PDF page change still has it. (M3)
   let lastFile = null;
   const MAX_FILE_BYTES = 25 * 1024 * 1024;     // reject bigger inputs with a message (cap)
+  // A picture bigger than this is asked about first (MJ2): default 'Shrink to fit (2000 px)'.
+  const BIG_CHARS = 4e6;
+  let pendingBig = null;
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
     lastFile = file;
+    $("pdf-picker").hidden = file.type !== "application/pdf";     // the page picker is for PDFs only
     $("intake-msg").textContent = "Reading the plan...";
     try {
       const canvas = await toCanvas(file);
+      if (file.type !== "application/pdf" && canvas.toDataURL("image/png").length > BIG_CHARS) {
+        pendingBig = { canvas, name: file.name, bytes: file.size };
+        $("big-choice").hidden = false;
+        $("intake-msg").textContent = "This picture is large. Choose how to keep it.";
+        return;
+      }
       await setImage(canvas, file.name);
     } catch (err) { $("intake-msg").textContent = "Could not read this file: " + err.message; }
+  }
+  async function resolveBig(choice) {
+    $("big-choice").hidden = true;
+    const p = pendingBig; pendingBig = null;
+    if (!p) return;
+    if (choice === "keep") { await setImage(p.canvas, p.name, undefined, undefined, { visitOnly: true }); return; }
+    const small = shrinkCanvas(p.canvas);
+    const before = (p.bytes / 1e6).toFixed(1);
+    const href = small.toDataURL("image/jpeg", 0.85);
+    await setImage(small, p.name, "image/jpeg", 0.85, { shrunkNote: "Shrunk to 2000 px (JPEG) before saving. Was " + before + " MB, now " + (href.length * 0.75 / 1e6).toFixed(1) + " MB." });
   }
   // Shrink to a safe size: longest side 2000 px, JPEG quality 0.85 (used when IndexedDB refuses the picture).
   function shrinkCanvas(c) {
@@ -180,7 +217,8 @@
     return o;
   }
   // Draw the image into the map layer, find suggested walls, and save.
-  async function setImage(canvas, name, mime, quality) {
+  async function setImage(canvas, name, mime, quality, opts) {
+    opts = opts || {};
     const w = canvas.width, h = canvas.height;
     const k = Math.min(1, 800 / Math.max(w, h));
     const dw = Math.round(w * k), dh = Math.round(h * k);
@@ -192,27 +230,45 @@
     mark();
     let href = mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png");
     S.imgVisitOnly = false;
-    try { await idbPut(href); }
-    catch (e) {
-      // IndexedDB refused: try the shrunk copy, then say so in this session (audit A1 M5)
-      try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); }
-      catch (e2) { S.imgVisitOnly = true; }
+    if (opts.visitOnly) S.imgVisitOnly = true;               // kept in memory for this visit, never stored
+    else {
+      try { await idbPut(href); }
+      catch (e) {
+        // IndexedDB refused: try the shrunk copy, then say so in this session (audit A1 M5)
+        try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); }
+        catch (e2) { S.imgVisitOnly = true; }
+      }
     }
     S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
     S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
     S.done[1] = false;
-    const note = S.imgVisitOnly ? " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only." : "";
+    let note = "";
+    if (opts.shrunkNote) note = " " + opts.shrunkNote;
+    if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
+    if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
     sayAfterSave($("intake-msg"), (S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.") + note);
     refresh();
   }
-  function removeImage(keepWalls) {
+  // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
+  async function removeImage(keepWalls) {
     mark();
+    let deleted = true;
+    try { await idbDelete(); if (await idbGet() !== null) deleted = false; }
+    catch (e) { deleted = false; }
     S.img = null; S.imgVisitOnly = false; S.done[1] = false;
-    if (!keepWalls) { S.walls = []; S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.done[2] = false; }
+    if (!keepWalls) resetDrawing();
+    if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
     sayAfterSave($("intake-msg"), keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.");
     refresh();
+  }
+  // Everything drawn is cleared, including every confirmation that depended on it (MJ4).
+  function resetDrawing() {
+    S.walls = []; S.rooms = {}; S.stairs = []; S.outdoor = []; S.sel = null;
+    S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false; S.centreOk = false;
+    S.manualCentre = null; S.centreSig = "";
+    [2, 3, 4, 5].forEach(n => { S.done[n] = false; });
   }
 
   // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
@@ -718,12 +774,17 @@
   }));
   $("pdf-page").addEventListener("change", async e => {
     if (!lastFile) return;
-    const c = await pdfPage(lastFile, +e.target.value);
-    await setImage(c, pdfFile + " p" + e.target.value);
+    try {
+      const c = await pdfPage(lastFile, +e.target.value);
+      await setImage(c, pdfFile + " p" + e.target.value);
+    } catch (err) {
+      $("intake-msg").textContent = "This page could not be shown. Choose another page, or a different file.";
+    }
   });
   $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
+  $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
   $("rm-ok").addEventListener("click", () => {
     const keep = document.querySelector('input[name="rm"]:checked').value === "keep";
     $("remove-choice").hidden = true; removeImage(keep);
@@ -731,7 +792,13 @@
   $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
   $("start-over").addEventListener("click", () => {
     if (!confirm("Start over? This removes the image, walls, rooms and results.")) return;
-    mark(); S = blank(); $("menu").hidden = true; history = []; save(); refresh();
+    (async () => {
+      let deleted = true;
+      try { await idbDelete(); if (await idbGet() !== null) deleted = false; } catch (e) { deleted = false; }
+      S = blank(); $("menu").hidden = true; history = [];
+      if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
+      save(); refresh();
+    })();
   });
   $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));
   $("back").addEventListener("click", () => { if (S.step > 1) { S.step -= 1; save(); refresh(); } });

@@ -1,3 +1,12 @@
+## 0.2.5 (17 Dec 2026): audit B2 round (MJ1 to MJ6)
+- MJ1 removing the picture deletes the IndexedDB record; the delete is read back before the message. Start over deletes it too.
+- MJ2 an oversize picture is asked about: default 'Shrink to fit (2000 px)', or 'Keep for this visit only'; the message says what was done. docs/MESSAGES.md matches the code (messages.test.js checks both ways).
+- MJ3 PDF page change is in try/catch; a page that cannot be shown says so; the page picker is hidden for photos. Test: 3-page PDF, page 3 corrupt.
+- MJ4 'Remove everything' resets rooms, bathrooms, stairs, outdoor areas and their confirmations, and steps 3 and 4.
+- MJ5 CI: picture-load assertions have an explicit 20 s timeout. The cause of the PR-run failure is not confirmed (CI logs are not reachable from here); see the report.
+- MJ6 build writes the commit into version.json; the preview is deployed from a clean build of the pushed head.
+- Tests: 52 unit; Playwright incl. audit-b2 spec (each fails before the fix and passes after).
+
 ## 0.2.4 (17 Dec 2026): audit A1 items (map rotation, inside-room rule, exact rooms, IndexedDB picture)
 - A1 M1 map rotation: the MAP turns; every zone area, the centre, the bars and the common area are computed from the rotated polygons (zonearea.js rotPt). Test: a 90-degree map turn moves the 16 zone areas by four zones.
 - A1 M2 inside a room: an item inside a room is not added again; leaving it out subtracts its area from the room (Vastu Draw weights, area.js). Tests use Vastu Draw's courtyard fixture (150000 and the centre formula) and a 1600-unit stair (160000 counted, 158400 left out).

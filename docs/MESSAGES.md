@@ -1,21 +1,35 @@
-# Messages after a state change (SUMV 0.2.4)
+# Messages after a state change (SUMV 0.2.5)
 
-Rule: every success message is shown only when the save worked. The code path is `sayAfterSave(element, text)` or `refresh()` after `save()`. A failed save shows `SAVE_FAIL` instead: "Could not save on this phone: storage is full, so your work is only in this tab. ..." and the red banner `#save-banner` stays visible. `app.structure.test.js` checks that `localStorage.setItem` is called only inside `save()`.
+Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
-| Message (shown to the user) | Where it is set | State change before it | Save-checked |
+Rule: a success message is shown only when the save worked. Success messages after a state change go through `sayAfterSave(element, text)`, which shows `SAVE_FAIL` instead when the save is refused. `app.structure.test.js` checks that `localStorage.setItem` is called only inside `save()`. The picture lives in IndexedDB; deleting it is checked by reading the record back (see the table).
+
+| Message | Where | State change | Checked |
 |---|---|---|---|
-| "Reading the plan..." | `intake()` | none (progress text) | not a success message |
-| "Could not read this file: ..." | `intake()` catch | none | not a success message |
-| "That file is over 25 MB..." | `intake()` | none (input rejected) | not a success message |
-| "This image is too large to keep on the phone..." | `intake()` | none (asks the question) | not a success message |
-| "Walls suggested from the image..." / "No walls found..." (+ visit-only note) | `setImage()` | image, walls, step 1 reset | yes: `sayAfterSave` |
-| "Image removed. Your traced walls are kept." / "Image and walls removed." | `removeImage()` | image (and walls) | yes: `sayAfterSave` |
-| "Scale set. Sizes are set from your real length." | `setScaleFromPoints()` | perFt, measured | yes: `sayAfterSave` |
-| "Type a length from 0.5 to 2000 feet." / "Tap two different corners first." | `setScaleFromPoints()` | none (input error) | not a success message |
-| "Tap the first corner..." / "Tap the second corner..." | `mapPointer()` | scale points (saved with `save()`) | progress text |
-| "Centre moved, re-confirm? Moved by N" | `updateCentreState()` | centre (saved by `refresh()`) | state note, shown with the centre line |
-| "Centre moved by N ... Tick 'Centre is right'" | centre marker drag | manual centre (saved by `save()` on pointer-up) | state note |
-| "Back to the centre of gravity." | `centre-back` click | manual centre cleared (saved) | yes: `save()` then `refresh()` |
-| Save banner (failure only) | `save()` | every save | the banner IS the failure message |
-
-Any new success message must be added to this table and go through `sayAfterSave`.
+| "Reading the plan..." | intake | none (progress) | - |
+| "Could not read this file: " (plus the error text) | intake | none | - |
+| "That file is over 25 MB. Please choose a smaller photo or PDF." | intake | none (input rejected) | - |
+| "This picture is large. Choose how to keep it." | intake | none (asks the radio question: default 'Shrink to fit (2000 px)', or 'Keep for this visit only') | - |
+| "Shrunk to 2000 px (JPEG) before saving." (followed by the sizes) | resolveBig, shrink | picture stored as a shrunk JPEG | yes (via setImage) |
+| "Kept for this visit only. It will not be there after a refresh." | resolveBig, keep | picture kept in memory only | yes (via setImage) |
+| "Walls suggested from the image. Go to step 2 to check them." | setImage | picture, walls | yes: sayAfterSave |
+| "No walls found. Try a clearer image." | setImage | picture | yes: sayAfterSave |
+| "The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only." | setImage | picture kept in memory | yes: sayAfterSave |
+| "Image removed. Your traced walls are kept." | removeImage (keep walls) | picture deleted from IndexedDB, then this text | yes: sayAfterSave, after the delete is read back |
+| "Image and walls removed." | removeImage (remove everything) | picture deleted, walls and every confirmation reset | yes: sayAfterSave, after the delete is read back |
+| "Could not delete the picture from this phone. Please clear this site's data in the browser settings." | removeImage, Start over | delete refused | - |
+| "The plan picture was not found after the refresh. Your walls and steps are kept; add the picture again to see it." | hydrateImage | none (picture missing) | - |
+| "The plan picture could not be read after the refresh. Your walls and steps are kept." | hydrateImage | none (read error) | - |
+| "This page could not be shown. Choose another page, or a different file." | PDF page change | none (page failed) | - |
+| "Tap the first corner of one wall." | Set scale | scale mode on | - |
+| "Tap the second corner of the same wall." | mapPointer | scale point saved | yes: save then refresh |
+| "Now type the real length of this wall in feet, then press Set scale." | mapPointer | two points saved | yes |
+| "Type a length from 0.5 to 2000 feet." | setScaleFromPoints | none (input error) | - |
+| "Tap two different corners first." | setScaleFromPoints | none (input error) | - |
+| "Scale set. Sizes are set from your real length." | setScaleFromPoints | scale saved | yes: sayAfterSave |
+| "Counted area:" (followed by the numbers) | countedLine | none (live line) | - |
+| "Tick what counts in the zone area. Rooms and bathrooms always count." | renderCountList | none | - |
+| "Centre moved, re-confirm?" (followed by the distance) | updateCentreState | centre changed (saved by refresh) | state note |
+| "Centre moved by " (followed by the distance and "Tick 'Centre is right' to confirm.") | centre marker drag | manual centre saved | yes: save on release |
+| "Back to the centre of gravity." | Back to centre button | manual centre cleared | yes: save then refresh |
+| "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use." | save() failure (banner and message) | every save | the banner IS the failure message |

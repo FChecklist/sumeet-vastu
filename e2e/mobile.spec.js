@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.4. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.5. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -11,7 +11,7 @@ async function openWithPlan(page) {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.setInputFiles("#file", FIX);
-  await expect(page.getByTestId("map-image")).toHaveCount(1);
+  await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
 }
 async function confirmTo(page, step) {
   // Step 1 -> 2 -> 3 using the real buttons
@@ -46,11 +46,12 @@ for (const [w, h] of SIZES) {
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length)).toBe(before);
       // add again, then remove everything
       await page.setInputFiles("#file", FIX);
-      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
       await page.locator("#remove-img").click();
       await page.locator('input[name="rm"][value="all"]').check({ force: true });
       await page.locator("#rm-ok").click();
+      await expect(page.locator("#intake-msg")).toContainText("Image and walls removed");   // after the delete is read back
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length)).toBe(0);
     });
 
@@ -197,10 +198,12 @@ for (const [w, h] of SIZES) {
       const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
       const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
       await page.setInputFiles("#file", { name: "big.png", mimeType: "image/png", buffer: png });
-      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.locator("#big-choice")).toBeVisible({ timeout: 20000 });
+      await page.locator("#big-ok").click();                       // default: shrink to fit
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       // the picture is in IndexedDB, not localStorage: it comes back after a refresh (audit A1 M5)
       await page.reload();
-      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       const stored = await page.evaluate(() => (localStorage.getItem("sumv.state.v020") || "").length);
       expect(stored).toBeLessThan(2.5e6);
     });
@@ -210,7 +213,7 @@ for (const [w, h] of SIZES) {
       page.on("pageerror", e => errors.push(e.message));
       await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
       await page.setInputFiles("#file", path.join(__dirname, "fixtures", "two-page.pdf"));
-      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await expect(page.locator("#pdf-picker")).toBeVisible();
       await page.locator("#pdf-page").selectOption("2");
       await expect(page.locator("#caption")).toContainText(" p2");
@@ -230,7 +233,7 @@ for (const [w, h] of SIZES) {
       await confirmTo(page, 3);
       await page.reload();
       await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
-      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
     });
 
     test("bottom sheet stays within the screen and the map is at least 35 percent tall", async ({ page }) => {

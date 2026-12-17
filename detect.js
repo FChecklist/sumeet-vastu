@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.4. Change ID: SUMV-0.1.3-detect. Date 2026-12-17.
+/* Project SUMV, version 0.2.5. Change ID: SUMV-0.1.3-detect. Date 2026-12-17.
    Purpose: find WALLS in a plan image. A wall is a long run of dark pixels, horizontal or vertical.
    Runs on the same row/column are merged into one segment. Pure function on pixel data, so it can be
    unit-tested in node. Coordinates returned are in IMAGE pixels. Own implementation (no code copied). */
