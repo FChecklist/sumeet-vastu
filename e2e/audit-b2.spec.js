@@ -1,8 +1,14 @@
-// Project SUMV, version 0.2.8. Tests for audit B2 (MJ1 to MJ4). Each one fails before the fix.
+// Project SUMV, version 0.2.9. Tests for audit B2 (MJ1 to MJ4). Each one fails before the fix.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
+async function answerReplaceIfAsked(page) {
+  if (await page.locator("#replace-choice").isVisible()) {
+    await page.locator('input[name="replace"][value="keep"]').check({ force: true });
+    await page.locator("#replace-ok").click();
+  }
+}
 const PDF3 = path.join(__dirname, "fixtures", "three-page.pdf");
 
 const idbPictureExists = page => page.evaluate(() => new Promise((res, rej) => {
@@ -68,8 +74,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await uploadAndWait(page, PDF3);
       await expect(page.locator("#pdf-picker")).toBeVisible();
       await page.locator("#pdf-page").selectOption("2");
+      await answerReplaceIfAsked(page);                      // walls exist: the page change asks first (B5)
       await expect(page.locator("#caption")).toContainText(" p2");
       await page.locator("#pdf-page").selectOption("3");                  // page 3 of the fixture cannot be read
+      await answerReplaceIfAsked(page);
       await expect(page.locator("#intake-msg")).toContainText("This page could not be shown", { timeout: 15000 });
       await uploadAndWait(page, FIX);
       await expect(page.locator("#pdf-picker")).toBeHidden();

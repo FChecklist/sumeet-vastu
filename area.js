@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.8. Change ID: SUMV-0.2.1-area. Date 2026-12-17.
+/* Project SUMV, version 0.2.9. Change ID: SUMV-0.2.1-area. Date 2026-12-17.
    Purpose: the shared rules for WHAT COUNTS in the zone area and WHERE THE CENTRE IS.
    Used by this app (app.js) and meant to be reused by the P10 Vastu Draw session.
 

@@ -1,4 +1,4 @@
-# Project SUMV, version 0.2.8. CI: unit tests and the Playwright mobile suite on every push and pull request.
+# Project SUMV, version 0.2.9. CI: unit tests and the Playwright mobile suite on every push and pull request.
 name: test
 on:
   push:
@@ -15,3 +15,4 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e           # builds dist/ from this commit, then tests it locally (never the live preview)
+      - run: test "$(node -p "require('./dist/version.json').commit")" = "${GITHUB_SHA:0:7}"

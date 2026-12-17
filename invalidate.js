@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.8. Change ID: SUMV-0.2.8-invalidate. Date 2026-12-17.
+/* Project SUMV, version 0.2.9. Change ID: SUMV-0.2.9-invalidate. Date 2026-12-17.
    Purpose: ONE table that says what a change makes stale (audit B3 MJ-B3-2). Remove, replace, start over,
    a wall edit and a map turn all go through applyInvalidation, so no path forgets a confirmation.
    Pure logic: tested in invalidate.test.js. */

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.8. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
+// Project SUMV, version 0.2.9. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
 // the confirmations it makes false, and nothing else. Run: node --test invalidate.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");

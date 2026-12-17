@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.8. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.9. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -278,9 +278,11 @@
     if (shrunkFallback) note += " The picture was shrunk to fit on this phone (the full size was refused).";
     if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
-    const kept = opts.keepWalls === true ? "Your traced walls are kept; the new picture is added under them. Check them in step 2." : (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture." : "");
-    const readText = S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.";
-    sayAfterSave($("intake-msg"), (kept || readText) + note);
+    let text;
+    if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
+    else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
+    else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
+    sayAfterSave($("intake-msg"), text + note);
     refresh();
   }
   // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
@@ -521,7 +523,7 @@
     const n = rooms().length, gaps = gapsNow().length;
     const blocked = n === 0 || (gaps > 0 && !S.openIntended);
     let msg = "";
-    if (gaps > 0) msg = "These walls do not close a room: close the gap or confirm that this is an outdoor area";
+    if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
     else if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
     return { n, gaps, blocked, msg };
   }
@@ -856,13 +858,23 @@
   }));
   $("pdf-page").addEventListener("change", async e => {
     if (!lastFile) return;
+    const page = +e.target.value;
+    // a page change replaces the picture just like a new file does, so it asks first when walls exist (MJ-B5-1)
+    if (S.walls.length > 0) {
+      pendingReplace = { page }; $("replace-choice").hidden = false;
+      $("intake-msg").textContent = "You already have walls. Choose what to keep.";
+      return;
+    }
+    await showPage(page, false);
+  });
+  async function showPage(page, keep) {
     try {
-      const c = await pdfPage(lastFile, +e.target.value);
-      await setImage(c, pdfFile + " p" + e.target.value);
+      const c = await pdfPage(lastFile, page);
+      await setImage(c, pdfFile + " p" + page, undefined, undefined, { keepWalls: keep });
     } catch (err) {
       $("intake-msg").textContent = "This page could not be shown. Choose another page, or a different file.";
     }
-  });
+  }
   $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
@@ -872,6 +884,7 @@
     const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
     if (!f) return;
     const keep = document.querySelector('input[name="replace"]:checked').value === "keep";
+    if (f.page) { await showPage(f.page, keep); return; }             // a PDF page chosen earlier
     lastFile = f; $("intake-msg").textContent = "Reading the plan...";
     try { const canvas = await toCanvas(f); await setImage(canvas, f.name, undefined, undefined, { keepWalls: keep }); }
     catch (err) { $("intake-msg").textContent = "Could not read this file: " + (err.message || "the file could not be read."); }

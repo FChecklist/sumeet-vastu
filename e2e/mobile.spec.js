@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.8. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.9. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -22,6 +22,12 @@ async function confirmTo(page, step) {
 
 // The picture can leave a stub or a gap; the app asks first. A test that expects the rooms to count
 // confirms the open walls as intended (audit A2 M2).
+async function answerReplaceIfAsked(page) {
+  if (await page.locator("#replace-choice").isVisible()) {
+    await page.locator('input[name="replace"][value="keep"]').check({ force: true });
+    await page.locator("#replace-ok").click();
+  }
+}
 async function acceptOpenWalls(page) {
   if (await page.locator("#open-intended-row").isVisible()) await page.locator("#open-ok").check({ force: true });
 }
@@ -227,6 +233,7 @@ for (const [w, h] of SIZES) {
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await expect(page.locator("#pdf-picker")).toBeVisible();
       await page.locator("#pdf-page").selectOption("2");
+      await answerReplaceIfAsked(page);;
       await expect(page.locator("#caption")).toContainText(" p2");
       expect(errors.filter(e => /undefined|TypeError/.test(e))).toEqual([]);
     });

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.8. Unit tests for zonearea.js: the inside-room rule (Vastu Draw fixture from
+// Project SUMV, version 0.2.9. Unit tests for zonearea.js: the inside-room rule (Vastu Draw fixture from
 // engine.test.js at 3b91503: 'a courtyard standing inside the house can be left out'), and map rotation.
 // Run: node --test zonearea.test.js
 const test = require("node:test");

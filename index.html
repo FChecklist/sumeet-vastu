@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.8. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.2.9. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.8</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.9</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -59,7 +59,7 @@
           <button id="big-ok" class="btn primary">Continue</button>
         </fieldset>
         <fieldset id="replace-choice" class="choice" hidden>
-          <legend>You already have a picture with walls. What should happen?</legend>
+          <legend>You already have walls. What should happen?</legend>
           <label class="radio"><input type="radio" name="replace" value="keep" checked><span>Keep my walls and rooms (check them again)</span></label>
           <label class="radio"><input type="radio" name="replace" value="restart"><span>Start the walls again</span></label>
           <div class="row"><button id="replace-cancel" class="btn">Cancel</button><button id="replace-ok" class="btn primary">Continue</button></div>
@@ -116,7 +116,7 @@
             <legend>Room type</legend>
             <div class="grid2" id="room-type-radios"></div>
           </fieldset>
-          <p class="msg"><b>Check the room count against your plan.</b> A gap between two junctions may not be detected. If two rooms of your plan show as one room, a wall is missing: go back to step 2 and trace it.</p>
+          <p class="msg"><b>Check the room count against your plan.</b> A gap between two junctions may not be detected, and the app does not check this automatically. If two rooms of your plan show as one room, a wall is missing: go back to step 2 and trace it.</p>
           <p id="open-msg" class="msg" role="alert" hidden></p>
           <label class="check" id="open-intended-row" hidden><input type="checkbox" id="open-ok"> These open walls are intended</label>
           <fieldset id="nested-choice" class="choice" hidden>
