@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.8)
+# Messages after a state change (SUMV 0.2.9)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
