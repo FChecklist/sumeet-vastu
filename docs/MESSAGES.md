@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.3)
+# Messages after a state change (SUMV 0.2.4)
 
 Rule: every success message is shown only when the save worked. The code path is `sayAfterSave(element, text)` or `refresh()` after `save()`. A failed save shows `SAVE_FAIL` instead: "Could not save on this phone: storage is full, so your work is only in this tab. ..." and the red banner `#save-banner` stays visible. `app.structure.test.js` checks that `localStorage.setItem` is called only inside `save()`.
 

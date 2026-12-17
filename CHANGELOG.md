@@ -1,4 +1,4 @@
-## 0.2.3 (17 Dec 2026): audit fix round (B1 and A1), minors
+## 0.2.4 (17 Dec 2026): audit A1 items (map rotation, inside-room rule, exact rooms, IndexedDB picture)
 - A1 M1 map rotation: the MAP turns; every zone area, the centre, the bars and the common area are computed from the rotated polygons (zonearea.js rotPt). Test: a 90-degree map turn moves the 16 zone areas by four zones.
 - A1 M2 inside a room: an item inside a room is not added again; leaving it out subtracts its area from the room (Vastu Draw weights, area.js). Tests use Vastu Draw's courtyard fixture (150000 and the centre formula) and a 1600-unit stair (160000 counted, 158400 left out).
 - A1 M3 exact rooms: rooms.js builds the room polygons from the wall graph (planar faces), so areas are exact polygon areas (no 4-unit grid). Tests: rectangle, inner wall, crossing walls, L shape, thick wall, open wall.

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.3. Unit tests for detect.js (inner walls from synthetic plan pixels).
+// Project SUMV, version 0.2.4. Unit tests for detect.js (inner walls from synthetic plan pixels).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const D = require("./detect.js");

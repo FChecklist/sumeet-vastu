@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.3. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.4. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
