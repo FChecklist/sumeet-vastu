@@ -1,3 +1,14 @@
+## 0.2.0 (17 Dec 2026): one screen, five steps, finger tracing, rooms, stairs, balcony
+- ONE SCREEN: map always pinned (40 percent); one step at a time in the bottom sheet; header with five step dots (done, current, locked) and the step name.
+- Step 1 Add plan: photo, image or PDF page. Remove plan image (keep traced walls, or remove everything), x on the thumbnail, Start over in the menu.
+- Step 2 Trace walls: finger trace (snaps to existing corners), Move end, Erase, Undo; suggested walls dashed until 'Walls match my plan' and Confirm walls.
+- Step 3 Rooms (cells from the walls, numbered; type radio), Bathrooms (checkbox, Attached / Common), Stairs (drag a rectangle; Up / Down / Both; Spiral).
+- Step 4 Balcony and verandah: drag outside the walls; type radio; Covered; 'Count it in the zone area' OFF by default; Skip.
+- Step 5 Chakras and results: 16-zone, 12-zone, Common, Padas; Map / 16 / 12 rotation; bar charts; element ring.
+- Auto-save to localStorage; a refresh restores step and walls. A plan image too large to store is dropped with a note.
+- Unit tests: 23 (cell detection from walls added). Playwright: 12 pass at 360x740 and 390x844.
+- NOT built in this version: two-finger pan and zoom; Undo history does not survive a refresh; the outdoor-area toggle has no Playwright test yet.
+
 ## 0.1.5 (17 Dec 2026): element ring, pada ring, legend
 - Element ring: thin outer band per zone on the 16-zone chakra (blue hatched = water, light green = air, light red = fire, yellow = earth). Element data in zones.js, read from the owner image; owner to confirm.
 - Padas: optional 32-pada ring (N1..W8), off by default, only when the pinned plan is at least 300 px wide.

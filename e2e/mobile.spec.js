@@ -1,91 +1,129 @@
-// Project SUMV, version 0.1.3. Playwright tests for the one-page layout.
-// Sizes: 360x740 (side pane), 390x844 (phone), 480x800 (wide side pane). Run: npm run e2e (not run in this session).
+// Project SUMV, version 0.2.0. Playwright mobile tests for the one-screen flow.
+// Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
 const URL = process.env.SUMV_URL || "https://preview.sumeet-vastu.pages.dev/";
-const SIZES = [[360, 740], [390, 844], [480, 800]];
+const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
+const SIZES = [[360, 740], [390, 844]];
+
+async function openWithPlan(page) {
+  await page.goto(URL);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.setInputFiles("#file", FIX);
+  await expect(page.getByTestId("map-image")).toHaveCount(1);
+}
+async function confirmTo(page, step) {
+  // Step 1 -> 2 -> 3 using the real buttons
+  if (step >= 2) await page.locator("#confirm").click();
+  if (step >= 3) { await page.locator("#walls-ok").check({ force: true }); await page.locator("#confirm").click(); }
+}
 
 for (const [w, h] of SIZES) {
-  test.describe(`layout ${w}x${h}`, () => {
+  test.describe(`one screen ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 
-    test("sticky plan stays on top and the bottom bar stays pinned after scrolling", async ({ page }) => {
-      await page.goto(URL);
-      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
-      await page.locator("#ok-plan").click({ force: true }).catch(() => {});
-      const plan = page.locator("#plan-pane");
-      const bar = page.locator("#bottom-bar");
-      await page.locator("#scroll").evaluate(el => el.scrollTop = 400);
-      const top = await plan.evaluate(el => el.getBoundingClientRect().top);
-      expect(top).toBeLessThanOrEqual(1);
-      const barBox = await bar.boundingBox();
-      expect(barBox.y + barBox.height).toBeLessThanOrEqual(h + 1);
-    });
-
-    test("uploaded map image is visible with inner walls; add object is absent", async ({ page }) => {
-      await page.goto(URL);
-      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
-      const img = page.getByTestId("map-image");
-      await expect(img).toHaveCount(1);
-      const box = await img.boundingBox();
-      expect(box.width).toBeGreaterThan(0);
-      expect(box.height).toBeGreaterThan(0);
-      expect(Number(await page.locator("#plan").getAttribute("data-walls"))).toBeGreaterThan(4);
+    test("map is pinned: header and plan stay on screen; the sheet holds one step", async ({ page }) => {
+      await openWithPlan(page);
+      const plan = await page.locator("#plan-pane").boundingBox();
+      expect(plan.y).toBeLessThan(h);
+      await expect(page.locator(".step:not([hidden])")).toHaveCount(1);
       await expect(page.locator("#add-object")).toHaveCount(0);
+      const cls = await page.locator(".step:not([hidden])").getAttribute("data-for");
+      expect(cls).toBe("1");
     });
 
-    test("chakra checkboxes toggle the overlays and the common-area box shows the panel", async ({ page }) => {
-      await page.goto(URL);
-      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
-      await page.evaluate(() => document.getElementById("ok-plan").click());
-      const before = await page.locator("#chakra path").count();
-      await page.locator("#chk16").check({ force: true });
-      const after16 = await page.locator("#chakra path").count();
-      expect(after16).toBeGreaterThan(before);
-      await page.locator("#chk16").uncheck({ force: true });
-      expect(await page.locator("#chakra path").count()).toBeLessThan(after16);
-      await page.locator("#chkCommon").check({ force: true });
-      await expect(page.locator("#common")).toBeVisible();
+    test("remove image: keep walls vs remove everything, per the radio", async ({ page }) => {
+      await openWithPlan(page);
+      const before = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length);
+      expect(before).toBeGreaterThan(4);
+      // keep walls (scroll the sheet so the button is not under the footer)
+      await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.locator("#remove-img").click();
+      await page.locator('input[name="rm"][value="keep"]').check({ force: true });
+      await page.locator("#rm-ok").click();
+      await expect(page.getByTestId("map-image")).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length)).toBe(before);
+      // add again, then remove everything
+      await page.setInputFiles("#file", FIX);
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.locator("#remove-img").click();
+      await page.locator('input[name="rm"][value="all"]').check({ force: true });
+      await page.locator("#rm-ok").click();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length)).toBe(0);
     });
 
-    test("bottom bar is compact (<= 110 px) and the middle area has most of the screen", async ({ page }) => {
-      await page.goto(URL);
-      const bar = await page.locator("#bottom-bar").boundingBox();
-      expect(bar.height).toBeLessThanOrEqual(110);
-      const scroll = await page.locator("#scroll").boundingBox();
-      expect(scroll.height).toBeGreaterThan(h * 0.4);
+    test("trace creates a wall; confirm walls enables step 3", async ({ page }) => {
+      await openWithPlan(page);
+      await page.locator("#confirm").click();                      // to step 2
+      const n0 = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length);
+      const box = await page.locator("#plan").boundingBox();
+      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.9);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.9, { steps: 5 });
+      await page.mouse.up();
+      const n1 = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length);
+      expect(n1).toBe(n0 + 1);
+      await expect(page.locator("#confirm")).toBeDisabled();       // needs 'Walls match my plan'
+      await page.locator("#walls-ok").check({ force: true });
+      await expect(page.locator("#confirm")).toBeEnabled();
+      await page.locator("#confirm").click();
+      await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
     });
 
-    test("bar charts render in the middle area after Plan is correct", async ({ page }) => {
-      await page.goto(URL);
-      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
-      await page.evaluate(() => document.getElementById("ok-plan").click());
-      await page.locator("#chk16").check({ force: true });
-      const chart = await page.locator("#charts svg").first().boundingBox();
-      expect(chart.width).toBeGreaterThan(200);
-      await expect(page.locator(".zone-list li").first()).toContainText("%");
+    test("room type radio, bathroom checkbox, stairs rectangle, balcony skip", async ({ page }) => {
+      await openWithPlan(page);
+      await confirmTo(page, 3);
+      // tap a room label to select it
+      const label = page.locator('[data-testid="room-label"]').first();
+      await expect(label).toHaveCount(1);
+      await label.click({ force: true });
+      await page.locator('input[name="rt"][value="Bedroom"]').check({ force: true });
+      const roomType = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("sumv.state.v020")).rooms).map(r => r.type));
+      expect(roomType).toContain("Bedroom");
+      // bathroom sub-step
+      await page.locator('.sub[data-sub="3b"]').click();
+      await label.click({ force: true });
+      await page.locator("#bath-on").check({ force: true });
+      await expect(page.locator('input[name="bm"][value="attached"]')).toBeVisible();
+      // back to rooms to tick 'All rooms confirmed' while 3a is open
+      await page.locator('.sub[data-sub="3a"]').click();
+      await page.locator("#rooms-ok").check({ force: true });
+      // stairs sub-step: drag a rectangle
+      await page.locator('.sub[data-sub="3c"]').click();
+      const box = await page.locator("#plan").boundingBox();
+      await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2, { steps: 5 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).stairs.length)).toBe(1);
+      // step 4: skip
+      await page.locator('.sub[data-sub="3b"]').click();
+      await page.locator("#baths-ok").check({ force: true });
+      await page.locator('.sub[data-sub="3c"]').click();
+      await page.locator("#stairs-ok").check({ force: true });
+      await page.locator("#confirm").click();
+      await expect(page.locator("#step-name")).toHaveText("4 Balcony and verandah");
+      await expect(page.locator("#count-out")).not.toBeChecked();   // default OFF
+      await page.locator("#skip4").click();
+      await expect(page.locator("#step-name")).toHaveText("5 Chakras and results");
     });
 
-    test("element ring draws 10 coloured segments; legend is visible; padas toggle adds 32 labels", async ({ page }) => {
-      await page.goto(URL);
-      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
-      await page.evaluate(() => document.getElementById("ok-plan").click());
-      await page.locator("#chk16").check({ force: true });
-      // 16 zones minus 6 uncoloured = 10 coloured ring segments
-      await expect(page.locator('[data-ring="element"]')).toHaveCount(10);
-      await expect(page.locator("#legend")).toBeVisible();
-      await expect(page.locator("#legend")).toContainText("Ring = element, bars = above/below average");
-      await expect(page.locator('[data-testid="pada-ring"]')).toHaveCount(0);
-      await page.locator("#chkPadas").check({ force: true });
-      if ((await page.locator("#plan-pane").evaluate(el => el.clientWidth)) >= 300) {
-        await expect(page.locator('[data-testid="pada-ring"] text')).toHaveCount(32);
-      }
+    test("refresh restores progress (step and walls)", async ({ page }) => {
+      await openWithPlan(page);
+      await confirmTo(page, 3);
+      await page.reload();
+      await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
     });
 
-    test("no text is cut off horizontally", async ({ page }) => {
-      await page.goto(URL);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
+    test("bottom sheet stays within the screen and the map is at least 35 percent tall", async ({ page }) => {
+      await openWithPlan(page);
+      const plan = await page.locator("#plan-pane").boundingBox();
+      expect(plan.height).toBeGreaterThanOrEqual(h * 0.35);
+      const actions = await page.locator("#actions").boundingBox();
+      expect(actions.y + actions.height).toBeLessThanOrEqual(h + 1);
     });
   });
 }

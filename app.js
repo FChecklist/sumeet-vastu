@@ -1,221 +1,418 @@
-/* Project SUMV, version 0.1.3. Change ID: SUMV-0.1.3-app. Date 2026-12-17.
-   Purpose: intake (photo, image, PDF page 1 or chosen page), map layer shown under the traced
-   walls, draggable walls, "Plan is correct" gate, and chakra analysis (requirements 1 to 19).
-   Objects are a LATER release: the object code is not reachable in this build.
-   North is fixed UP. Map rotation turns the map layer (image + walls) only. */
+/* Project SUMV, version 0.2.0. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+   Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
+   1 Add plan (image, photo or PDF page) with remove/replace and start over.
+   2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
+   3 Rooms (cells from the walls, types), bathrooms, stairs.
+   4 Balcony and verandah (optional; count in zone area is OFF by default).
+   5 Chakras and results: 16-zone, 12-zone, common area, element ring, bar charts.
+   Everything auto-saves to localStorage. North is fixed UP. Objects are a later release. */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
-  const FEATURE_OBJECTS = false;           // later release (owner): keep off
-  const S = {
-    img: null,        // { href, w, h, name } the map layer image
-    walls: [],        // plan-coordinate segments {a:{x,y}, b:{x,y}}
-    box: null,        // plan-coordinate bounding box of the traced walls
-    pdf: null,        // pdf.js document when a PDF is loaded
-    confirmed: false,
-    rot: { map: 0, c16: 0, c12: 0 },
-    centre: null,     // null = plan centroid (decision D01)
-    show: { green: true, red: true, conflict: true }
-  };
-  const $ = id => document.getElementById(id);
+  const KEY = "sumv.state.v020";
   const R_BIG = 1e5;
-  const PDF_WORKER = "vendor/pdf.worker.min.mjs";
-  let pdfjs = null;
+  const ROOM_TYPES = ["Living", "Bedroom", "Kitchen", "Dining", "Study", "Pooja", "Store", "Other"];
+  const $ = id => document.getElementById(id);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const blank = () => ({
+    step: 1, done: { 1: false, 2: false, 3: false, 4: false, 5: false },
+    img: null, imgNote: "", walls: [], wallsOk: false,
+    rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
+    outdoor: [], outdoorOk: false, countOut: false,
+    sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
+    show: { c16: false, c12: false, common: false, padas: false }
+  });
+  let S = blank();
+  let history = [];          // undo stack of JSON snapshots (per session, not saved)
+  let pdfDoc = null, pdfLib = null, pdfFile = null;
 
-  // Map image size in the 400 x 400 editing space: contain-fit with a 20 px margin.
-  function fit(w, h) {
-    const s = Math.min(360 / w, 360 / h);
-    return { s, ox: 20 + (360 - w * s) / 2, oy: 20 + (360 - h * s) / 2 };
-  }
-
-  // Full-size canvas of an image or PDF page, with phone EXIF orientation applied.
-  async function toCanvas(file) {
-    if (file.type === "application/pdf") return pdfPageCanvas(file, 1);
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const c = document.createElement("canvas");
-    c.width = bmp.width; c.height = bmp.height;
-    c.getContext("2d").drawImage(bmp, 0, 0);
-    return c;
-  }
-
-  // pdf.js: render one page to a canvas (vendored, no CDN).
-  async function pdfPageCanvas(file, pageNo) {
-    if (!pdfjs) pdfjs = await import("./vendor/pdf.min.mjs");
-    pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
-    if (!S.pdf || S.pdf.name !== file.name || !S.pdf.doc) {
-      const data = new Uint8Array(await file.arrayBuffer());
-      S.pdf = { name: file.name, doc: await pdfjs.getDocument({ data }).promise };
+  // ---------- persistence ----------
+  function save() {
+    const copy = JSON.parse(JSON.stringify(S));
+    let txt = JSON.stringify(copy);
+    if (copy.img && txt.length > 2.5e6) {                 // too large for localStorage: keep work, drop image
+      copy.img = null; copy.imgNote = "The plan image was too large to keep after a refresh. Your walls and steps are kept; add the image again if needed.";
+      txt = JSON.stringify(copy);
     }
-    const page = await S.pdf.doc.getPage(pageNo);
-    const vp1 = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: 1400 / Math.max(vp1.width, vp1.height) });
-    const c = document.createElement("canvas");
-    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-    return c;
+    try { localStorage.setItem(KEY, txt); } catch (e) { /* storage full: keep working in memory */ }
   }
-
-  // Intake: canvas -> map layer image + detected walls (requirements 4 to 6).
-  async function intake(file) {
-    $("intake-msg").textContent = "Reading the plan...";
+  function load() {
     try {
-      const canvas = await toCanvas(file);
-      if (file.type === "application/pdf" && S.pdf && S.pdf.doc.numPages > 1) showPagePicker();
-      await loadCanvas(canvas, file.name);
-    } catch (err) {
-      $("intake-msg").textContent = "Could not read this file: " + err.message;
-    }
+      const t = localStorage.getItem(KEY);
+      if (t) S = Object.assign(blank(), JSON.parse(t));
+    } catch (e) { S = blank(); }
   }
-  function showPagePicker() {
-    const sel = $("pdf-page"); sel.innerHTML = "";
-    for (let i = 1; i <= S.pdf.doc.numPages; i++) {
-      const o = document.createElement("option"); o.value = i; o.textContent = "Page " + i; sel.appendChild(o);
-    }
-    $("pdf-picker").hidden = false;
+  // Snapshot before a change so Undo can restore it.
+  function mark() {
+    history.push(JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, img: S.img }));
+    if (history.length > 60) history.shift();
   }
-  async function loadCanvas(canvas, name) {
-    const w = canvas.width, h = canvas.height;
-    const g = canvas.getContext("2d");
-    const rgba = g.getImageData(0, 0, w, h).data;
-    // Scale for the detector: keep it fast on phones (max 800 px side).
-    const k = Math.min(1, 800 / Math.max(w, h));
-    const dw = Math.round(w * k), dh = Math.round(h * k);
-    const small = document.createElement("canvas"); small.width = dw; small.height = dh;
-    small.getContext("2d").drawImage(canvas, 0, 0, dw, dh);
-    const srgba = small.getContext("2d").getImageData(0, 0, dw, dh).data;
-    const det = SUMV_DETECT.detectWalls(srgba, dw, dh);
-    const f = fit(w, h);
-    const sx = (w / dw) * f.s, ox = f.ox, oy = f.oy;
-    const pt = (x, y) => ({ x: ox + x * sx, y: oy + y * sx });
-    S.img = { href: canvas.toDataURL("image/png"), w, h, name, f };
-    S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2) }));
-    if (det.box) {
-      const a = pt(det.box.x0, det.box.y0), b = pt(det.box.x1, det.box.y1);
-      S.box = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
-    } else {
-      S.box = { x0: ox, y0: oy, x1: ox + w * f.s, y1: oy + h * f.s };
-      S.walls = [];
-    }
-    S.centre = null; S.confirmed = false;
-    $("thumb").src = S.img.href;
-    $("plan-empty").hidden = true;
-    $("caption").textContent = name + " (" + w + " x " + h + " px), " + S.walls.length + " walls found";
-    $("intake-msg").textContent = S.walls.length
-      ? "Walls read from the image. Drag any wall end to correct it, then press Plan is correct."
-      : "No walls were found. Please upload a clearer image.";
-    $("editor").hidden = false; drawEditor();
+  function undo() {
+    if (!history.length) return;
+    const prev = JSON.parse(history.pop());
+    Object.assign(S, prev);
+    refresh();
   }
 
-  // Map layer + walls, rotated together by the map slider (north stays up for the chakras).
-  function drawEditor() {
-    const svg = $("plan"); svg.innerHTML = "";
-    if (!S.img) return;
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
-    svg.appendChild(g);
-    const im = document.createElementNS(NS, "image");
-    im.setAttribute("href", S.img.href);
-    im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
-    im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
-    im.setAttribute("preserveAspectRatio", "none");
-    im.setAttribute("data-testid", "map-image");
-    g.appendChild(im);
-    S.walls.forEach(w => {
-      line(g, w.a, w.b, "#d00", 1.6);
-      handle(svg, g, w.a, q => { w.a = q; }, "#d00", 9);
-      handle(svg, g, w.b, q => { w.b = q; }, "#d00", 9);
-    });
-    svg.dataset.walls = S.walls.length;
-  }
-  function line(g, a, b, col, w) {
-    const l = document.createElementNS(NS, "line");
-    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: col, "stroke-width": w }).forEach(([k, v]) => l.setAttribute(k, v));
-    g.appendChild(l);
-  }
-  // Draggable handle. Visible dot is small (about 10 px); the hit area is about 44 px so a finger can grab it.
-  function handle(svg, g, pt, setter, col, r) {
-    const dot = document.createElementNS(NS, "circle");
-    dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); dot.setAttribute("r", 4.5);
-    dot.setAttribute("fill", col); dot.setAttribute("pointer-events", "none");
-    g.parentNode.appendChild(dot);
-    const hit = document.createElementNS(NS, "circle");
-    hit.setAttribute("cx", pt.x); hit.setAttribute("cy", pt.y); hit.setAttribute("r", 22);
-    hit.setAttribute("fill", "transparent"); hit.style.touchAction = "none"; hit.style.pointerEvents = "auto";
-    hit.addEventListener("pointerdown", e => {
-      hit.setPointerCapture(e.pointerId);
-      const move = ev => { setter(toPlan(svg, ev)); drawEditor(); };
-      const up = () => { hit.removeEventListener("pointermove", move); hit.removeEventListener("pointerup", up); };
-      hit.addEventListener("pointermove", move); hit.addEventListener("pointerup", up);
-    });
-    g.parentNode.appendChild(hit);
-  }
+  // ---------- geometry helpers ----------
   function toPlan(svg, ev) {
     const r = svg.getBoundingClientRect();
     const x = ((ev.clientX - r.left) / r.width) * 400, y = ((ev.clientY - r.top) / r.height) * 400;
     const a = (-S.rot.map * Math.PI) / 180, dx = x - 200, dy = y - 200;
     return { x: 200 + dx * Math.cos(a) - dy * Math.sin(a), y: 200 + dx * Math.sin(a) + dy * Math.cos(a) };
   }
-
-  // Plan outline used for the zone areas: the traced box (rectangle). Walls do not change areas yet.
-  function planPoly() {
-    const b = S.box;
-    if (!b) return [];
-    return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }];
+  function fit(w, h) {
+    const s = Math.min(360 / w, 360 / h);
+    return { s, ox: 20 + (360 - w * s) / 2, oy: 20 + (360 - h * s) / 2 };
   }
-  function centre(poly) { return S.centre || SUMV_GEO.centroid(poly); }
+  function nearestEnd(p, r) {
+    let best = null, bd = r;
+    S.walls.forEach((w, i) => {
+      ["a", "b"].forEach(k => { const d = Math.hypot(w[k].x - p.x, w[k].y - p.y); if (d < bd) { bd = d; best = { i, k }; } });
+    });
+    return best;
+  }
+  function snapPoint(p) {
+    const e = nearestEnd(p, 8);
+    if (e) return { x: S.walls[e.i][e.k].x, y: S.walls[e.i][e.k].y };
+    return { x: Math.round(p.x), y: Math.round(p.y) };
+  }
+  function distToSeg(p, w) {
+    const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = dx * dx + dy * dy || 1;
+    let t = ((p.x - w.a.x) * dx + (p.y - w.a.y) * dy) / L; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (w.a.x + t * dx), p.y - (w.a.y + t * dy));
+  }
 
-  // ---- Chakras and charts (requirements 10 to 17) ----
+  // ---------- step 1: intake ----------
+  async function toCanvas(file) {
+    if (file.type === "application/pdf") return pdfPage(file, 1);
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d").drawImage(bmp, 0, 0);
+    return c;
+  }
+  async function pdfPage(file, no) {
+    if (!pdfLib) pdfLib = await import("./vendor/pdf.min.mjs");
+    pdfLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.mjs";
+    if (!pdfDoc || pdfFile !== file.name) {
+      pdfDoc = await pdfLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      pdfFile = file.name;
+      const sel = $("pdf-page"); sel.innerHTML = "";
+      for (let i = 1; i <= pdfDoc.numPages; i++) { const o = document.createElement("option"); o.value = i; o.textContent = "Page " + i; sel.appendChild(o); }
+      $("pdf-picker").hidden = pdfDoc.numPages < 2;
+    }
+    const page = await pdfDoc.getPage(no);
+    const v1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 1400 / Math.max(v1.width, v1.height) });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return c;
+  }
+  async function intake(file) {
+    $("intake-msg").textContent = "Reading the plan...";
+    try {
+      const canvas = await toCanvas(file);
+      await setImage(canvas, file.name);
+    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + err.message; }
+  }
+  // Draw the image into the map layer, find suggested walls, and save.
+  async function setImage(canvas, name) {
+    const w = canvas.width, h = canvas.height;
+    const k = Math.min(1, 800 / Math.max(w, h));
+    const dw = Math.round(w * k), dh = Math.round(h * k);
+    const small = document.createElement("canvas"); small.width = dw; small.height = dh;
+    small.getContext("2d").drawImage(canvas, 0, 0, dw, dh);
+    const det = SUMV_DETECT.detectWalls(small.getContext("2d").getImageData(0, 0, dw, dh).data, dw, dh);
+    const f = fit(w, h), sx = (w / dw) * f.s;
+    const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
+    mark();
+    S.img = { href: canvas.toDataURL("image/png"), w, h, name, f };
+    S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
+    S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
+    S.done[1] = false;
+    $("intake-msg").textContent = S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.";
+    save(); refresh();
+  }
+  function removeImage(keepWalls) {
+    mark();
+    S.img = null; S.done[1] = false;
+    if (!keepWalls) { S.walls = []; S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.done[2] = false; }
+    $("intake-msg").textContent = keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.";
+    save(); refresh();
+  }
+
+  // ---------- rooms (from walls) ----------
+  function cells() { return SUMV_CELLS.detectCells(S.walls.filter(w => w.src !== "suggested" || S.wallsOk), 400); }
+  function roomKey(r) { return Math.round(r.cx) + "_" + Math.round(r.cy); }
+  // Rooms with their stored type and bathroom flag.
+  function roomList() {
+    const res = cells();
+    return { res, rooms: res.rooms.map(r => ({ ...r, key: roomKey(r), data: S.rooms[roomKey(r)] || {} })) };
+  }
+
+  // ---------- zone areas: confirmed rooms, stairs, and outdoor (if counted) ----------
+  function includedPolys() {
+    const polys = [];
+    const res = cells();
+    if (S.roomsOk) {
+      res.rooms.forEach(r => {
+        // every cell of the room as a small square, so the area is exact on the grid
+        const d = S.rooms[roomKey(r)];
+        if (!d || !d.type) return;
+        for (let i = 0; i < res.n * res.n; i++) {
+          if (res.label[i] !== r.id) continue;
+          const x = (i % res.n) * SUMV_CELLS.GRID, y = Math.floor(i / res.n) * SUMV_CELLS.GRID, g = SUMV_CELLS.GRID;
+          polys.push([{ x, y }, { x: x + g, y }, { x: x + g, y: y + g }, { x, y: y + g }]);
+        }
+      });
+    }
+    if (S.stairsOk) S.stairs.forEach(s => polys.push(rectPoly(s)));
+    if (S.outdoorOk && S.countOut) S.outdoor.forEach(o => polys.push(rectPoly(o)));
+    return polys;
+  }
+  function rectPoly(r) { return [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }]; }
+  // Area per zone = sum over included polygons of (polygon clipped by the zone wedge). Exact.
+  function zoneAreas(zones, c, rot) {
+    const out = zones.map(() => 0);
+    includedPolys().forEach(p => {
+      const regs = SUMV_GEO.zoneRegions(p, c, zones, rot, R_BIG);
+      regs.forEach((r, i) => { out[i] += r.area; });
+    });
+    return zones.map((z, i) => ({ name: z.name, area: out[i], poly: [] }));
+  }
+  function centreOf() {
+    const polys = includedPolys();
+    if (S.centre) return S.centre;
+    const pts = polys.flat();
+    if (!pts.length) return { x: 200, y: 200 };
+    return SUMV_GEO.centroid(pts);
+  }
+
+  // ---------- drawing: map ----------
+  function drawMap() {
+    const svg = $("plan"); svg.innerHTML = "";
+    if (!S.img) { $("plan-empty").hidden = false; return; }
+    $("plan-empty").hidden = true;
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
+    svg.appendChild(g);
+    const im = document.createElementNS(NS, "image");
+    im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
+    im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
+    im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
+    g.appendChild(im);
+    // rooms: numbered cells (step 3 and later)
+    if (S.step >= 3 || S.done[2]) {
+      const rl = roomList();
+      rl.rooms.forEach((r, i) => {
+        const t = document.createElementNS(NS, "text");
+        t.setAttribute("x", r.cx); t.setAttribute("y", r.cy + 4); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", "11"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
+        t.setAttribute("data-room", r.key); t.setAttribute("data-testid", "room-label");
+        t.textContent = (i + 1) + (r.data.type ? " " + r.data.type.slice(0, 4) : "") + (r.data.bath ? " WC" : "");
+        if (S.sel === r.key) t.setAttribute("font-weight", "700");
+        g.appendChild(t);
+      });
+    }
+    S.stairs.forEach((s, i) => rectOutline(g, s, "#b5651d", "stair " + (i + 1)));
+    S.outdoor.forEach((o, i) => rectOutline(g, o, "#2e8b57", o.type + (o.covered ? " covered" : "")));
+    // walls: traced solid, suggested dashed
+    S.walls.forEach(w => {
+      const l = document.createElementNS(NS, "line");
+      Object.entries({ x1: w.a.x, y1: w.a.y, x2: w.b.x, y2: w.b.y, stroke: w.src === "suggested" ? "#d00" : "#b00000", "stroke-width": 2.2 })
+        .forEach(([k, v]) => l.setAttribute(k, v));
+      if (w.src === "suggested") l.setAttribute("stroke-dasharray", "4 3");
+      g.appendChild(l);
+    });
+    // wall ends for step 2 'Move end'
+    if (S.step === 2 && currentTool() === "move") {
+      S.walls.forEach(w => [w.a, w.b].forEach(p => {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 4); c.setAttribute("fill", "#d00");
+        g.appendChild(c);
+      }));
+    }
+  }
+  function rectOutline(g, r, col, label) {
+    const p = document.createElementNS(NS, "rect");
+    p.setAttribute("x", r.x0); p.setAttribute("y", r.y0); p.setAttribute("width", r.x1 - r.x0); p.setAttribute("height", r.y1 - r.y0);
+    p.setAttribute("fill", col + "22"); p.setAttribute("stroke", col); p.setAttribute("stroke-width", 1.5);
+    g.appendChild(p);
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", r.x0 + 3); t.setAttribute("y", r.y0 + 10); t.setAttribute("font-size", "9"); t.setAttribute("fill", col);
+    t.textContent = label; g.appendChild(t);
+  }
+  function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
+
+  // ---------- pointer handling on the map ----------
+  function mapPointer() {
+    const svg = $("plan");
+    let down = null, drag = null;
+    svg.addEventListener("pointerdown", e => {
+      if (!S.img) return;
+      svg.setPointerCapture(e.pointerId);
+      const p = toPlan(svg, e);
+      down = { p, t: Date.now() };
+      if (S.step === 2 && currentTool() === "move") {
+        const end = nearestEnd(p, 22);
+        if (end) { mark(); drag = { i: end.i, k: end.k }; }
+      }
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!down) return;
+      const p = toPlan(svg, e);
+      if (drag) { S.walls[drag.i][drag.k] = { x: p.x, y: p.y }; drawMap(); }
+      else if (S.step === 2 && currentTool() === "trace") previewLine(down.p, p);
+      else if (S.step === 3 || S.step === 4 || (S.step === 3 && S.sub === "3c")) previewRect(down.p, p);
+    });
+    svg.addEventListener("pointerup", e => {
+      if (!down) return;
+      const p = toPlan(svg, e), moved = Math.hypot(p.x - down.p.x, p.y - down.p.y);
+      const start = down.p; down = null;
+      if (drag) { drag = null; mark(); save(); refresh(); return; }
+      if (S.step === 2 && currentTool() === "trace" && moved > 10) {
+        mark();
+        S.walls.push({ a: snapPoint(start), b: snapPoint(p), src: "traced" });
+        S.wallsOk = false; save(); refresh(); return;
+      }
+      if (S.step === 2 && currentTool() === "erase" && moved < 10) {
+        let best = -1, bd = 12;
+        S.walls.forEach((w, i) => { const d = distToSeg(p, w); if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) { mark(); S.walls.splice(best, 1); S.wallsOk = false; save(); refresh(); }
+        return;
+      }
+      if (S.step === 3 && S.sub !== "3c" && moved < 6) { tapRoom(p); return; }
+      if ((S.step === 3 && S.sub === "3c") && moved > 6) { addRect("stairs", start, p); return; }
+      if (S.step === 4 && moved > 6) { addRect("outdoor", start, p); return; }
+    });
+    svg.addEventListener("pointercancel", () => { down = null; drag = null; drawMap(); });
+  }
+  function previewLine(a, b) {
+    drawMap();
+    const l = document.createElementNS(NS, "line");
+    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "#b00000", "stroke-width": 2.2, "stroke-dasharray": "2 2" })
+      .forEach(([k, v]) => l.setAttribute(k, v));
+    $("plan").querySelector("g").appendChild(l);
+  }
+  function previewRect(a, b) {
+    drawMap();
+    rectOutline($("plan").querySelector("g"), { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }, "#888", "");
+  }
+  function addRect(kind, a, b) {
+    mark();
+    const r = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+    if (kind === "stairs") {
+      r.dir = $$('input[name="sd"]').find(x => x.checked).value; r.spiral = $("spiral").checked;
+      S.stairs.push(r); S.stairsOk = false;
+    } else {
+      r.type = $$('input[name="ot"]').find(x => x.checked).value; r.covered = $("covered").checked;
+      S.outdoor.push(r); S.outdoorOk = false;
+    }
+    save(); refresh();
+  }
+  function tapRoom(p) {
+    const rl = roomList();
+    const hit = rl.rooms.find(r => SUMV_CELLS.roomAt(rl.res, p) === r.id);
+    if (!hit) { S.sel = null; }
+    else S.sel = hit.key;
+    save(); refresh();
+  }
+
+  // ---------- sub-step panels ----------
+  function selectedRoom() { return S.sel ? roomList().rooms.find(r => r.key === S.sel) : null; }
+  function renderRoomPanels() {
+    const sel = selectedRoom();
+    $("room-sel").textContent = sel ? `Room ${sel.id} selected (${Math.round(sel.area / 100)} units of area).` : "No room selected. Tap a room on the plan.";
+    $("bath-sel").textContent = sel ? `Room ${sel.id} selected.` : "No room selected. Tap a room on the plan.";
+    const box = $("room-type-radios");
+    if (!box.children.length) {
+      ROOM_TYPES.forEach(t => {
+        const l = document.createElement("label"); l.className = "radio";
+        const i = document.createElement("input"); i.type = "radio"; i.name = "rt"; i.value = t;
+        i.addEventListener("change", () => setRoomField("type", t));
+        const s = document.createElement("span"); s.textContent = t;
+        l.appendChild(i); l.appendChild(s); box.appendChild(l);
+      });
+    }
+    $$('input[name="rt"]').forEach(i => { i.checked = !!sel && (S.rooms[sel.key] || {}).type === i.value; i.disabled = !sel; });
+    const d = sel ? (S.rooms[sel.key] || {}) : {};
+    $("bath-on").checked = !!d.bath; $("bath-on").disabled = !sel;
+    $("bath-mode").hidden = !d.bath;
+    $$('input[name="bm"]').forEach(i => { i.checked = (d.bathMode || "attached") === i.value; });
+  }
+  function setRoomField(field, value) {
+    const sel = selectedRoom(); if (!sel) return;
+    mark();
+    S.rooms[sel.key] = Object.assign({}, S.rooms[sel.key] || {}, { [field]: value });
+    save(); refresh();
+  }
+
+  // ---------- steps: gates, header, buttons ----------
+  const TITLES = { 1: "1 Add plan", 2: "2 Trace walls", 3: "3 Rooms, bathrooms, stairs", 4: "4 Balcony and verandah", 5: "5 Chakras and results" };
+  function canConfirm() {
+    if (S.step === 1) return !!S.img || S.walls.length > 0;
+    if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
+    if (S.step === 3) return S.roomsOk && S.bathsOk && S.stairsOk;
+    if (S.step === 4) return true;               // Skip is allowed
+    return true;
+  }
+  function confirmStep() {
+    if (!canConfirm()) return;
+    if (S.step === 2) S.wallsOk = true;
+    if (S.step === 4) S.outdoorOk = true;
+    S.done[S.step] = true;
+    if (S.step < 5) S.step += 1;
+    save(); refresh();
+  }
+  function gotoStep(n) {
+    if (n === S.step) return;
+    S.step = n; save(); refresh();
+  }
+
+  // ---------- chakras and bar charts (step 5) ----------
   function analysis() {
-    const poly = planPoly();
-    const c = centre(poly);
-    const show16 = $("chk16").checked, show12 = $("chk12").checked;
     const z16 = SUMV_ZONES.ZONES_16, z12 = SUMV_ZONES.ZONES_12;
-    const reg16 = SUMV_GEO.zoneRegions(poly, c, z16, S.rot.c16, R_BIG);
-    const reg12 = SUMV_GEO.zoneRegions(poly, c, z12, S.rot.c12, R_BIG);
-    return { poly, c, show16, show12, reg16, reg12, s16: SUMV_CORE.summary(reg16.map(r => r.area)), s12: SUMV_CORE.summary(reg12.map(r => r.area)) };
+    const c = centreOf();
+    const raw16 = zoneAreas(z16, c, S.rot.c16), raw12 = zoneAreas(z12, c, S.rot.c12);
+    return { c, reg16: raw16, reg12: raw12, s16: SUMV_CORE.summary(raw16.map(r => r.area)), s12: SUMV_CORE.summary(raw12.map(r => r.area)) };
   }
   function drawChakras(A) {
     const svg = $("chakra"); svg.innerHTML = "";
-    const g = document.createElementNS(NS, "g");
-    svg.appendChild(g);
-    polyPath(g, A.poly, "#555", "none");
-    if (A.show16) A.reg16.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_16[i], S.rot.c16, "#6a5acd"));
-    if (A.show16) drawElementRing(svg, g, A.c, S.rot.c16);
-    if (A.show16 && $("chkPadas").checked && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
-    if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_12[i], S.rot.c12, "#d08a1e"));
+    if (!S.show.c16 && !S.show.c12) return;
+    const g = document.createElementNS(NS, "g"); svg.appendChild(g);
+    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd"); drawElementRing(svg, g, A.c, S.rot.c16); }
+    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#d08a1e");
+    if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
     const m = document.createElementNS(NS, "circle");
-    m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
-    m.style.touchAction = "none"; m.style.pointerEvents = "auto";
-    m.addEventListener("pointerdown", e => {
-      m.setPointerCapture(e.pointerId);
-      const move = ev => { S.centre = toPlan(svg, ev); render(); };
-      const up = () => { m.removeEventListener("pointermove", move); m.removeEventListener("pointerup", up); };
-      m.addEventListener("pointermove", move); m.addEventListener("pointerup", up);
+    m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 5); m.setAttribute("fill", "#000");
+    g.appendChild(m);
+  }
+  function drawWedges(g, c, zones, rot, col) {
+    zones.forEach(z => {
+      const half = z.width / 2;
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M" + SUMV_GEO.wedge(c, z.centre + rot - half, z.centre + rot + half, 180).map(q => `${q.x},${q.y}`).join(" L") + " Z");
+      p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.55"); p.setAttribute("stroke-width", "0.8"); p.setAttribute("fill", "none");
+      g.appendChild(p);
+      const a = (z.centre + rot) * Math.PI / 180, R = 178;
+      const t = document.createElementNS(NS, "text");
+      t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("fill", col);
+      t.textContent = z.name; g.appendChild(t);
     });
-    g.parentNode.appendChild(m);
   }
-  // ---- Element ring (owner image, 17 Dec 2026): thin outer band per zone, outside the zone labels ----
   const RING_IN = 186, RING_OUT = 194;
-  function ringDefs(svg) {
-    const d = document.createElementNS(NS, "defs");
-    const pat = document.createElementNS(NS, "pattern");
-    pat.setAttribute("id", "hatch-water"); pat.setAttribute("patternUnits", "userSpaceOnUse");
-    pat.setAttribute("width", "5"); pat.setAttribute("height", "5"); pat.setAttribute("patternTransform", "rotate(45)");
-    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "5"); bg.setAttribute("height", "5");
-    bg.setAttribute("fill", SUMV_ZONES.ELEMENT_COLOURS.water.hex);
-    const ln = document.createElementNS(NS, "line"); ln.setAttribute("x1", "0"); ln.setAttribute("y1", "0");
-    ln.setAttribute("x2", "0"); ln.setAttribute("y2", "5"); ln.setAttribute("stroke", "#fff"); ln.setAttribute("stroke-width", "1.6");
-    pat.appendChild(bg); pat.appendChild(ln); d.appendChild(pat); svg.appendChild(d);
-  }
   function arcPoint(c, r, deg) { const a = deg * Math.PI / 180; return { x: c.x + r * Math.sin(a), y: c.y - r * Math.cos(a) }; }
   function bandPath(c, r1, r2, a0, a1) {
     const p1 = arcPoint(c, r2, a0), p2 = arcPoint(c, r2, a1), p3 = arcPoint(c, r1, a1), p4 = arcPoint(c, r1, a0);
     return `M${p1.x},${p1.y} A${r2},${r2} 0 0 1 ${p2.x},${p2.y} L${p3.x},${p3.y} A${r1},${r1} 0 0 0 ${p4.x},${p4.y} Z`;
   }
   function drawElementRing(svg, g, c, rot) {
-    ringDefs(svg);
+    const d = document.createElementNS(NS, "defs");
+    d.innerHTML = `<pattern id="hatch-water" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="${SUMV_ZONES.ELEMENT_COLOURS.water.hex}"/><line x1="0" y1="0" x2="0" y2="5" stroke="#fff" stroke-width="1.6"/></pattern>`;
+    svg.appendChild(d);
     const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "element-ring");
     SUMV_ZONES.ZONES_16.forEach(z => {
-      if (!z.element) return;                       // no colour in the image: nothing drawn
+      if (!z.element) return;
       const half = z.width / 2, col = SUMV_ZONES.ELEMENT_COLOURS[z.element];
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", bandPath(c, RING_IN, RING_OUT, z.centre + rot - half, z.centre + rot + half));
@@ -227,17 +424,14 @@
     });
     g.appendChild(grp);
   }
-  // ---- Pada ring (optional, off by default): 32 pada = 4 sides x 8, labelled N1..N8, E1..E8, S1..S8, W1..W8 ----
   function drawPadaRing(g, c, rot) {
     const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "pada-ring");
-    const sides = [["N", -45], ["E", 45], ["S", 135], ["W", 225]];
-    sides.forEach(([lab, start]) => {
+    [["N", -45], ["E", 45], ["S", 135], ["W", 225]].forEach(([lab, start]) => {
       for (let k = 0; k < 8; k++) {
         const a0 = start + k * 11.25 + rot, a1 = a0 + 11.25, mid = a0 + 5.6;
         const p = document.createElementNS(NS, "path");
-        p.setAttribute("d", bandPath(c, 150, 166, a0, a1));
-        p.setAttribute("fill", "none"); p.setAttribute("stroke", "#8a93a3"); p.setAttribute("stroke-width", "0.5");
-        grp.appendChild(p);
+        p.setAttribute("d", bandPath(c, 150, 166, a0, a1)); p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "#8a93a3"); p.setAttribute("stroke-width", "0.5"); grp.appendChild(p);
         const q = arcPoint(c, 158, mid), t = document.createElementNS(NS, "text");
         t.setAttribute("x", q.x); t.setAttribute("y", q.y + 2.5); t.setAttribute("text-anchor", "middle");
         t.setAttribute("font-size", "6"); t.setAttribute("fill", "#5b6475"); t.textContent = lab + (k + 1);
@@ -246,33 +440,13 @@
     });
     g.appendChild(grp);
   }
-  function polyPath(g, poly, stroke, fill) {
-    if (!poly.length) return;
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", "M" + poly.map(q => `${q.x},${q.y}`).join(" L") + " Z");
-    p.setAttribute("stroke", stroke); p.setAttribute("fill", fill); p.setAttribute("stroke-width", 2);
-    g.appendChild(p);
-  }
-  function wedgeShape(g, c, zone, rot, col) {
-    const half = zone.width / 2;
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", "M" + SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180).map(q => `${q.x},${q.y}`).join(" L") + " Z");
-    p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.55"); p.setAttribute("stroke-width", "0.8"); p.setAttribute("fill", "none");
-    g.appendChild(p);
-    // label at the outer edge, on the zone's centre bearing (rotated with its layer)
-    const a = (zone.centre + rot) * Math.PI / 180, R = 178;
-    const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
-    t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("fill", col);
-    t.textContent = zone.name;
-    g.appendChild(t);
-  }
-  function bars(A) {
+  function drawCharts(A) {
     const box = $("charts"); box.innerHTML = "";
-    if (A.show16) box.appendChild(chart("16-zone (NE clockwise)", A.reg16, A.s16));
-    if (A.show12) box.appendChild(chart("12-zone (Sumeet Vastu)", A.reg12, A.s12));
+    if (S.show.c16) box.appendChild(chart("16-zone", A.reg16, A.s16));
+    if (S.show.c12) box.appendChild(chart("12-zone (Sumeet Vastu)", A.reg12, A.s12));
+    const el = $("common"); el.innerHTML = ""; el.hidden = !S.show.common;
+    if (S.show.common && S.show.c16 && S.show.c12) commonList(A, el);
   }
-  // Bar chart with UPPER and LOWER lines (added; the owner's Excel chart has none).
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
@@ -281,106 +455,160 @@
     const bw = 300 / regions.length, H = 80, base = 95, max = Math.max(s.max, 1);
     const shs = SUMV_CORE.shares(regions.map(r => r.area), s.total);
     regions.forEach((r, i) => {
-      const cl = SUMV_CORE.classify(r.area, s);
-      const bh = (r.area / max) * H;
+      const cl = SUMV_CORE.classify(r.area, s), bh = (r.area / max) * H;
       const rect = document.createElementNS(NS, "rect");
-      rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh);
-      rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
+      rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh); rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
       rect.setAttribute("fill", cl.colour === "green" ? "#1f8a4c" : cl.colour === "red" ? "#c2332d" : "#8a93a3");
       svg.appendChild(rect);
     });
-    [["Upper", s.upper], ["Lower", s.lower]].forEach(([lab, v]) => {
-      const yy = base - (v / max) * H;
-      const l = document.createElementNS(NS, "line");
+    [s.upper, s.lower].forEach(v => {
+      const yy = base - (v / max) * H, l = document.createElementNS(NS, "line");
       l.setAttribute("x1", 5); l.setAttribute("x2", 315); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
-      l.setAttribute("stroke", "#1d2330"); l.setAttribute("stroke-dasharray", "4 3");
-      svg.appendChild(l);
+      l.setAttribute("stroke", "#1d2330"); l.setAttribute("stroke-dasharray", "4 3"); svg.appendChild(l);
     });
     wrap.appendChild(h); wrap.appendChild(svg);
-    // Readable list (14 px text): zone, share, colour as symbol + word
-    const tbl = document.createElement("ul"); tbl.className = "zone-list";
+    const ul = document.createElement("ul"); ul.className = "zone-list";
     regions.forEach((r, i) => {
       const cl = SUMV_CORE.classify(r.area, s);
-      const sym = cl.colour === "green" ? "\u25B2 green" : cl.colour === "red" ? "\u25BC red" : "\u25CF grey";
+      const sym = cl.colour === "green" ? "▲ green" : cl.colour === "red" ? "▼ red" : "● grey";
       const li = document.createElement("li");
       const zc = SUMV_ZONES.ZONES_16.find(z => z.name === r.name) || {};
-      if (zc.elementColour) {
-        const chip = document.createElement("span"); chip.className = "chip-el";
-        chip.style.background = SUMV_ZONES.ELEMENT_COLOURS[zc.element].hex;
-        chip.title = `${zc.elementColour} = ${zc.element} (to confirm)`;
-        li.appendChild(chip);
-      }
+      if (zc.elementColour) { const chip = document.createElement("span"); chip.className = "chip-el"; chip.style.background = SUMV_ZONES.ELEMENT_COLOURS[zc.element].hex; chip.title = `${zc.elementColour} = ${zc.element} (to confirm)`; li.appendChild(chip); }
       li.appendChild(document.createTextNode(` ${r.name}: ${shs[i].toFixed(1)}% ${sym}${cl.borderline ? " (borderline)" : ""}`));
-      tbl.appendChild(li);
+      ul.appendChild(li);
     });
-    wrap.appendChild(tbl);
-    const note = document.createElement("p"); note.className = "msg";
-    note.textContent = "Dashed lines: upper and lower thresholds. Borderline = within 1% of a threshold.";
-    wrap.appendChild(note);
+    wrap.appendChild(ul);
     return wrap;
   }
-  // Requirement 15: common area of the two colour maps, three results, each toggleable.
-  function common(A) {
-    const el = $("common"); el.innerHTML = "";
-    el.hidden = !$("chkCommon").checked;
-    if (el.hidden) return;
-    if (!(A.show16 && A.show12)) { el.textContent = "Turn on both chakras to see the common area."; return; }
-    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
+  // Common area (requirement 15): for each included polygon, clip by each 16-zone wedge and each
+  // 12-zone wedge; sum the pieces by category (green-both, red-both, conflict).
+  function commonTotals(A) {
     const st16 = A.reg16.map(r => SUMV_CORE.classify(r.area, A.s16).colour);
     const st12 = A.reg12.map(r => SUMV_CORE.classify(r.area, A.s12).colour);
-    const parts = [];
-    A.reg16.forEach((r16, i) => A.reg12.forEach((r12, j) => {
-      const k = SUMV_CORE.commonCategory(st16[i], st12[j]);
-      if (!k) return;
-      const z12 = SUMV_ZONES.ZONES_12[j], hw = z12.width / 2;
-      const wedge12 = SUMV_GEO.wedge(A.c, z12.centre + S.rot.c12 - hw, z12.centre + S.rot.c12 + hw, R_BIG);
-      const piece = SUMV_GEO.clipByConvex(r16.poly, wedge12);
-      const a = SUMV_GEO.area(piece);
-      if (a > 0) { cat[k] += a; parts.push({ k, pts: piece }); }
-    }));
-    const total = A.s16.total;
-    const rows = [["green-both", "Green in both (16 and 12)", "green"], ["red-both", "Red in both", "red"], ["conflict", "Conflict (green in one, red in the other)", "conflict"]];
+    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
+    const z16 = SUMV_ZONES.ZONES_16, z12 = SUMV_ZONES.ZONES_12;
+    includedPolys().forEach(poly => {
+      z16.forEach((z, i) => {
+        if (!st16[i] || st16[i] === "neutral") return;
+        const w16 = SUMV_GEO.wedge(A.c, z.centre + S.rot.c16 - z.width / 2, z.centre + S.rot.c16 + z.width / 2, R_BIG);
+        const p16 = SUMV_GEO.clipByConvex(poly, w16);
+        if (p16.length < 3) return;
+        z12.forEach((y, j) => {
+          const k = SUMV_CORE.commonCategory(st16[i], st12[j]);
+          if (!k) return;
+          const w12 = SUMV_GEO.wedge(A.c, y.centre + S.rot.c12 - y.width / 2, y.centre + S.rot.c12 + y.width / 2, R_BIG);
+          cat[k] += SUMV_GEO.area(SUMV_GEO.clipByConvex(p16, w12));
+        });
+      });
+    });
+    return cat;
+  }
+  function commonList(A, el) {
+    const cat = commonTotals(A), total = A.s16.total || 1;
+    const rows = [["green-both", "Green in both", "green"], ["red-both", "Red in both", "red"], ["conflict", "Conflict (green in one, red in the other)", "conflict"]];
     rows.forEach(([k, label, key]) => {
       const lab = document.createElement("label");
-      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key];
-      cb.addEventListener("change", () => { S.show[key] = cb.checked; render(); });
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key] !== false;
+      cb.addEventListener("change", () => { S.show[key] = cb.checked; save(); refresh(); });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(` ${label}: ${cat[k].toFixed(0)} (${(cat[k] / total * 100).toFixed(1)}% of 16-zone total)`));
+      lab.appendChild(document.createTextNode(` ${label}: ${cat[k].toFixed(0)} (${(cat[k] / total * 100).toFixed(1)}%)`));
       el.appendChild(lab);
     });
-    const g = $("chakra").querySelector("g");
-    parts.forEach(p => {
-      if (!S.show[p.k === "green-both" ? "green" : p.k === "red-both" ? "red" : "conflict"]) return;
-      const col = p.k === "green-both" ? "#2e9e4f" : p.k === "red-both" ? "#c2332d" : "#e0a000";
-      polyPath(g, p.pts, col, col + "66");
+  }
+
+  // ---------- render ----------
+  function refresh() {
+    // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
+    $$(".dot").forEach(b => {
+      const n = +b.dataset.step;
+      b.className = "dot " + (n === S.step ? "current" : S.done[n] ? "done" : "locked");
+      b.disabled = !(n <= S.step || S.done[n - 1]);
     });
+    $("step-name").textContent = TITLES[S.step];
+    $$(".step").forEach(p => { p.hidden = +p.dataset.for !== S.step; });
+    $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
+    // step 1 controls
+    $("thumb").hidden = !S.img; $("thumb-x").hidden = !S.img; $("remove-img").hidden = !S.img;
+    if (S.img) { $("thumb").src = S.img.href; $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
+    else $("caption").textContent = S.imgNote || "";
+    $("walls-ok").checked = S.wallsOk;
+    $("rooms-ok").checked = S.roomsOk; $("baths-ok").checked = S.bathsOk; $("stairs-ok").checked = S.stairsOk;
+    $("covered").checked = $("covered").checked;
+    $("count-out").checked = S.countOut;
+    $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
+    $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
+    renderRoomPanels();
+    // footer
+    $("back").disabled = S.step === 1;
+    $("confirm").disabled = !canConfirm();
+    $("confirm").textContent = S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
+    $("undo2").disabled = !history.length;
+    // step 5 controls
+    $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
+    $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
+    $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    // map and charts
+    drawMap();
+    const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
+    if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
+    save();
   }
 
-  function render() {
-    if (!S.img) return;
-    const A = analysis();
-    drawChakras(A); bars(A); common(A);
-  }
-
-  // Wiring
-  $("file").addEventListener("change", e => e.target.files[0] && intake(e.target.files[0]));
+  // ---------- wiring ----------
+  // Clear the input after reading, so choosing the same photo again still fires 'change'.
+  $("file").addEventListener("change", e => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (f) intake(f);
+  });
   $("pdf-page").addEventListener("change", async e => {
-    const c = await pdfPageCanvas(S.pdfFile, +e.target.value);
-    await loadCanvas(c, S.pdfFile.name + " p" + e.target.value);
+    const c = await pdfPage(pdfFileObj(), +e.target.value);
+    await setImage(c, pdfFile + " p" + e.target.value);
   });
-  $("file").addEventListener("change", e => { S.pdfFile = e.target.files[0]; });
-  $("ok-plan").addEventListener("click", () => { S.confirmed = true; $("analysis").hidden = false; render(); });
-  // One rotation control: the radio chooses the layer; the slider turns that layer only.
-  function layerKey() { const r = document.querySelector('input[name="layer"]:checked'); return r ? r.value : "map"; }
-  function syncSlider() { $("rot").value = S.rot[layerKey()]; $("rot-v").textContent = S.rot[layerKey()] + "\u00B0"; }
-  document.querySelectorAll('input[name="layer"]').forEach(r => r.addEventListener("change", syncSlider));
-  $("rot").addEventListener("input", e => {
-    const v = +e.target.value; const k = layerKey(); S.rot[k] = v; $("rot-v").textContent = v + "\u00B0";
-    if (k === "map") drawEditor(); else render();
+  function pdfFileObj() { return $("file").files[0]; }
+  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
+  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
+  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
+  $("rm-ok").addEventListener("click", () => {
+    const keep = document.querySelector('input[name="rm"]:checked').value === "keep";
+    $("remove-choice").hidden = true; removeImage(keep);
   });
-  $("chkCommon").addEventListener("change", render);
-  $("chkPadas").addEventListener("change", render);
-  $("chk16").addEventListener("change", render);
-  $("chk12").addEventListener("change", render);
-  if (FEATURE_OBJECTS) { /* objects are a later release; not reachable in this build */ }
+  $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
+  $("start-over").addEventListener("click", () => {
+    if (!confirm("Start over? This removes the image, walls, rooms and results.")) return;
+    mark(); S = blank(); $("menu").hidden = true; history = []; save(); refresh();
+  });
+  $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));
+  $("back").addEventListener("click", () => { if (S.step > 1) { S.step -= 1; save(); refresh(); } });
+  $("undo2").addEventListener("click", undo);
+  $("undo").addEventListener("click", undo);
+  $("confirm").addEventListener("click", confirmStep);
+  $("walls-ok").addEventListener("change", e => { S.wallsOk = e.target.checked; save(); refresh(); });
+  $$('input[name="tool"]').forEach(r => r.addEventListener("change", refresh));
+  $$(".sub").forEach(b => b.addEventListener("click", () => { S.sub = b.dataset.sub; save(); refresh(); }));
+  $("rooms-ok").addEventListener("change", e => { S.roomsOk = e.target.checked; save(); refresh(); });
+  $("baths-ok").addEventListener("change", e => { S.bathsOk = e.target.checked; save(); refresh(); });
+  $("stairs-ok").addEventListener("change", e => { S.stairsOk = e.target.checked; save(); refresh(); });
+  $("bath-on").addEventListener("change", e => setRoomField("bath", e.target.checked));
+  $$('input[name="bm"]').forEach(r => r.addEventListener("change", e => setRoomField("bathMode", e.target.value)));
+  $("spiral").addEventListener("change", () => {});
+  $("count-out").addEventListener("change", e => { S.countOut = e.target.checked; save(); refresh(); });
+  $("covered").addEventListener("change", () => {});
+  $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
+  $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
+  // Step 4: Skip = no outdoor areas, step done
+  $("skip4").addEventListener("click", () => { mark(); S.outdoor = []; S.outdoorOk = true; S.done[4] = true; S.step = 5; save(); refresh(); });
+  $("chk16").addEventListener("change", e => { S.show.c16 = e.target.checked; save(); refresh(); });
+  $("chk12").addEventListener("change", e => { S.show.c12 = e.target.checked; save(); refresh(); });
+  $("chkCommon").addEventListener("change", e => { S.show.common = e.target.checked; save(); refresh(); });
+  $("chkPadas").addEventListener("change", e => { S.show.padas = e.target.checked; save(); refresh(); });
+  $$('input[name="layer"]').forEach(r => r.addEventListener("change", e => { S.layer = e.target.value; refresh(); }));
+  $("rot").addEventListener("input", e => { S.rot[S.layer] = +e.target.value; $("rot-v").textContent = e.target.value + "°"; save(); drawMap(); const A = analysis(); drawChakras(A); });
+  $$('input[name="rt"]').forEach(() => {});
+  $$('input[name="sd"]').forEach(() => {});
+
+  // Load, then draw
+  load();
+  mapPointer();
+  refresh();
 })();
