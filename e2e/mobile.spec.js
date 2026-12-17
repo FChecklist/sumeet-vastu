@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.0. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.3. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -170,6 +170,58 @@ for (const [w, h] of SIZES) {
       await expect(page.locator("#centre-ok")).not.toBeChecked();
       await page.locator("#centre-back").click();
       await expect(page.locator("#centre-line")).toContainText("Back to the centre of gravity");
+    });
+
+    test("M1: a failed save shows the honest message, not a success message", async ({ page }) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = function () { throw new DOMException("full", "QuotaExceededError"); };
+      });
+      await page.goto(URL);
+      await page.setInputFiles("#file", FIX);
+      await expect(page.locator("#intake-msg")).toContainText("Could not save on this phone");
+      await expect(page.locator("#intake-msg")).not.toContainText("Walls suggested");
+      await expect(page.locator("#save-banner")).toBeVisible();
+      await expect(page.locator("#save-banner")).toContainText("only in this tab");
+    });
+
+    test("M2: an oversize image asks in the session: keep for this visit, or shrink", async ({ page }) => {
+      await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
+      // random pixels make a big PNG, over the storage limit
+      const zlib = require("zlib");
+      const w = 1500, h = 1500, raw = Buffer.alloc((w * 3 + 1) * h);
+      for (let i = 0; i < raw.length; i++) raw[i] = Math.floor(Math.random() * 256);
+      for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;   // PNG row filter 0 (None) on every row
+      const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+      const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+      const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
+      const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+      await page.setInputFiles("#file", { name: "big.png", mimeType: "image/png", buffer: png });
+      await expect(page.locator("#big-choice")).toBeVisible();
+      await page.locator("#big-shrink").click();
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      const stored = await page.evaluate(() => (localStorage.getItem("sumv.state.v020") || "").length);
+      expect(stored).toBeLessThan(2.5e6);
+    });
+
+    test("M3: PDF page change works (page 2 shows) and raises no page error", async ({ page }) => {
+      const errors = [];
+      page.on("pageerror", e => errors.push(e.message));
+      await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
+      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "two-page.pdf"));
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      await expect(page.locator("#pdf-picker")).toBeVisible();
+      await page.locator("#pdf-page").selectOption("2");
+      await expect(page.locator("#caption")).toContainText(" p2");
+      expect(errors.filter(e => /undefined|TypeError/.test(e))).toEqual([]);
+    });
+
+    test("M4: 'Choose image or PDF' has no camera capture; 'Take a photo' does", async ({ page }) => {
+      await page.goto(URL);
+      expect(await page.locator("#file").getAttribute("capture")).toBeNull();
+      expect(await page.locator("#photo").getAttribute("capture")).toBe("environment");
+      await expect(page.locator('label[for="file"]')).toContainText("Choose image or PDF");
+      await expect(page.locator('label[for="photo"]')).toContainText("Take a photo");
     });
 
     test("refresh restores progress (step and walls)", async ({ page }) => {

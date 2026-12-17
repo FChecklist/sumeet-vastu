@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.0. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.3. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -19,7 +19,7 @@
     rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
-    perFt: null, measured: false, scaleMode: false, scalePts: [], manualCentre: null,
+    perFt: null, measured: false, imgVisitOnly: false, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
     show: { c16: false, c12: false, common: false, padas: false }
   });
@@ -28,14 +28,27 @@
   let pdfDoc = null, pdfLib = null, pdfFile = null;
 
   // ---------- persistence ----------
+  // ---------- persistence: the ONLY place that calls localStorage.setItem (see the structural test) ----------
+  // Returns true when the work is stored; false when the browser refused (storage full, private mode...).
+  // A visit-only image is kept in memory and left out of storage on purpose; that still counts as saved.
+  const SAVE_FAIL = "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use.";
+  let saveOk = true;
   function save() {
     const copy = JSON.parse(JSON.stringify(S));
-    let txt = JSON.stringify(copy);
-    if (copy.img && txt.length > 2.5e6) {                 // too large for localStorage: keep work, drop image
-      copy.img = null; copy.imgNote = "The plan image was too large to keep after a refresh. Your walls and steps are kept; add the image again if needed.";
-      txt = JSON.stringify(copy);
-    }
-    try { localStorage.setItem(KEY, txt); } catch (e) { /* storage full: keep working in memory */ }
+    if (S.imgVisitOnly) copy.img = null;
+    let ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(copy)); }
+    catch (e) { ok = false; }
+    saveOk = ok;
+    const banner = document.getElementById("save-banner");
+    if (banner) { banner.textContent = ok ? "" : SAVE_FAIL; banner.hidden = ok; }
+    return ok;
+  }
+  // Every success message after a state change goes through here: it shows the text only when the save worked.
+  function sayAfterSave(el, okText) {
+    const ok = save();
+    if (el) el.textContent = ok ? okText : SAVE_FAIL;
+    return ok;
   }
   function load() {
     try {
@@ -109,15 +122,48 @@
     await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
     return c;
   }
+  // The file the user chose is kept in memory (not in the input), so a PDF page change still has it. (M3)
+  let lastFile = null, pendingCanvas = null, pendingName = "";
+  const MAX_FILE_BYTES = 25 * 1024 * 1024;     // reject bigger inputs with a message (cap)
+  const KEEP_LIMIT = 2.5e6;                    // characters of image data we will store in localStorage
   async function intake(file) {
+    if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
+    lastFile = file;
     $("intake-msg").textContent = "Reading the plan...";
     try {
       const canvas = await toCanvas(file);
+      const size = canvas.toDataURL("image/png").length;
+      if (size > KEEP_LIMIT) {
+        // Too big to store: ask in this session (M2) instead of dropping it silently after a refresh.
+        pendingCanvas = canvas; pendingName = file.name;
+        $("big-choice").hidden = false;
+        $("intake-msg").textContent = "This image is too large to keep on the phone between visits. Choose how to continue.";
+        return;
+      }
       await setImage(canvas, file.name);
     } catch (err) { $("intake-msg").textContent = "Could not read this file: " + err.message; }
   }
+  // Shrink to a safe size: longest side 2000 px, JPEG quality 0.85 (M2 option 'Shrink it to fit').
+  function shrinkCanvas(c) {
+    const k = Math.min(1, 2000 / Math.max(c.width, c.height));
+    const o = document.createElement("canvas");
+    o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+    const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
+    return o;
+  }
+  async function resolveBig(choice) {
+    $("big-choice").hidden = true;
+    const c = pendingCanvas; pendingCanvas = null;
+    if (!c) return;
+    if (choice === "visit") { S.imgVisitOnly = true; await setImage(c, pendingName); }
+    else {
+      const small = shrinkCanvas(c);
+      S.imgVisitOnly = false;
+      await setImage(small, pendingName, "image/jpeg", 0.85);
+    }
+  }
   // Draw the image into the map layer, find suggested walls, and save.
-  async function setImage(canvas, name) {
+  async function setImage(canvas, name, mime, quality) {
     const w = canvas.width, h = canvas.height;
     const k = Math.min(1, 800 / Math.max(w, h));
     const dw = Math.round(w * k), dh = Math.round(h * k);
@@ -127,19 +173,21 @@
     const f = fit(w, h), sx = (w / dw) * f.s;
     const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
     mark();
-    S.img = { href: canvas.toDataURL("image/png"), w, h, name, f };
+    S.img = { href: mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png"), w, h, name, f };
+    if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
     S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
     S.done[1] = false;
-    $("intake-msg").textContent = S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.";
-    save(); refresh();
+    const note = S.imgVisitOnly ? " The image is kept for this visit only (it is not saved)." : "";
+    sayAfterSave($("intake-msg"), (S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.") + note);
+    refresh();
   }
   function removeImage(keepWalls) {
     mark();
-    S.img = null; S.done[1] = false;
+    S.img = null; S.imgVisitOnly = false; S.done[1] = false;
     if (!keepWalls) { S.walls = []; S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.done[2] = false; }
-    $("intake-msg").textContent = keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.";
-    save(); refresh();
+    sayAfterSave($("intake-msg"), keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.");
+    refresh();
   }
 
   // ---------- rooms (from walls) ----------
@@ -280,8 +328,8 @@
     if (!(dist > 0)) { $("scale-msg").textContent = "Tap two different corners first."; return; }
     mark();
     S.perFt = dist / v; S.measured = true; S.scaleMode = false; S.scalePts = [];
-    $("scale-msg").textContent = "Scale set. Sizes are set from your real length.";
-    save(); refresh();
+    sayAfterSave($("scale-msg"), "Scale set. Sizes are set from your real length.");
+    refresh();
   }
   function mapPointer() {
     const svg = $("plan");
@@ -677,16 +725,19 @@
 
   // ---------- wiring ----------
   // Clear the input after reading, so choosing the same photo again still fires 'change'.
-  $("file").addEventListener("change", e => {
+  // Two inputs: 'Choose image or PDF' (no capture) and 'Take a photo' (camera). Both read the same way.
+  ["file", "photo"].forEach(id => $(id).addEventListener("change", e => {
     const f = e.target.files[0];
-    e.target.value = "";
+    e.target.value = "";               // so choosing the same file again still fires 'change'
     if (f) intake(f);
-  });
+  }));
   $("pdf-page").addEventListener("change", async e => {
-    const c = await pdfPage(pdfFileObj(), +e.target.value);
+    if (!lastFile) return;
+    const c = await pdfPage(lastFile, +e.target.value);
     await setImage(c, pdfFile + " p" + e.target.value);
   });
-  function pdfFileObj() { return $("file").files[0]; }
+  $("big-keep").addEventListener("click", () => resolveBig("visit"));
+  $("big-shrink").addEventListener("click", () => resolveBig("shrink"));
   $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });

@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.0. Change ID: SUMV-0.2.0-cells. Date 2026-12-17.
+/* Project SUMV, version 0.2.3. Change ID: SUMV-0.2.0-cells. Date 2026-12-17.
    Purpose: find the closed ROOM CELLS formed by the traced walls. The plan square (0..size) is
    rasterised into a grid; wall lines are marked; empty cells connected to the outside are
    "outside"; the remaining connected empty areas are the rooms. Pure logic, unit tested in node. */

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.0. Unit tests for cells.js (room cells from walls).
+// Project SUMV, version 0.2.3. Unit tests for cells.js (room cells from walls).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("./cells.js");

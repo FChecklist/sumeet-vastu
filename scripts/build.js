@@ -1,0 +1,21 @@
+// Project SUMV, version 0.2.3. Build: copies ONLY the app files into dist/ (the deploy folder).
+// Usage: node scripts/build.js   (also: npm run build). Nothing else is published.
+const fs = require("fs"), path = require("path");
+const root = path.join(__dirname, "..");
+const out = path.join(root, "dist");
+// The app assets: 13 files (9 app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
+const ASSETS = [
+  "index.html", "styles.css", "app.js", "core.js", "geometry.js", "zones.js", "detect.js", "cells.js", "area.js",
+  "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "404.html", "_headers"
+];
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+ASSETS.forEach(f => {
+  const dst = path.join(out, f);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(path.join(root, f), dst);
+});
+// version.json is written from package.json so the served version always matches the code
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+fs.writeFileSync(path.join(out, "version.json"), JSON.stringify({ project: "SUMV", name: "Sumeet Vastu Project", version: pkg.version, channel: "preview" }, null, 2) + "\n");
+console.log("dist/ built: " + (ASSETS.length + 1) + " files (" + ASSETS.length + " copied + version.json), version " + pkg.version);

@@ -8,3 +8,8 @@ playwright-report/
 !.dev.vars.example
 .env*
 !.env.example
+
+# build output (made by scripts/build.js, never committed)
+dist/
+test-results/
+playwright-report/

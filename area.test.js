@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.1. Unit tests for area.js: the same numbers as Vastu Draw's engine tests
+// Project SUMV, version 0.2.3. Unit tests for area.js: the same numbers as Vastu Draw's engine tests
 // (engine.test.js and edit.test.js at commit 3b91503). Run: node --test area.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");

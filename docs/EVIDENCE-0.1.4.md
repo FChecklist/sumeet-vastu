@@ -1,6 +1,6 @@
 # SUMV evidence table, version 0.1.4 (17 Dec 2026)
 
-Head: see the PR. Unit tests: `npm test` = 17 pass. Browser: `npm run e2e` = 18 pass against a local build (360x740, 390x844, 480x800). Chart screenshots: 360, 390, 480 and laptop 1280x800 (see screenshot paths in the PR notes).
+Version 0.2.3 (this table was written for 0.1.4 and is kept as history). Unit tests: npm test = 38 pass. Browser: npm run e2e = 24 pass (360x740, 390x844).
 
 | Req | Requirement (short) | Status | File:line | Test name / evidence |
 |---|---|---|---|---|

@@ -1,3 +1,12 @@
+## 0.2.3 (17 Dec 2026): audit B1 fixes (M1 to M5) and minors
+- M1 save: one save() returns true/false; every success message goes through sayAfterSave; a failed save shows an honest banner and message. docs/MESSAGES.md lists every message. Structural test: setItem only inside save().
+- M2 oversize image: asked in the session (keep for this visit only, or shrink to 2000 px JPEG 0.85). No silent drop.
+- M3 PDF page change: keeps the File object in memory; page 2 works.
+- M4 two inputs: 'Choose image or PDF' (no capture) and 'Take a photo' (camera).
+- M5: wrangler.jsonc.disabled removed; complete .assetsignore; scripts/build.js copies only the app files into dist/; dist/ is ignored; deploy command documented.
+- Minors: version 0.2.3 in every header, README, CHANGELOG, package.json, VERSION and the PR; version.json; real 404 page; _headers (CSP and security headers); NE 'owner to confirm' shown in the legend; 25 MB input cap; localStorage key documented; CI workflow added.
+- Tests: 38 unit (incl. structural) and Playwright cases for each Major (failed save, oversize, PDF page change, inputs). Counts are the ones from the last run, listed in docs/EVIDENCE-0.1.4.md.
+
 ## 0.2.2 (17 Dec 2026): scale, centre marker, Vastu Draw centre rule
 - Scale (step 2): tap two corners of one wall, type its real length in feet (15.2 or 15'2). Sets perFt and 'measured', as in Vastu Draw. Until set, areas show as plan units with the hint 'Set the scale to see sq ft'. Zone percentages and chakra bars do not depend on the scale.
 - Centre tolerance: perFt * 0.05 (0.05 ft) when the scale is set; 0.25 percent of the plan diagonal when it is not (area.js centreTolerance; unit tested both ways).

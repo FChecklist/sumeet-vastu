@@ -32,3 +32,23 @@ Components are new code for this stage; Vastu Draw code was used as a reference 
 
 ## Deploy (preview only)
 Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pages deploy . --project-name sumeet-vastu --branch preview`. Do NOT deploy to production (owner order: P13 beta after P05 to P10).
+
+
+## Deploy (preview only, never production without the PM)
+1. `npm run build` copies the 13 app files plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
+Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
+
+## Stored data (localStorage)
+- Key: `sumv.state.v020` (one JSON object: steps, walls, rooms, stairs, outdoor areas, scale, centre, leave-out choices, and the plan image unless it is kept for this visit only).
+- If the browser refuses to save, the page says so in a red banner; the work stays in this tab only.
+- Clear it with "Start over" in the menu.
+
+## Files and security
+- `_headers`: nosniff, no-referrer, frame DENY, a strict Content-Security-Policy (self only; blob for images and the pdf.js worker).
+- `404.html`: real 404 for unknown paths.
+- `version.json` is written by the build from package.json.
+- `docs/MESSAGES.md` lists every message after a state change.
+
+## CI
+`.github/workflows/test.yml` runs `npm test` (unit) and `npm run e2e` (Playwright, mobile viewports) on every push and pull request.

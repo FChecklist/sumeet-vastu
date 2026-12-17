@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.0. One screen: header with 5 step dots, pinned map, bottom sheet.
+/* Project SUMV, version 0.2.3. One screen: header with 5 step dots, pinned map, bottom sheet.
    Touch targets >= 44 px, text >= 14 px. Built for 360 to 480 px side panes; centred column on laptops. */
 :root { --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea; --bg:#f4f6f9; --card:#fff; --accent:#3b4cca; --ok:#1f8a4c; --lock:#9aa2b1; }
 * { box-sizing: border-box; }
@@ -79,3 +79,7 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 600
 #common label { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 44px; font-size: 14px; }
 #common input { width: 22px; height: 22px; margin-top: 0.1rem; accent-color: var(--accent); }
 [hidden] { display: none !important; }
+.btnrow { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0; }
+label.btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-align: center; }
+.save-banner { position: sticky; top: 0; z-index: 10; background: #fff1f0; color: #7a1d18; border-bottom: 2px solid #c2332d; padding: 0.5rem 0.7rem; font-size: 14px; }
+.save-banner[hidden] { display: none; }
