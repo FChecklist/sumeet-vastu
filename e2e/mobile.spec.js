@@ -2,7 +2,7 @@
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
-const URL = process.env.SUMV_URL || "https://preview.sumeet-vastu.pages.dev/";
+const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
 const SIZES = [[360, 740], [390, 844]];
 
@@ -142,7 +142,7 @@ for (const [w, h] of SIZES) {
       const lo = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).leaveOut.Verandah);
       expect(lo).toBe(false);
       await expect(page.locator("#counted-line")).toContainText("Counted area:");
-      await page.locator("#skip4").click();
+      await page.locator("#confirm").click();                       // step 4 is done: the drawn area is kept (Skip is disabled while areas exist)
       await expect(page.locator("#centre-line")).toContainText("Centre of gravity");
       await page.locator("#centre-ok").check({ force: true });
       await expect(page.locator("#centre-line")).toContainText("(confirmed)");

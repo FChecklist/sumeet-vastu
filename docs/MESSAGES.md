@@ -36,3 +36,5 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept." | hydrateImage (next visit) | none (the visit-only picture is gone) | - |
 | "These walls do not close a room: close the gap or confirm that this is an outdoor area" | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
 | "No closed room yet. Draw the walls so that they close." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
+| "You already have a picture with walls. Choose what to keep." | intake (replace) | none (asks the radio question: keep the walls, or start again) | - |
+| "The new picture has a different size or shape, so the walls may not line up. Check them in step 2." | setImage (shape changed by more than 5%) | picture replaced (added to the success text) | yes |

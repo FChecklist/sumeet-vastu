@@ -58,6 +58,12 @@
           <label class="radio"><input type="radio" name="big" value="keep"><span>Keep for this visit only</span></label>
           <button id="big-ok" class="btn primary">Continue</button>
         </fieldset>
+        <fieldset id="replace-choice" class="choice" hidden>
+          <legend>You already have a picture with walls. What should happen?</legend>
+          <label class="radio"><input type="radio" name="replace" value="keep" checked><span>Keep my walls and rooms (check them again)</span></label>
+          <label class="radio"><input type="radio" name="replace" value="restart"><span>Start the walls again</span></label>
+          <div class="row"><button id="replace-cancel" class="btn">Cancel</button><button id="replace-ok" class="btn primary">Continue</button></div>
+        </fieldset>
         <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>
         <div class="thumbbox">
           <img id="thumb" alt="Uploaded plan thumbnail" width="56" height="56" hidden>
@@ -90,6 +96,7 @@
             <p id="scale-msg" class="msg">Tap the first corner of the wall.</p>
             <label class="field">Real length of that wall (feet) <input id="scale-len" type="text" inputmode="decimal" placeholder="e.g. 15.2 or 15'2"></label>
             <button id="scale-ok" class="btn primary">Set scale</button>
+            <button id="scale-cancel" class="btn" hidden>Cancel scale</button>
           </div>
         </div>
         <label class="check"><input type="checkbox" id="walls-ok"> Walls match my plan</label>
@@ -164,6 +171,7 @@
         <div id="count-list" class="choice"><p class="msg">Tick what counts in the zone area. Only types that exist in your plan are listed.</p></div>
         <p id="counted-line" class="msg"></p>
         <button id="skip4" class="btn">Skip: this plan has no balcony or verandah</button>
+        <p class="msg">Skip is available only when no area is drawn. Remove the drawn areas first to skip.</p>
       </div>
 
       <!-- STEP 5 -->
@@ -207,6 +215,7 @@
 <script src="area.js"></script>
 <script src="geometry.js"></script>
 <script src="core.js"></script>
+<script src="invalidate.js"></script>
 <script src="zonearea.js"></script>
 <script src="app.js"></script>
 </body>

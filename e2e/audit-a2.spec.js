@@ -2,7 +2,7 @@
 // the visit-only notice (minor), and square feet in the bar summaries once the scale is set (minor).
 const { test, expect } = require("@playwright/test");
 const path = require("path");
-const URL = process.env.SUMV_URL || "https://preview.sumeet-vastu.pages.dev/";
+const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
 
 async function openFresh(page) {

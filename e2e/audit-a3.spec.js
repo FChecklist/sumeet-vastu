@@ -2,7 +2,7 @@
 // a layer turn keeps the centre (minor), and a pending slider save is flushed when the page is left (minor).
 const { test, expect } = require("@playwright/test");
 const path = require("path");
-const URL = process.env.SUMV_URL || "https://preview.sumeet-vastu.pages.dev/";
+const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
 
 async function openFresh(page) {

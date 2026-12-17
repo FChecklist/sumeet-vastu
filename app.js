@@ -195,8 +195,16 @@
   // A picture bigger than this is asked about first (MJ2): default 'Shrink to fit (2000 px)'.
   const BIG_CHARS = 4e6;
   let pendingBig = null;
+  let pendingReplace = null;
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
+    pendingBig = null; $("big-choice").hidden = true;                 // a newer file replaces an old pending choice (m-B3-5)
+    $("pdf-picker").hidden = file.type !== "application/pdf";        // the page picker is for PDFs only (also when we ask first)
+    if (S.img && S.walls.length > 0) {                                  // ask before the walls are changed
+      pendingReplace = file; $("replace-choice").hidden = false;
+      $("intake-msg").textContent = "You already have a picture with walls. Choose what to keep.";
+      return;
+    }
     lastFile = file;
     $("pdf-picker").hidden = file.type !== "application/pdf";     // the page picker is for PDFs only
     $("intake-msg").textContent = "Reading the plan...";
@@ -209,7 +217,7 @@
         return;
       }
       await setImage(canvas, file.name);
-    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + err.message; }
+    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + ((err && err.message) || "the file could not be read."); }
   }
   async function resolveBig(choice) {
     $("big-choice").hidden = true;
@@ -252,14 +260,18 @@
         catch (e2) { S.imgVisitOnly = true; }
       }
     }
+    // A new picture: what it clears is the table's job (invalidate.js). Size or shape change: warn (MJ-B3-2).
+    const oldImg = S.img;
+    let shapeNote = "";
+    if (oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
+    if (opts.keepWalls) SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-keep");
+    else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
     S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
-    S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
-    S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
-    S.done[1] = false;
-    let note = "";
-    if (opts.shrunkNote) note = " " + opts.shrunkNote;
+    if (!opts.keepWalls) S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
+    let note = shapeNote;
+    if (opts.shrunkNote) note += " " + opts.shrunkNote;
     if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
     sayAfterSave($("intake-msg"), (S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.") + note);
@@ -271,20 +283,12 @@
     let deleted = true;
     try { await idbDelete(); if (await idbGet() !== null) deleted = false; }
     catch (e) { deleted = false; }
-    S.img = null; S.imgVisitOnly = false; S.done[1] = false;
-    if (!keepWalls) resetDrawing();
+    S.img = null; S.imgVisitOnly = false;
+    SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
     if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
     sayAfterSave($("intake-msg"), keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.");
     refresh();
   }
-  // Everything drawn is cleared, including every confirmation that depended on it (MJ4).
-  function resetDrawing() {
-    S.walls = []; S.rooms = {}; S.stairs = []; S.outdoor = []; S.sel = null;
-    S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false; S.centreOk = false;
-    S.manualCentre = null; S.centreSig = "";
-    [2, 3, 4, 5].forEach(n => { S.done[n] = false; });
-  }
-
   // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
   function wallsForRooms() { return S.walls.filter(w => w.src !== "suggested" || S.wallsOk); }
   function roomKey(r) { return SUMV_ROOMS.roomKeyOf(r.poly); }     // per polygon: concentric loops get their own answers (audit A3 M3)
@@ -332,16 +336,21 @@
   // ---------- drawing: map ----------
   function drawMap() {
     const svg = $("plan"); svg.innerHTML = "";
-    if (!S.img) { $("plan-empty").hidden = false; return; }
-    $("plan-empty").hidden = true;
+    $("plan-empty").hidden = !!S.img || S.walls.length > 0;
     const g = document.createElementNS(NS, "g");
+    // a white sheet when there is no picture, so walls can still be seen and edited (MJ-B3-1)
+    const sheet = document.createElementNS(NS, "rect");
+    sheet.setAttribute("x", 0); sheet.setAttribute("y", 0); sheet.setAttribute("width", 400); sheet.setAttribute("height", 400);
+    sheet.setAttribute("fill", "#ffffff"); svg.appendChild(sheet);
     g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
     svg.appendChild(g);
-    const im = document.createElementNS(NS, "image");
-    im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
-    im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
-    im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
-    g.appendChild(im);
+    if (S.img) {
+      const im = document.createElementNS(NS, "image");
+      im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
+      im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
+      im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
+      g.appendChild(im);
+    }
     // rooms: numbered cells (step 3 and later)
     if (S.step >= 3 || S.done[2]) {
       const rl = roomList();
@@ -408,7 +417,6 @@
     const svg = $("plan");
     let down = null, drag = null;
     svg.addEventListener("pointerdown", e => {
-      if (!S.img) return;
       svg.setPointerCapture(e.pointerId);
       const p = toPlan(svg, e);
       down = { p, t: Date.now() };
@@ -428,16 +436,16 @@
       if (!down) return;
       const p = toPlan(svg, e), moved = Math.hypot(p.x - down.p.x, p.y - down.p.y);
       const start = down.p; down = null;
-      if (drag) { drag = null; mark(); save(); refresh(); return; }
+      if (drag) { drag = null; mark(); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return; }
       if (S.step === 2 && currentTool() === "trace" && moved > 10) {
         mark();
         S.walls.push({ a: snapPoint(start), b: snapPoint(p), src: "traced" });
-        S.wallsOk = false; save(); refresh(); return;
+        SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return;
       }
       if (S.step === 2 && currentTool() === "erase" && moved < 10) {
         let best = -1, bd = 12;
         S.walls.forEach((w, i) => { const d = distToSeg(p, w); if (d < bd) { bd = d; best = i; } });
-        if (best >= 0) { mark(); S.walls.splice(best, 1); S.wallsOk = false; save(); refresh(); }
+        if (best >= 0) { mark(); S.walls.splice(best, 1); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); }
         return;
       }
       if (S.scaleMode && moved < 10) {
@@ -513,7 +521,7 @@
     $("rooms-ok").disabled = g.blocked;
     if (g.blocked && S.roomsOk) { S.roomsOk = false; }
     const sel = selectedRoom();
-    $("room-sel").textContent = sel ? `Room ${sel.id} selected (${Math.round(sel.area / 100)} units of area).` : "No room selected. Tap a room on the plan.";
+    $("room-sel").textContent = sel ? `Room ${sel.id} selected (${sqLabel(sel.area)}).` : "No room selected. Tap a room on the plan.";
     $("bath-sel").textContent = sel ? `Room ${sel.id} selected.` : "No room selected. Tap a room on the plan.";
     const box = $("room-type-radios");
     if (!box.children.length) {
@@ -765,6 +773,10 @@
   // Redraw everything and save. Sliders use refreshView() and a debounced save (audit A2 M5).
   function refresh() { refreshView(); save(); }
   function refreshView() {
+    // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
+    if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
+    $("set-scale").hidden = S.scaleMode;
+    $("scale-cancel").hidden = !S.scaleMode;
     // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
     $$(".dot").forEach(b => {
       const n = +b.dataset.step;
@@ -779,6 +791,7 @@
     if (S.img) { $("thumb").src = S.img.href; $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
     else $("caption").textContent = S.imgNote || "";
     $("walls-ok").checked = S.wallsOk;
+    $("skip4").disabled = S.outdoor.length > 0;                       // Skip would delete the drawn areas: disabled until they are removed (m-B3-4)
     $("rooms-ok").checked = S.roomsOk; $("baths-ok").checked = S.bathsOk; $("stairs-ok").checked = S.stairsOk;
     $("covered").checked = $("covered").checked;
     $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
@@ -827,6 +840,15 @@
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
   $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
+  $("replace-cancel").addEventListener("click", () => { pendingReplace = null; $("replace-choice").hidden = true; });
+  $("replace-ok").addEventListener("click", async () => {
+    const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
+    if (!f) return;
+    const keep = document.querySelector('input[name="replace"]:checked').value === "keep";
+    lastFile = f; $("intake-msg").textContent = "Reading the plan...";
+    try { const canvas = await toCanvas(f); await setImage(canvas, f.name, undefined, undefined, { keepWalls: keep }); }
+    catch (err) { $("intake-msg").textContent = "Could not read this file: " + (err.message || "the file could not be read."); }
+  });
   $("rm-ok").addEventListener("click", () => {
     const keep = document.querySelector('input[name="rm"]:checked').value === "keep";
     $("remove-choice").hidden = true; removeImage(keep);
@@ -862,6 +884,7 @@
   $$('input[name="bm"]').forEach(r => r.addEventListener("change", e => setRoomField("bathMode", e.target.value)));
   $("spiral").addEventListener("change", () => {});
   $("centre-ok").addEventListener("change", e => { S.centreOk = e.target.checked; save(); refresh(); });
+  $("scale-cancel").addEventListener("click", () => { S.scaleMode = false; S.scalePts = []; $("scale-msg").textContent = ""; save(); refresh(); });
   $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
   $("scale-ok").addEventListener("click", setScaleFromPoints);
   $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });

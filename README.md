@@ -1,6 +1,6 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: sumeet-vastu.pages.dev (preview only).
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.2.6. Preview: sumeet-vastu.pages.dev (preview only).
 
 ## Files
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.
@@ -9,7 +9,7 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 - `geometry.js` exact polygon-wedge clipping (areas, common region). `core.js` owner rules (AVG, UPPER, LOWER, colours, borderline).
 
 ## Run tests
-`npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright; not run yet).
+`npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright (run in CI)).
 
 ## Element mapping (owner image, 17 Dec 2026)
 Element mapping read from owner image 17 Dec 2026, owner to confirm. Data is in `zones.js` (ZONES_16: `element`, `elementColour`). Blue = water (hatched), green = air, red = fire, yellow = earth. Uncoloured in the image: S, WSW, W, WNW, NW. NE is not named in the owner's reading: stored as null and flagged uncertain. The 12-zone chakra has no element colours.
@@ -35,7 +35,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` copies the 13 app files plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` copies the 14 files (app files, pdf.js pair, 404 page, _headers, version.json) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 
