@@ -17,7 +17,7 @@ async function setGrid(page, leak) {
   await page.evaluate(leak => {
     const seg = (x1, y1, x2, y2) => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 }, src: "traced" });
     const walls = [seg(40, 40, 360, 40), seg(360, 40, 360, 260), seg(360, 260, 40, 260), seg(40, 260, 40, 40),
-      seg(200, 40, 200, leak ? 150 : 260), seg(40, 150, 360, 150)];
+      seg(200, 40, 200, leak ? 120 : 260), seg(40, 150, 360, 150)];
     const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
     st.step = 3; st.done = { 1: true, 2: true, 3: false, 4: false, 5: false };
     st.walls = walls; st.wallsOk = true;
@@ -30,12 +30,12 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   test.describe(`audit M2 ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 
-    test("a leak between two T junctions is drawn in red and blocks 'All rooms confirmed'", async ({ page }) => {
+    test("a dangling wall end is drawn in red and blocks 'All rooms confirmed' (T-junction leaks are not detected: see the CHANGELOG)", async ({ page }) => {
       await openFresh(page);
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await setGrid(page, true);
-      await expect(page.locator('[data-testid="open-leak"]')).toHaveCount(1);
+      await expect(page.locator('[data-testid="open-end"]').first()).toBeVisible();
       await expect(page.locator("#open-msg")).toContainText("These walls do not close a room");
       await expect(page.locator("#rooms-ok")).toBeDisabled();
     });
@@ -45,7 +45,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await setGrid(page, false);
-      await expect(page.locator('[data-testid="open-leak"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="open-end"]')).toHaveCount(0);
       await expect(page.locator("#open-msg")).toBeHidden();
       await expect(page.locator("#rooms-ok")).toBeEnabled();
     });

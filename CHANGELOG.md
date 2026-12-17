@@ -1,4 +1,7 @@
-## 0.2.8 (17 Dec 2026): audit B4 round
+## 0.2.8 (17 Dec 2026): audit B4 and A4 rounds
+- A4 MAJOR-1 (false alarms, fixed): the 'missing branch' ray test is removed. Closed plans with T stops, room corners and L rooms are no longer flagged. Tests: 300 grid plans and 300 T-stop/L plans, 0 false alarms.
+- A4 MAJOR-2 (silent loss between two T junctions, NOT FIXED): a missing wall between two junctions has the same wall graph as a real room corner or an L-shaped room, so geometry alone cannot tell them apart. With the false-alarm fix, the auditor's harness finds 262 of 1200 injected junction-to-junction gaps silent (the earlier rule found more but flagged 738 of 800 closed plans). Mitigation: step 3 now tells the user to check the room numbers, and 'All rooms confirmed' is the user's check. OWNER DECISION NEEDED: (a) keep this and accept the user check, or (b) flag every junction-to-junction candidate as a suggestion that the user must dismiss (more false alarms on L and T plans).
+- B4 MJ-B4-1 (fixed): see below.
 - B4 MJ-B4-1: after 'Keep my traced walls', a new picture asks what to keep (default: keep). Keep adds the picture under the traced walls; start again says the earlier walls were replaced. The message says which happened. Test: e2e audit-b4 (fails on 0.2.7).
 - B4 minors: README and build comments show the real version and file counts; MESSAGES.md header 0.2.8; the Skip help names only real controls (Undo); a reason is shown when Confirm is disabled (confirm-why); the IndexedDB fallback shrink is announced; Playwright never reuses a foreign server on the port.
 - The /404 soft-200 is still open on the live preview (the earlier claim was wrong; corrected here).

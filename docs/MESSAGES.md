@@ -45,3 +45,4 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Tick 'Walls match my plan' to confirm the walls." | confirmWhy (step 2) | none | - |
 | "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'." | confirmWhy (step 3) | none | - |
 | "Add a plan picture, or keep walls, before you confirm this step." | confirmWhy (step 1) | none | - |
+| "Check the room numbers against your plan. Two rooms drawn as one room means a wall is missing: go back to step 2 and trace it." | step 3 (static help) | none | - |
