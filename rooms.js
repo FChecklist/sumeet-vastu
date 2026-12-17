@@ -1,0 +1,121 @@
+/* Project SUMV, version 0.2.3. Change ID: SUMV-0.2.3-rooms. Date 2026-12-17.
+   Purpose: EXACT room polygons from the walls. Walls are a planar graph: segments are split where
+   they cross or touch, then every bounded face of the graph is a room. Areas are exact polygon areas
+   (shoelace), not grid cells (audit A1 M3). Pure logic, tested in node (rooms.test.js).
+   Limit: a wall island inside a room is its own loop; the room keeps its outer outline (gross area),
+   and the Vastu Draw "inside a room" rule is applied by area.js weights. */
+(function (root) {
+  const EPS = 1e-7, SNAP = 1e-3;
+
+  const key = p => Math.round(p.x / SNAP) + "," + Math.round(p.y / SNAP);
+
+  // Split every wall where another wall touches or crosses it.
+  function splitSegments(walls) {
+    const segs = walls.map(w => [{ x: w.a.x, y: w.a.y }, { x: w.b.x, y: w.b.y }]).filter(s => Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y) > EPS);
+    const out = [];
+    segs.forEach((s, i) => {
+      const ts = [0, 1];
+      const [a, b] = s, dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+      segs.forEach((o, j) => {
+        if (i === j) return;
+        const [c, d] = o;
+        // endpoints of the other wall lying on this wall
+        [c, d].forEach(q => {
+          const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2;
+          const px = a.x + t * dx, py = a.y + t * dy;
+          if (t > EPS && t < 1 - EPS && Math.hypot(q.x - px, q.y - py) < SNAP) ts.push(t);
+        });
+        // proper crossing of the two segments
+        const ex = d.x - c.x, ey = d.y - c.y, den = dx * ey - dy * ex;
+        if (Math.abs(den) > EPS) {
+          const t = ((c.x - a.x) * ey - (c.y - a.y) * ex) / den;
+          const u = ((c.x - a.x) * dy - (c.y - a.y) * dx) / den;
+          if (t > EPS && t < 1 - EPS && u > EPS && u < 1 - EPS) ts.push(t);
+        }
+      });
+      ts.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < ts.length; k++) {
+        if (ts[k + 1] - ts[k] < EPS) continue;
+        out.push([{ x: a.x + ts[k] * dx, y: a.y + ts[k] * dy }, { x: a.x + ts[k + 1] * dx, y: a.y + ts[k + 1] * dy }]);
+      }
+    });
+    return out;
+  }
+
+  // Planar graph: nodes merged by key, edges unique. Returns { pts, nbr } with neighbours sorted by angle.
+  function graph(segs) {
+    const idx = new Map(), pts = [];
+    const id = p => { const k = key(p); if (!idx.has(k)) { idx.set(k, pts.length); pts.push({ x: p.x, y: p.y }); } return idx.get(k); };
+    const nbr = [];
+    const edge = new Set();
+    segs.forEach(([p, q]) => {
+      const u = id(p), v = id(q);
+      if (u === v) return;
+      const k1 = u + ">" + v, k2 = v + ">" + u;
+      if (edge.has(k1) || edge.has(k2)) return;
+      edge.add(k1);
+      (nbr[u] = nbr[u] || []).push(v);
+      (nbr[v] = nbr[v] || []).push(u);
+    });
+    for (let i = 0; i < pts.length; i++) {
+      nbr[i] = (nbr[i] || []).sort((a, b) => Math.atan2(pts[a].y - pts[i].y, pts[a].x - pts[i].x) - Math.atan2(pts[b].y - pts[i].y, pts[b].x - pts[i].x));
+    }
+    return { pts, nbr };
+  }
+
+  function signedArea(poly) {
+    let s = 0;
+    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a.x * b.y - b.x * a.y; }
+    return s / 2;
+  }
+
+  // Bounded faces = rooms. Each face is traced by always turning to the next neighbour; the faces with
+  // positive area (the inside of a loop) are rooms; the single outer loop has negative area and is dropped.
+  function roomFaces(walls) {
+    const { pts, nbr } = graph(splitSegments(walls || []));
+    const seen = new Set(), rooms = [];
+    for (let u = 0; u < pts.length; u++) {
+      for (const v of nbr[u] || []) {
+        if (seen.has(u + ">" + v)) continue;
+        const poly = [];
+        let a = u, b = v, guard = 0;
+        while (guard++ < 100000) {
+          seen.add(a + ">" + b);
+          poly.push(pts[a]);
+          const list = nbr[b], i = list.indexOf(a);
+          const c = list[(i - 1 + list.length) % list.length];   // next neighbour (one side of the edge)
+          a = b; b = c;
+          if (a === u && b === v) break;
+        }
+        const area = signedArea(poly);
+        if (area > 1e-6) {
+          const cx = poly.reduce((s, p) => s + p.x, 0) / poly.length, cy = poly.reduce((s, p) => s + p.y, 0) / poly.length;
+          rooms.push({ poly, area, cx, cy });
+        }
+      }
+    }
+    // stable order: top to bottom, left to right, by the centroid
+    rooms.sort((p, q) => Math.round(p.cy / 10) - Math.round(q.cy / 10) || p.cx - q.cx);
+    rooms.forEach((r, i) => { r.id = i + 1; });
+    return rooms;
+  }
+
+  // Point in polygon (ray casting). Used for taps.
+  function inside(p, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
+    }
+    return c;
+  }
+  // The room under a point: its id, or 0 when outside every room.
+  function roomAt(rooms, p) {
+    for (const r of rooms) if (inside(p, r.poly)) return r.id;
+    return 0;
+  }
+
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments };
+  if (typeof module !== "undefined") module.exports = api;
+  root.SUMV_ROOMS = api;
+})(typeof window !== "undefined" ? window : globalThis);

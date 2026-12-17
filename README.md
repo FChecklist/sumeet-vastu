@@ -52,3 +52,10 @@ Do not use `--branch main`. Production is a separate decision (owner order: P13 
 
 ## CI
 `.github/workflows/test.yml` runs `npm test` (unit) and `npm run e2e` (Playwright, mobile viewports) on every push and pull request.
+
+## Requirement 8 (objects)
+Walls, rooms, stairs and outdoor areas are movable and editable. Objects (placing and moving furniture and items) are deferred to a later release (owner, 17 Dec 2026). "Add object" is not in this build.
+
+## Storage (where things live)
+- localStorage key `sumv.state.v020`: steps, walls, rooms, stairs, outdoor areas, scale, centre, leave-out choices. No picture.
+- IndexedDB database `sumv`, store `kv`, key `plan-image`: the plan picture (a data URL). It survives a refresh; if the browser refuses it, the page says so.

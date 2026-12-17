@@ -184,7 +184,7 @@ for (const [w, h] of SIZES) {
       await expect(page.locator("#save-banner")).toContainText("only in this tab");
     });
 
-    test("M2: an oversize image asks in the session: keep for this visit, or shrink", async ({ page }) => {
+    test("M2: an oversize image is kept in IndexedDB and survives a refresh", async ({ page }) => {
       await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
       // random pixels make a big PNG, over the storage limit
       const zlib = require("zlib");
@@ -197,8 +197,9 @@ for (const [w, h] of SIZES) {
       const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2;
       const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
       await page.setInputFiles("#file", { name: "big.png", mimeType: "image/png", buffer: png });
-      await expect(page.locator("#big-choice")).toBeVisible();
-      await page.locator("#big-shrink").click();
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
+      // the picture is in IndexedDB, not localStorage: it comes back after a refresh (audit A1 M5)
+      await page.reload();
       await expect(page.getByTestId("map-image")).toHaveCount(1);
       const stored = await page.evaluate(() => (localStorage.getItem("sumv.state.v020") || "").length);
       expect(stored).toBeLessThan(2.5e6);

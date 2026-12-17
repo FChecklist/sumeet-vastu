@@ -1,6 +1,6 @@
 # SUMV evidence table, version 0.1.4 (17 Dec 2026)
 
-Version 0.2.3 (this table was written for 0.1.4 and is kept as history). Unit tests: npm test = 38 pass. Browser: npm run e2e = 24 pass (360x740, 390x844).
+Version 0.2.3 (this table was written for 0.1.4 and is kept as history). Unit tests: npm test = 49 pass (0.2.3). Browser: npm run e2e = 24 pass (360x740, 390x844).
 
 | Req | Requirement (short) | Status | File:line | Test name / evidence |
 |---|---|---|---|---|

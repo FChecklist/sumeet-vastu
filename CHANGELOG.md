@@ -1,11 +1,25 @@
-## 0.2.3 (17 Dec 2026): audit B1 fixes (M1 to M5) and minors
+## 0.2.3 (17 Dec 2026): audit fix round (B1 and A1), minors
+- A1 M1 map rotation: the MAP turns; every zone area, the centre, the bars and the common area are computed from the rotated polygons (zonearea.js rotPt). Test: a 90-degree map turn moves the 16 zone areas by four zones.
+- A1 M2 inside a room: an item inside a room is not added again; leaving it out subtracts its area from the room (Vastu Draw weights, area.js). Tests use Vastu Draw's courtyard fixture (150000 and the centre formula) and a 1600-unit stair (160000 counted, 158400 left out).
+- A1 M3 exact rooms: rooms.js builds the room polygons from the wall graph (planar faces), so areas are exact polygon areas (no 4-unit grid). Tests: rectangle, inner wall, crossing walls, L shape, thick wall, open wall.
+- A1 M4 PDF page change: keeps the File object in memory (fixed in the B1 round; tested).
+- A1 M5 refresh: the picture is stored in IndexedDB (not localStorage). Walls and progress stay in localStorage. If the browser refuses storage, a shrunk copy is tried, then the message says so in this session.
+- A1 M6 undo: the picture is never in an undo snapshot.
+- A1 M7 capture: 'Choose image or PDF' has no capture; 'Take a photo' has it (fixed in the B1 round; tested).
+- A1 M8 requirement 8 (objects): recorded as 'walls, rooms, stairs and outdoor areas are movable and editable; objects deferred to a later release (owner, 17 Dec 2026).' Objects are not built.
+- B1 round: M1 checked saves and docs/MESSAGES.md; M2 oversize image; M3 PDF; M4 two inputs; M5 build, .assetsignore, stray config removed; minors (version.json, 404, _headers, CI, NE legend, 25 MB cap, README storage key).
+- Tests: 49 unit (incl. structural, rooms, zone-area fixtures), 24 Playwright (360x740 and 390x844).
+- Units: plan units until the scale is set (feet with the scale).
+- Known limits: a wall island inside a room keeps its outer outline; a thin wall gap appears as its own numbered room.
+
+## 0.2.3 earlier notes (B1 round)
 - M1 save: one save() returns true/false; every success message goes through sayAfterSave; a failed save shows an honest banner and message. docs/MESSAGES.md lists every message. Structural test: setItem only inside save().
 - M2 oversize image: asked in the session (keep for this visit only, or shrink to 2000 px JPEG 0.85). No silent drop.
 - M3 PDF page change: keeps the File object in memory; page 2 works.
 - M4 two inputs: 'Choose image or PDF' (no capture) and 'Take a photo' (camera).
 - M5: wrangler.jsonc.disabled removed; complete .assetsignore; scripts/build.js copies only the app files into dist/; dist/ is ignored; deploy command documented.
 - Minors: version 0.2.3 in every header, README, CHANGELOG, package.json, VERSION and the PR; version.json; real 404 page; _headers (CSP and security headers); NE 'owner to confirm' shown in the legend; 25 MB input cap; localStorage key documented; CI workflow added.
-- Tests: 38 unit (incl. structural) and Playwright cases for each Major (failed save, oversize, PDF page change, inputs). Counts are the ones from the last run, listed in docs/EVIDENCE-0.1.4.md.
+- Tests: see the top entry for the counts of the last run.
 
 ## 0.2.2 (17 Dec 2026): scale, centre marker, Vastu Draw centre rule
 - Scale (step 2): tap two corners of one wall, type its real length in feet (15.2 or 15'2). Sets perFt and 'measured', as in Vastu Draw. Until set, areas show as plan units with the hint 'Set the scale to see sq ft'. Zone percentages and chakra bars do not depend on the scale.

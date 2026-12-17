@@ -36,6 +36,7 @@
   function save() {
     const copy = JSON.parse(JSON.stringify(S));
     if (S.imgVisitOnly) copy.img = null;
+    if (copy.img) delete copy.img.href;                 // the picture lives in IndexedDB, not here
     let ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(copy)); }
     catch (e) { ok = false; }
@@ -56,9 +57,45 @@
       if (t) S = Object.assign(blank(), JSON.parse(t));
     } catch (e) { S = blank(); }
   }
+  // IndexedDB keeps the picture (a 3 to 8 MB photo does not fit in localStorage). Walls and progress stay in localStorage.
+  const IDB_NAME = "sumv", IDB_STORE = "kv", IMG_KEY = "plan-image";
+  function idbOpen() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function idbPut(value) {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(value, IMG_KEY);
+      tx.oncomplete = () => { db.close(); res(true); };
+      tx.onerror = () => { db.close(); rej(tx.error); }; tx.onabort = () => { db.close(); rej(tx.error); };
+    });
+  }
+  async function idbGet() {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const r = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(IMG_KEY);
+      r.onsuccess = () => { db.close(); res(r.result || null); }; r.onerror = () => { db.close(); rej(r.error); };
+    });
+  }
+  // After a refresh: bring the picture back from IndexedDB, or say it is missing.
+  async function hydrateImage() {
+    if (!S.img || S.img.href) return;
+    try {
+      const href = await idbGet();
+      if (href) S.img.href = href;
+      else { S.img = null; $("intake-msg").textContent = "The plan picture was not found after the refresh. Your walls and steps are kept; add the picture again to see it."; }
+    } catch (e) { S.img = null; $("intake-msg").textContent = "The plan picture could not be read after the refresh. Your walls and steps are kept."; }
+    refresh();
+  }
   // Snapshot before a change so Undo can restore it.
   function mark() {
-    history.push(JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, img: S.img }));
+    // The picture is never in an undo snapshot: it is stored once, in IndexedDB (audit A1 M6).
+    history.push(JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor }));
     if (history.length > 60) history.shift();
   }
   function undo() {
@@ -123,44 +160,24 @@
     return c;
   }
   // The file the user chose is kept in memory (not in the input), so a PDF page change still has it. (M3)
-  let lastFile = null, pendingCanvas = null, pendingName = "";
+  let lastFile = null;
   const MAX_FILE_BYTES = 25 * 1024 * 1024;     // reject bigger inputs with a message (cap)
-  const KEEP_LIMIT = 2.5e6;                    // characters of image data we will store in localStorage
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
     lastFile = file;
     $("intake-msg").textContent = "Reading the plan...";
     try {
       const canvas = await toCanvas(file);
-      const size = canvas.toDataURL("image/png").length;
-      if (size > KEEP_LIMIT) {
-        // Too big to store: ask in this session (M2) instead of dropping it silently after a refresh.
-        pendingCanvas = canvas; pendingName = file.name;
-        $("big-choice").hidden = false;
-        $("intake-msg").textContent = "This image is too large to keep on the phone between visits. Choose how to continue.";
-        return;
-      }
       await setImage(canvas, file.name);
     } catch (err) { $("intake-msg").textContent = "Could not read this file: " + err.message; }
   }
-  // Shrink to a safe size: longest side 2000 px, JPEG quality 0.85 (M2 option 'Shrink it to fit').
+  // Shrink to a safe size: longest side 2000 px, JPEG quality 0.85 (used when IndexedDB refuses the picture).
   function shrinkCanvas(c) {
     const k = Math.min(1, 2000 / Math.max(c.width, c.height));
     const o = document.createElement("canvas");
     o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
     const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
     return o;
-  }
-  async function resolveBig(choice) {
-    $("big-choice").hidden = true;
-    const c = pendingCanvas; pendingCanvas = null;
-    if (!c) return;
-    if (choice === "visit") { S.imgVisitOnly = true; await setImage(c, pendingName); }
-    else {
-      const small = shrinkCanvas(c);
-      S.imgVisitOnly = false;
-      await setImage(small, pendingName, "image/jpeg", 0.85);
-    }
   }
   // Draw the image into the map layer, find suggested walls, and save.
   async function setImage(canvas, name, mime, quality) {
@@ -173,12 +190,20 @@
     const f = fit(w, h), sx = (w / dw) * f.s;
     const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
     mark();
-    S.img = { href: mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png"), w, h, name, f };
+    let href = mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png");
+    S.imgVisitOnly = false;
+    try { await idbPut(href); }
+    catch (e) {
+      // IndexedDB refused: try the shrunk copy, then say so in this session (audit A1 M5)
+      try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); }
+      catch (e2) { S.imgVisitOnly = true; }
+    }
+    S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
     S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
     S.done[1] = false;
-    const note = S.imgVisitOnly ? " The image is kept for this visit only (it is not saved)." : "";
+    const note = S.imgVisitOnly ? " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only." : "";
     sayAfterSave($("intake-msg"), (S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.") + note);
     refresh();
   }
@@ -190,61 +215,37 @@
     refresh();
   }
 
-  // ---------- rooms (from walls) ----------
-  function cells() { return SUMV_CELLS.detectCells(S.walls.filter(w => w.src !== "suggested" || S.wallsOk), 400); }
+  // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
+  function wallsForRooms() { return S.walls.filter(w => w.src !== "suggested" || S.wallsOk); }
   function roomKey(r) { return Math.round(r.cx) + "_" + Math.round(r.cy); }
-  // Rooms with their stored type and bathroom flag.
-  function roomList() {
-    const res = cells();
-    return { res, rooms: res.rooms.map(r => ({ ...r, key: roomKey(r), data: S.rooms[roomKey(r)] || {} })) };
+  let roomCache = { sig: "", rooms: [] };
+  function rooms() {
+    const sig = JSON.stringify(wallsForRooms());
+    if (sig !== roomCache.sig) roomCache = { sig, rooms: SUMV_ROOMS.roomFaces(wallsForRooms()) };
+    return roomCache.rooms;
   }
+  // Rooms with their stored type and bathroom flag (raw plan coordinates).
+  function roomList() { return rooms().map(r => ({ ...r, key: roomKey(r), data: S.rooms[roomKey(r)] || {} })); }
 
-  // ---------- faces: every area that can count (rooms, stairs, lift, outdoor types) ----------
-  // A face = { name, area, centre, polys } ; name is the room type or the structure type.
-  // Left-out types (Vastu Draw leaveOut) are skipped from the centre and from the zone area.
+  // ---------- faces and pieces: the pure rules live in zonearea.js (unit tested) ----------
+  // The MAP turns (S.rot.map); the chakras stay north up (audit A1 M1).
   function skipFace(f) { return SUMV_AREA.leftOut(f.name, S.leaveOut); }
   function faces() {
-    const out = [];
-    const res = cells();
-    if (S.roomsOk) {
-      res.rooms.forEach(r => {
-        const polys = [];
-        for (let i = 0; i < res.n * res.n; i++) {
-          if (res.label[i] !== r.id) continue;
-          const g = SUMV_CELLS.GRID, x = (i % res.n) * g, y = Math.floor(i / res.n) * g;
-          polys.push([{ x, y }, { x: x + g, y }, { x: x + g, y: y + g }, { x, y: y + g }]);
-        }
-        const d = S.rooms[roomKey(r)] || {};
-        out.push({ name: d.type || "", area: r.area, centre: { x: r.cx, y: r.cy }, polys, room: true });
-      });
-    }
-    if (S.stairsOk) S.stairs.forEach(s => out.push(structFace(s, s.kind || "Stairs")));
-    if (S.outdoorOk) S.outdoor.forEach(o => out.push(structFace(o, o.type)));
-    return out;
+    const rs = S.roomsOk ? rooms().map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: (S.rooms[roomKey(r)] || {}).type || "" })) : [];
+    const ss = [];
+    if (S.stairsOk) S.stairs.forEach(s => ss.push({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, name: s.kind || "Stairs" }));
+    if (S.outdoorOk) S.outdoor.forEach(o => ss.push({ x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, name: o.type }));
+    return SUMV_ZA.buildFaces(rs, ss, S.rot.map);
   }
-  function structFace(r, name) {
-    const w = r.x1 - r.x0, h = r.y1 - r.y0;
-    return { name, area: w * h, centre: { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }, polys: [rectPoly(r)], room: false };
-  }
-  // Polygons that count in the zone area (not left out).
-  function includedPolys() {
-    const polys = [];
-    faces().forEach(f => { if (!skipFace(f)) f.polys.forEach(p => polys.push(p)); });
-    return polys;
-  }
-  function rectPoly(r) { return [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }]; }
-  // Area per zone = sum over included polygons of (polygon clipped by the zone wedge). Exact.
+  function pieces() { return SUMV_ZA.pieces(faces(), skipFace); }
+  // Area per zone for the chakra (exact, weighted, map-rotated polygons clipped by fixed wedges).
   function zoneAreas(zones, c, rot) {
-    const out = zones.map(() => 0);
-    includedPolys().forEach(p => {
-      const regs = SUMV_GEO.zoneRegions(p, c, zones, rot, R_BIG);
-      regs.forEach((r, i) => { out[i] += r.area; });
-    });
-    return zones.map((z, i) => ({ name: z.name, area: out[i], poly: [] }));
+    const v = SUMV_ZA.zoneAreas(pieces(), zones, c, rot);
+    return zones.map((z, i) => ({ name: z.name, area: v[i], poly: [] }));
   }
   // Centre = centre of gravity of the COUNTED faces (Vastu Draw gravity, see area.js). Fallback 200,200.
   function gravityCentre() {
-    const g = SUMV_AREA.gravity(faces().map(f => ({ area: f.area, centre: f.centre, name: f.name })), skipFace.bind(null));
+    const g = SUMV_AREA.gravity(faces(), skipFace);
     return g ? { x: g.x, y: g.y } : { x: 200, y: 200 };
   }
   // The centre used for the chakra: a manual centre (dragged by the user) or the centre of gravity.
@@ -274,7 +275,7 @@
     // rooms: numbered cells (step 3 and later)
     if (S.step >= 3 || S.done[2]) {
       const rl = roomList();
-      rl.rooms.forEach((r, i) => {
+      rl.forEach((r, i) => {
         const t = document.createElementNS(NS, "text");
         t.setAttribute("x", r.cx); t.setAttribute("y", r.cy + 4); t.setAttribute("text-anchor", "middle");
         t.setAttribute("font-size", "11"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
@@ -405,14 +406,14 @@
   }
   function tapRoom(p) {
     const rl = roomList();
-    const hit = rl.rooms.find(r => SUMV_CELLS.roomAt(rl.res, p) === r.id);
+    const hit = rl.find(r => SUMV_ROOMS.roomAt([r], p) === r.id);
     if (!hit) { S.sel = null; }
     else S.sel = hit.key;
     save(); refresh();
   }
 
   // ---------- sub-step panels ----------
-  function selectedRoom() { return S.sel ? roomList().rooms.find(r => r.key === S.sel) : null; }
+  function selectedRoom() { return S.sel ? roomList().find(r => r.key === S.sel) : null; }
   function renderRoomPanels() {
     const sel = selectedRoom();
     $("room-sel").textContent = sel ? `Room ${sel.id} selected (${Math.round(sel.area / 100)} units of area).` : "No room selected. Tap a room on the plan.";
@@ -598,23 +599,7 @@
   function commonTotals(A) {
     const st16 = A.reg16.map(r => SUMV_CORE.classify(r.area, A.s16).colour);
     const st12 = A.reg12.map(r => SUMV_CORE.classify(r.area, A.s12).colour);
-    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
-    const z16 = SUMV_ZONES.ZONES_16, z12 = SUMV_ZONES.ZONES_12;
-    includedPolys().forEach(poly => {
-      z16.forEach((z, i) => {
-        if (!st16[i] || st16[i] === "neutral") return;
-        const w16 = SUMV_GEO.wedge(A.c, z.centre + S.rot.c16 - z.width / 2, z.centre + S.rot.c16 + z.width / 2, R_BIG);
-        const p16 = SUMV_GEO.clipByConvex(poly, w16);
-        if (p16.length < 3) return;
-        z12.forEach((y, j) => {
-          const k = SUMV_CORE.commonCategory(st16[i], st12[j]);
-          if (!k) return;
-          const w12 = SUMV_GEO.wedge(A.c, y.centre + S.rot.c12 - y.width / 2, y.centre + S.rot.c12 + y.width / 2, R_BIG);
-          cat[k] += SUMV_GEO.area(SUMV_GEO.clipByConvex(p16, w12));
-        });
-      });
-    });
-    return cat;
+    return SUMV_ZA.commonTotals(pieces(), st16, st12, SUMV_ZONES.ZONES_16, SUMV_ZONES.ZONES_12, A.c, S.rot.c16, S.rot.c12, SUMV_CORE.commonCategory);
   }
   function commonList(A, el) {
     const cat = commonTotals(A), total = A.s16.total || 1;
@@ -655,7 +640,7 @@
   // Live line: counted area now, and the types left out.
   function countedLine() {
     const fs = faces();
-    const counted = fs.filter(f => !skipFace(f)).reduce((t, f) => t + f.area, 0);
+    const counted = SUMV_ZA.countedArea(pieces());
     const left = [...new Set(fs.filter(f => skipFace(f) && !f.room).map(f => f.name))];
     const hint = S.measured ? "" : " Set the scale to see sq ft.";
     return `Counted area: ${sqLabel(counted)}${hint}; not counted: ${left.length ? left.join(", ") : "none"}.`;
@@ -736,8 +721,6 @@
     const c = await pdfPage(lastFile, +e.target.value);
     await setImage(c, pdfFile + " p" + e.target.value);
   });
-  $("big-keep").addEventListener("click", () => resolveBig("visit"));
-  $("big-shrink").addEventListener("click", () => resolveBig("shrink"));
   $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
@@ -786,4 +769,5 @@
   load();
   mapPointer();
   refresh();
+  hydrateImage();
 })();

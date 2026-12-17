@@ -3,9 +3,9 @@
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const out = path.join(root, "dist");
-// The app assets: 13 files (9 app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
+// The app assets: 13 files (the app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
 const ASSETS = [
-  "index.html", "styles.css", "app.js", "core.js", "geometry.js", "zones.js", "detect.js", "cells.js", "area.js",
+  "index.html", "styles.css", "app.js", "detect.js", "rooms.js", "zonearea.js", "area.js", "core.js", "geometry.js", "zones.js",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "404.html", "_headers"
 ];
 fs.rmSync(out, { recursive: true, force: true });

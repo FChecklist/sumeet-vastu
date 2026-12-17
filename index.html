@@ -52,11 +52,6 @@
         </div>
         <input id="file" type="file" accept="image/*,application/pdf" hidden>
         <input id="photo" type="file" accept="image/*" capture="environment" hidden>
-        <div id="big-choice" class="choice" hidden>
-          <p class="msg">This image is too large to keep on the phone between visits.</p>
-          <button id="big-keep" class="btn">Keep the image for this visit only</button>
-          <button id="big-shrink" class="btn primary">Shrink it to fit</button>
-        </div>
         <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>
         <div class="thumbbox">
           <img id="thumb" alt="Uploaded plan thumbnail" width="56" height="56" hidden>
@@ -195,10 +190,11 @@
 </div>
 <script src="zones.js"></script>
 <script src="detect.js"></script>
-<script src="cells.js"></script>
+<script src="rooms.js"></script>
 <script src="area.js"></script>
 <script src="geometry.js"></script>
 <script src="core.js"></script>
+<script src="zonearea.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
