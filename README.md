@@ -9,7 +9,13 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 - `geometry.js` exact polygon-wedge clipping (areas, common region). `core.js` owner rules (AVG, UPPER, LOWER, colours, borderline).
 
 ## Run tests
-`npm test` (Node 18+, no install needed).
+`npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright; not run yet).
+
+## Scope note
+Objects (add, move, place) are a LATER release. The button is hidden in this build.
+
+## Vendored
+`vendor/` holds pdf.js 4.10.38 (Apache-2.0). No CDN.
 
 ## Owner-needed
 - 12-zone centre offsets: CONFIRMED by owner (spec-confirmed).

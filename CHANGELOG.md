@@ -1,3 +1,12 @@
+## 0.1.3 (17 Dec 2026): map layer visible, inner walls, PDF intake, objects hidden
+- Uploaded image is the MAP LAYER (shown under the walls); map rotation turns image + walls together; north stays up for chakras.
+- Inner walls traced (own detector, detect.js): long dark horizontal and vertical runs, merged. Walls are draggable.
+- PDF: page 1 rendered with pdf.js (vendored in vendor/, no CDN); page picker when more than one page.
+- Thumbnail and caption with the file name and wall count.
+- "Add object" HIDDEN (objects are a later release).
+- Unit tests: detector (4) added. Playwright mobile test written (e2e/mobile.spec.js) and NOT run in this session.
+- Not checked: EXIF orientation on a real phone photo (uses createImageBitmap from-image); needs a device test.
+
 ## 0.1.2 (17 Dec 2026): 12-zone offsets confirmed by owner; inferred marker removed
 
 # Changelog: Sumeet Vastu Project (SUMV)

@@ -1,83 +1,136 @@
-/* Project SUMV, version 0.1.1. Change ID: SUMV-0.1.1-app. Date 2026-12-17.
-   Purpose: screens for requirements 1 to 19. The plan is a polygon (outline). Area per zone is
-   exact polygon-wedge clipping (geometry.js). Rules are in core.js. Zone tables in zones.js.
-   North is fixed UP. Centre = plan centroid by default; the user can move the centre marker. */
+/* Project SUMV, version 0.1.3. Change ID: SUMV-0.1.3-app. Date 2026-12-17.
+   Purpose: intake (photo, image, PDF page 1 or chosen page), map layer shown under the traced
+   walls, draggable walls, "Plan is correct" gate, and chakra analysis (requirements 1 to 19).
+   Objects are a LATER release: the object code is not reachable in this build.
+   North is fixed UP. Map rotation turns the map layer (image + walls) only. */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
+  const FEATURE_OBJECTS = false;           // later release (owner): keep off
   const S = {
-    walls: [], objects: [], confirmed: false,
+    img: null,        // { href, w, h, name } the map layer image
+    walls: [],        // plan-coordinate segments {a:{x,y}, b:{x,y}}
+    box: null,        // plan-coordinate bounding box of the traced walls
+    pdf: null,        // pdf.js document when a PDF is loaded
+    confirmed: false,
     rot: { map: 0, c16: 0, c12: 0 },
-    centre: null,            // null = use the plan centroid (owner to confirm brahmasthan rule)
+    centre: null,     // null = plan centroid (decision D01)
     show: { green: true, red: true, conflict: true }
   };
   const $ = id => document.getElementById(id);
   const R_BIG = 1e5;
+  const PDF_WORKER = "vendor/pdf.worker.min.mjs";
+  let pdfjs = null;
 
-  // Plan polygon: the outline in order (walls chain a->b, b->c ...). Rotated by the map rotation.
-  function planPoly() {
-    const pts = S.walls.map(w => ({ x: w.a.x, y: w.a.y }));
-    if (!pts.length) return [];
-    const c = centroidOfPts(pts);
-    const r = (S.rot.map * Math.PI) / 180;
-    return pts.map(p => {
-      const dx = p.x - c.x, dy = p.y - c.y;
-      return { x: c.x + dx * Math.cos(r) - dy * Math.sin(r), y: c.y + dx * Math.sin(r) + dy * Math.cos(r) };
-    });
+  // Map image size in the 400 x 400 editing space: contain-fit with a 20 px margin.
+  function fit(w, h) {
+    const s = Math.min(360 / w, 360 / h);
+    return { s, ox: 20 + (360 - w * s) / 2, oy: 20 + (360 - h * s) / 2 };
   }
-  function centroidOfPts(p) { return SUMV_GEO.centroid(p); }
-  function centre(poly) { return S.centre || SUMV_GEO.centroid(poly); }
 
-  // Intake: read the image, find the dark outline bounding box, make a 4-wall outline (stage 1 basic).
-  function intake(file) {
-    if (file.type === "application/pdf") {
-      $("intake-msg").textContent = "PDF page reading is not in this build. Please upload a photo or image for now.";
-      return;
+  // Full-size canvas of an image or PDF page, with phone EXIF orientation applied.
+  async function toCanvas(file) {
+    if (file.type === "application/pdf") return pdfPageCanvas(file, 1);
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas");
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d").drawImage(bmp, 0, 0);
+    return c;
+  }
+
+  // pdf.js: render one page to a canvas (vendored, no CDN).
+  async function pdfPageCanvas(file, pageNo) {
+    if (!pdfjs) pdfjs = await import("./vendor/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+    if (!S.pdf || S.pdf.name !== file.name || !S.pdf.doc) {
+      const data = new Uint8Array(await file.arrayBuffer());
+      S.pdf = { name: file.name, doc: await pdfjs.getDocument({ data }).promise };
     }
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas");
-      const k = Math.min(1, 400 / Math.max(img.width, img.height));
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
-      const d = g.getImageData(0, 0, c.width, c.height).data;
-      let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-        const i = (y * c.width + x) * 4;
-        if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 110) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
-      }
-      if (x1 <= x0) { x0 = 0; y0 = 0; x1 = c.width; y1 = c.height; }
-      const s = Math.min(360 / (x1 - x0 || 1), 360 / (y1 - y0 || 1));
-      const p = (x, y) => ({ x: 20 + (x - x0) * s, y: 20 + (y - y0) * s });
-      const a = p(x0, y0), b = p(x1, y0), cc = p(x1, y1), dd = p(x0, y1);
-      S.walls = [{ a, b }, { a: b, b: cc }, { a: cc, b: dd }, { a: dd, b: a }];
-      S.objects = []; S.centre = null;
-      $("intake-msg").textContent = "Outline read from the image. Edit it next.";
-      $("editor").hidden = false; drawEditor();
-    };
-    img.src = URL.createObjectURL(file);
+    const page = await S.pdf.doc.getPage(pageNo);
+    const vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 1400 / Math.max(vp1.width, vp1.height) });
+    const c = document.createElement("canvas");
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return c;
   }
 
-  // ---- Editor (requirements 7 to 9): drag wall ends and objects with a finger ----
+  // Intake: canvas -> map layer image + detected walls (requirements 4 to 6).
+  async function intake(file) {
+    $("intake-msg").textContent = "Reading the plan...";
+    try {
+      const canvas = await toCanvas(file);
+      if (file.type === "application/pdf" && S.pdf && S.pdf.doc.numPages > 1) showPagePicker();
+      await loadCanvas(canvas, file.name);
+    } catch (err) {
+      $("intake-msg").textContent = "Could not read this file: " + err.message;
+    }
+  }
+  function showPagePicker() {
+    const sel = $("pdf-page"); sel.innerHTML = "";
+    for (let i = 1; i <= S.pdf.doc.numPages; i++) {
+      const o = document.createElement("option"); o.value = i; o.textContent = "Page " + i; sel.appendChild(o);
+    }
+    $("pdf-picker").hidden = false;
+  }
+  async function loadCanvas(canvas, name) {
+    const w = canvas.width, h = canvas.height;
+    const g = canvas.getContext("2d");
+    const rgba = g.getImageData(0, 0, w, h).data;
+    // Scale for the detector: keep it fast on phones (max 800 px side).
+    const k = Math.min(1, 800 / Math.max(w, h));
+    const dw = Math.round(w * k), dh = Math.round(h * k);
+    const small = document.createElement("canvas"); small.width = dw; small.height = dh;
+    small.getContext("2d").drawImage(canvas, 0, 0, dw, dh);
+    const srgba = small.getContext("2d").getImageData(0, 0, dw, dh).data;
+    const det = SUMV_DETECT.detectWalls(srgba, dw, dh);
+    const f = fit(w, h);
+    const sx = (w / dw) * f.s, ox = f.ox, oy = f.oy;
+    const pt = (x, y) => ({ x: ox + x * sx, y: oy + y * sx });
+    S.img = { href: canvas.toDataURL("image/png"), w, h, name, f };
+    S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2) }));
+    if (det.box) {
+      const a = pt(det.box.x0, det.box.y0), b = pt(det.box.x1, det.box.y1);
+      S.box = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    } else {
+      S.box = { x0: ox, y0: oy, x1: ox + w * f.s, y1: oy + h * f.s };
+      S.walls = [];
+    }
+    S.centre = null; S.confirmed = false;
+    $("thumb").src = S.img.href;
+    $("caption").textContent = name + " (" + w + " x " + h + " px), " + S.walls.length + " walls found";
+    $("intake-msg").textContent = S.walls.length
+      ? "Walls read from the image. Drag any wall end to correct it, then press Plan is correct."
+      : "No walls were found. Please upload a clearer image.";
+    $("editor").hidden = false; drawEditor();
+  }
+
+  // Map layer + walls, rotated together by the map slider (north stays up for the chakras).
   function drawEditor() {
     const svg = $("plan"); svg.innerHTML = "";
+    if (!S.img) return;
     const g = document.createElementNS(NS, "g");
     g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
     svg.appendChild(g);
+    const im = document.createElementNS(NS, "image");
+    im.setAttribute("href", S.img.href);
+    im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
+    im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
+    im.setAttribute("preserveAspectRatio", "none");
+    im.setAttribute("data-testid", "map-image");
+    g.appendChild(im);
     S.walls.forEach(w => {
-      line(g, w.a, w.b, "#333", 3);
-      handle(svg, g, w.a, q => { w.a = q; }, "#c33", 9);
-      handle(svg, g, w.b, q => { w.b = q; }, "#c33", 9);
+      line(g, w.a, w.b, "#d00", 3);
+      handle(svg, g, w.a, q => { w.a = q; }, "#d00", 9);
+      handle(svg, g, w.b, q => { w.b = q; }, "#d00", 9);
     });
-    S.objects.forEach(o => handle(svg, g, o, q => { o.x = q.x; o.y = q.y; }, "#2a7ae2", 8));
+    svg.dataset.walls = S.walls.length;
   }
   function line(g, a, b, col, w) {
     const l = document.createElementNS(NS, "line");
     Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: col, "stroke-width": w }).forEach(([k, v]) => l.setAttribute(k, v));
     g.appendChild(l);
   }
-  // A draggable dot. Setter receives the new point in plan coordinates (before rotation).
+  // Draggable dot in plan coordinates (the map rotation is undone for the touch point).
   function handle(svg, g, pt, setter, col, r) {
     const c = document.createElementNS(NS, "circle");
     c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.setAttribute("r", r);
@@ -90,13 +143,20 @@
     });
     g.parentNode.appendChild(c);
   }
-  // Convert a touch to plan coordinates (undo the map rotation about (200,200)).
   function toPlan(svg, ev) {
     const r = svg.getBoundingClientRect();
     const x = ((ev.clientX - r.left) / r.width) * 400, y = ((ev.clientY - r.top) / r.height) * 400;
     const a = (-S.rot.map * Math.PI) / 180, dx = x - 200, dy = y - 200;
     return { x: 200 + dx * Math.cos(a) - dy * Math.sin(a), y: 200 + dx * Math.sin(a) + dy * Math.cos(a) };
   }
+
+  // Plan outline used for the zone areas: the traced box (rectangle). Walls do not change areas yet.
+  function planPoly() {
+    const b = S.box;
+    if (!b) return [];
+    return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }];
+  }
+  function centre(poly) { return S.centre || SUMV_GEO.centroid(poly); }
 
   // ---- Chakras and charts (requirements 10 to 17) ----
   function analysis() {
@@ -106,18 +166,15 @@
     const z16 = SUMV_ZONES.ZONES_16, z12 = SUMV_ZONES.ZONES_12;
     const reg16 = SUMV_GEO.zoneRegions(poly, c, z16, S.rot.c16, R_BIG);
     const reg12 = SUMV_GEO.zoneRegions(poly, c, z12, S.rot.c12, R_BIG);
-    const s16 = SUMV_CORE.summary(reg16.map(r => r.area));
-    const s12 = SUMV_CORE.summary(reg12.map(r => r.area));
-    return { poly, c, show16, show12, reg16, reg12, s16, s12 };
+    return { poly, c, show16, show12, reg16, reg12, s16: SUMV_CORE.summary(reg16.map(r => r.area)), s12: SUMV_CORE.summary(reg12.map(r => r.area)) };
   }
   function drawChakras(A) {
     const svg = $("chakra"); svg.innerHTML = "";
     const g = document.createElementNS(NS, "g");
-    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
     svg.appendChild(g);
     polyPath(g, A.poly, "#555", "none");
-    if (A.show16) A.reg16.forEach((r, i) => wedgeShape(g, A.c, z(i, true), S.rot.c16, "#6a5acd"));
-    if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, z(i, false), S.rot.c12, "#d08a1e"));
+    if (A.show16) A.reg16.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_16[i], S.rot.c16, "#6a5acd"));
+    if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, SUMV_ZONES.ZONES_12[i], S.rot.c12, "#d08a1e"));
     const m = document.createElementNS(NS, "circle");
     m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
     m.style.touchAction = "none";
@@ -127,9 +184,8 @@
       const up = () => { m.removeEventListener("pointermove", move); m.removeEventListener("pointerup", up); };
       m.addEventListener("pointermove", move); m.addEventListener("pointerup", up);
     });
-    g.appendChild(m);
+    g.parentNode.appendChild(m);
   }
-  function z(i, is16) { return (is16 ? SUMV_ZONES.ZONES_16 : SUMV_ZONES.ZONES_12)[i]; }
   function polyPath(g, poly, stroke, fill) {
     if (!poly.length) return;
     const p = document.createElementNS(NS, "path");
@@ -137,18 +193,16 @@
     p.setAttribute("stroke", stroke); p.setAttribute("fill", fill); p.setAttribute("stroke-width", 2);
     g.appendChild(p);
   }
-  // Draw one zone wedge outline (rotated with its layer). Shape only: colour comes from the status.
   function wedgeShape(g, c, zone, rot, col) {
     const half = zone.width / 2;
-    const w = SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180);
-    polyPath(g, w, col, "none");
+    polyPath(g, SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180), col, "none");
   }
   function bars(A) {
     const box = $("charts"); box.innerHTML = "";
     if (A.show16) box.appendChild(chart("16-zone (NE clockwise)", A.reg16, A.s16));
-    if (A.show12) box.appendChild(chart("12-zone (Sumeet Vastu, owner-confirmed)", A.reg12, A.s12));
+    if (A.show12) box.appendChild(chart("12-zone (Sumeet Vastu)", A.reg12, A.s12));
   }
-  // Bar chart with threshold lines (owner's Excel chart has none; these are added).
+  // Bar chart with UPPER and LOWER lines (added; the owner's Excel chart has none).
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
@@ -173,11 +227,11 @@
       p.textContent = shs[i].toFixed(1) + "%";
       svg.appendChild(p);
     });
-    [["UPPER", s.upper, "#000"], ["LOWER", s.lower, "#000"]].forEach(([lab, v, col]) => {
+    [s.upper, s.lower].forEach(v => {
       const yy = base - (v / max) * H;
       const l = document.createElementNS(NS, "line");
       l.setAttribute("x1", 5); l.setAttribute("x2", 315); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
-      l.setAttribute("stroke", col); l.setAttribute("stroke-dasharray", "3 3");
+      l.setAttribute("stroke", "#000"); l.setAttribute("stroke-dasharray", "3 3");
       svg.appendChild(l);
     });
     wrap.appendChild(h); wrap.appendChild(svg);
@@ -201,43 +255,44 @@
       const wedge12 = SUMV_GEO.wedge(A.c, z12.centre + S.rot.c12 - hw, z12.centre + S.rot.c12 + hw, R_BIG);
       const piece = SUMV_GEO.clipByConvex(r16.poly, wedge12);
       const a = SUMV_GEO.area(piece);
-      if (a > 0) { cat[k] += a; parts.push({ k, a, pts: piece }); }
+      if (a > 0) { cat[k] += a; parts.push({ k, pts: piece }); }
     }));
     const total = A.s16.total;
-    const rows = [["green-both", "Green in both (16 and 12)", "#2e9e4f"], ["red-both", "Red in both", "#c33"], ["conflict", "Conflict (green in one, red in the other)", "#e0a000"]];
-    rows.forEach(([k, label, col]) => {
+    const rows = [["green-both", "Green in both (16 and 12)", "green"], ["red-both", "Red in both", "red"], ["conflict", "Conflict (green in one, red in the other)", "conflict"]];
+    rows.forEach(([k, label, key]) => {
       const lab = document.createElement("label");
-      const cb = document.createElement("input"); cb.type = "checkbox";
-      const key = k === "green-both" ? "green" : k === "red-both" ? "red" : "conflict";
-      cb.checked = S.show[key]; cb.addEventListener("change", () => { S.show[key] = cb.checked; render(); });
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key];
+      cb.addEventListener("change", () => { S.show[key] = cb.checked; render(); });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode(` ${label}: ${cat[k].toFixed(0)} (${(cat[k] / total * 100).toFixed(1)}% of 16-zone total)`));
       el.appendChild(lab);
     });
-    // Draw the shown common pieces on the chakra canvas
-    const svg = $("chakra");
+    const g = $("chakra").querySelector("g");
     parts.forEach(p => {
-      const key = p.k === "green-both" ? "green" : p.k === "red-both" ? "red" : "conflict";
-      if (!S.show[key]) return;
-      const g = svg.querySelector("g");
+      if (!S.show[p.k === "green-both" ? "green" : p.k === "red-both" ? "red" : "conflict"]) return;
       const col = p.k === "green-both" ? "#2e9e4f" : p.k === "red-both" ? "#c33" : "#e0a000";
       polyPath(g, p.pts, col, col + "66");
     });
   }
 
   function render() {
-    if (!S.walls.length) return;
+    if (!S.img) return;
     const A = analysis();
     drawChakras(A); bars(A); common(A);
   }
 
   // Wiring
   $("file").addEventListener("change", e => e.target.files[0] && intake(e.target.files[0]));
-  $("add-object").addEventListener("click", () => { S.objects.push({ x: 200, y: 200 }); drawEditor(); });
+  $("pdf-page").addEventListener("change", async e => {
+    const c = await pdfPageCanvas(S.pdfFile, +e.target.value);
+    await loadCanvas(c, S.pdfFile.name + " p" + e.target.value);
+  });
+  $("file").addEventListener("change", e => { S.pdfFile = e.target.files[0]; });
   $("ok-plan").addEventListener("click", () => { S.confirmed = true; $("analysis").hidden = false; render(); });
-  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; drawEditor(); render(); });
+  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; drawEditor(); });
   $("rot-16").addEventListener("input", e => { S.rot.c16 = +e.target.value; render(); });
   $("rot-12").addEventListener("input", e => { S.rot.c12 = +e.target.value; render(); });
   $("chk16").addEventListener("change", render);
   $("chk12").addEventListener("change", render);
+  if (FEATURE_OBJECTS) { /* objects are a later release; not reachable in this build */ }
 })();

@@ -5,26 +5,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.1.2</title>
+<title>Sumeet Vastu Project (SUMV) v0.1.3</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="desktop-note" class="desktop-note">This app is made for a mobile phone. Please open it on your phone.</div>
 <main id="app">
-  <header><h1>Sumeet Vastu <span class="ver">v0.1.2</span></h1></header>
+  <header><h1>Sumeet Vastu <span class="ver">v0.1.3</span></h1></header>
 
   <!-- Step 1: intake (requirements 3 and 4) -->
   <section id="intake">
     <p>Take a photo, or upload an image or PDF of the plan.</p>
     <input id="file" type="file" accept="image/*,application/pdf" capture="environment">
     <p id="intake-msg" class="msg"></p>
+    <div id="pdf-picker" class="row" hidden><label>PDF page <select id="pdf-page"></select></label></div>
+    <div class="row"><img id="thumb" alt="Uploaded plan thumbnail" width="64" height="64" style="object-fit:contain"><span id="caption" class="msg"></span></div>
   </section>
 
   <!-- Step 2: plan editing (requirements 5 to 9) -->
   <section id="editor" hidden>
-    <p class="hint">Drag a wall end or an object with your finger. Then press Plan is correct.</p>
+    <p class="hint">Drag a wall end with your finger. Then press Plan is correct. (Objects are a later release.)</p>
     <div class="row">
-      <button id="add-object">Add object</button>
       <button id="ok-plan">Plan is correct</button>
     </div>
     <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan"></svg>
@@ -49,6 +50,7 @@
   </section>
 </main>
 <script src="zones.js"></script>
+<script src="detect.js"></script>
 <script src="geometry.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
