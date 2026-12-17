@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.7. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.8. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -51,8 +51,10 @@ for (const [w, h] of SIZES) {
       await page.locator("#rm-ok").click();
       await expect(page.getByTestId("map-image")).toHaveCount(0);
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length)).toBe(before);
-      // add again, then remove everything
+      // add again (the app asks first, since walls exist: MJ-B4-1), then remove everything
       await page.setInputFiles("#file", FIX);
+      await expect(page.locator("#replace-choice")).toBeVisible({ timeout: 15000 });
+      await page.locator("#replace-ok").click();
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
       await page.locator("#remove-img").click();

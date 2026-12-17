@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.7. Change ID: SUMV-0.2.7-rooms. Date 2026-12-17.
+/* Project SUMV, version 0.2.8. Change ID: SUMV-0.2.8-rooms. Date 2026-12-17.
    Purpose: EXACT room polygons from the walls. Walls are a planar graph: segments are split where
    they cross or touch, then every bounded face of the graph is a room. Areas are exact polygon areas
    (shoelace), not grid cells (audit A1 M3). Pure logic, tested in node (rooms.test.js).

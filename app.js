@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.7. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.8. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -200,9 +200,9 @@
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
     pendingBig = null; $("big-choice").hidden = true;                 // a newer file replaces an old pending choice (m-B3-5)
     $("pdf-picker").hidden = file.type !== "application/pdf";        // the page picker is for PDFs only (also when we ask first)
-    if (S.img && S.walls.length > 0) {                                  // ask before the walls are changed
+    if (S.walls.length > 0) {                                           // ask before any walls are changed (MJ-B4-1)
       pendingReplace = file; $("replace-choice").hidden = false;
-      $("intake-msg").textContent = "You already have a picture with walls. Choose what to keep.";
+      $("intake-msg").textContent = "You already have walls. Choose what to keep.";
       return;
     }
     lastFile = file;
@@ -249,6 +249,7 @@
     const f = fit(w, h), sx = (w / dw) * f.s;
     const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
     mark();
+    let shrunkFallback = false;
     let href = mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png");
     S.imgVisitOnly = false;
     if (opts.visitOnly) S.imgVisitOnly = true;               // kept in memory for this visit, never stored
@@ -256,7 +257,7 @@
       try { await idbPut(href); }
       catch (e) {
         // IndexedDB refused: try the shrunk copy, then say so in this session (audit A1 M5)
-        try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); }
+        try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); shrunkFallback = true; }
         catch (e2) { S.imgVisitOnly = true; }
       }
     }
@@ -264,17 +265,22 @@
     const oldImg = S.img;
     let shapeNote = "";
     if (oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
+    const hadWalls = S.walls.length > 0;
     if (opts.keepWalls) SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-keep");
     else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
+    opts.hadWalls = hadWalls && !opts.keepWalls;
     S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
     if (!opts.keepWalls) S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
     let note = shapeNote;
     if (opts.shrunkNote) note += " " + opts.shrunkNote;
+    if (shrunkFallback) note += " The picture was shrunk to fit on this phone (the full size was refused).";
     if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
-    sayAfterSave($("intake-msg"), (S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.") + note);
+    const kept = opts.keepWalls === true ? "Your traced walls are kept; the new picture is added under them. Check them in step 2." : (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture." : "");
+    const readText = S.walls.length ? "Walls suggested from the image. Go to step 2 to check them." : "No walls found. Try a clearer image.";
+    sayAfterSave($("intake-msg"), (kept || readText) + note);
     refresh();
   }
   // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
@@ -560,6 +566,14 @@
 
   // ---------- steps: gates, header, buttons ----------
   const TITLES = { 1: "1 Add plan", 2: "2 Trace walls", 3: "3 Rooms, bathrooms, stairs", 4: "4 Balcony and verandah", 5: "5 Chakras and results" };
+  // The reason the Confirm button is off, in words (m-B3-13, m-B4-6). Empty when Confirm is on.
+  function confirmWhy() {
+    if (canConfirm()) return "";
+    if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
+    if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
+    if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
+    return "";
+  }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
     if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
@@ -812,6 +826,7 @@
     // footer
     $("back").disabled = S.step === 1;
     $("confirm").disabled = !canConfirm();
+    $("confirm-why").textContent = confirmWhy();
     $("confirm").textContent = S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
     $("undo2").disabled = !history.length;
     // step 5 controls

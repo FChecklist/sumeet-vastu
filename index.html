@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.7. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.2.8. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.7</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.8</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -171,7 +171,7 @@
         <div id="count-list" class="choice"><p class="msg">Tick what counts in the zone area. Only types that exist in your plan are listed.</p></div>
         <p id="counted-line" class="msg"></p>
         <button id="skip4" class="btn">Skip: this plan has no balcony or verandah</button>
-        <p class="msg">Skip is available only when no area is drawn. Remove the drawn areas first to skip.</p>
+        <p class="msg">Skip is off while areas are drawn. Use Undo (below) to take them back.</p>
       </div>
 
       <!-- STEP 5 -->
@@ -202,6 +202,7 @@
         </details>
       </div>
     </div>
+    <p id="confirm-why" class="msg" role="status"></p>
     <footer id="actions">
       <button id="back" class="btn">Back</button>
       <button id="undo2" class="btn">Undo</button>

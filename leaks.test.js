@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.7. Audit A3 M2: graph-level leak detection, with the auditor's random leak generator.
+// Project SUMV, version 0.2.8. Audit A3 M2: graph-level leak detection, with the auditor's random leak generator.
 // A plan is a grid of full-length walls inside the outer rectangle. A LEAK removes one wall segment between two
 // nodes of the grid: the rooms on its two sides merge. A leak must be reported (never a silent loss).
 // Fixed seed, so every run is the same 300 + 300 plans. Run: node --test leaks.test.js

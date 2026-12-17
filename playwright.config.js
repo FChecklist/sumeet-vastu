@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.7. Playwright config. The tests run against the BUILT dist/ folder served locally
+// Project SUMV, version 0.2.8. Playwright config. The tests run against the BUILT dist/ folder served locally
 // (the same files that are deployed), so CI tests the pushed head, never the live preview (audit B3 MJ-B3-4).
 // `npm run e2e` builds first. Set SUMV_URL only to point at another running copy.
 const isWin = process.platform === "win32";
@@ -9,7 +9,7 @@ module.exports = {
   webServer: process.env.SUMV_URL ? undefined : {
     command: (isWin ? "python" : "python3") + " -m http.server 8766 --bind 127.0.0.1 --directory dist",
     url: "http://127.0.0.1:8766/index.html",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,   // never reuse a foreign server on the port (m-B4-5)
     timeout: 20000
   }
 };

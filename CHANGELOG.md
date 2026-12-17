@@ -1,3 +1,9 @@
+## 0.2.8 (17 Dec 2026): audit B4 round
+- B4 MJ-B4-1: after 'Keep my traced walls', a new picture asks what to keep (default: keep). Keep adds the picture under the traced walls; start again says the earlier walls were replaced. The message says which happened. Test: e2e audit-b4 (fails on 0.2.7).
+- B4 minors: README and build comments show the real version and file counts; MESSAGES.md header 0.2.8; the Skip help names only real controls (Undo); a reason is shown when Confirm is disabled (confirm-why); the IndexedDB fallback shrink is announced; Playwright never reuses a foreign server on the port.
+- The /404 soft-200 is still open on the live preview (the earlier claim was wrong; corrected here).
+- CI does not yet assert that the served version.json commit equals the pushed SHA (m-B4-4), open.
+
 ## 0.2.7 (17 Dec 2026): audit A3 M2 (leaks) and the B3 Majors and minors, with tests
 - A3 M2 leaks, graph level: a missing wall piece between two nodes on the same face (a T junction or a crossing whose branch is missing) is reported as a red dashed leak with red end markers. A wall branch that stops at a node with its line continuing is cast to the first wall it would hit; a hit within 1000 units is a leak. Gaps block 'All rooms confirmed' unless 'These open walls are intended' is ticked. Tests: 300 random grid leaks, every one reported, 0 silent losses; 300 closed grid plans, 0 false alarms (fixed seeds). Limit: an L-shaped single room is reported as a possible leak (its concave corner looks like a missing wall); the user confirms it.
 - B3 MJ-B3-1..4 and minors: in 0.2.6 head cbde335 (see the 0.2.6 entry); CI tests the built dist/ locally; no live URL default.
@@ -8,7 +14,7 @@
 - B3 MJ-B3-2: a new picture asks 'Keep my walls and rooms' or 'Start the walls again'; a size or shape change warns that walls may not line up. Every change (remove, replace, start over, wall edit, map turn) goes through one table, invalidate.js, with table-driven tests.
 - B3 MJ-B3-3: scale mode works only in step 2, has 'Cancel scale', and ends when the step changes; a room tap in step 3 works.
 - B3 MJ-B3-4: CI builds dist/ from the pushed commit and tests it locally; no spec defaults to the live preview.
-- B3 minors: docs and version labels fixed; an empty read error gets a sentence; 'Skip' is disabled while areas are drawn; the selected-room text has no invented unit; /404 answers with 404 status (_redirects).
+- B3 minors: docs and version labels fixed; an empty read error gets a sentence; 'Skip' is disabled while areas are drawn; the selected-room text has no invented unit; /404 answers with 404 status (_redirects) was claimed but NOT verified: the live /404 returns 200 (audit B4 m-B4-2).
 - Not done from B3: common-area Green/Red/Conflict toggles do nothing (m-B3-2); pada labels and map labels below 14 px (m-B3-15); the rest of the 20 minors as listed in the audit.
 
 ## 0.2.6 (17 Dec 2026): audit A3 round

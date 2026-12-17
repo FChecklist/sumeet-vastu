@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.5)
+# Messages after a state change (SUMV 0.2.8)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
@@ -36,5 +36,12 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept." | hydrateImage (next visit) | none (the visit-only picture is gone) | - |
 | "These walls do not close a room: close the gap or confirm that this is an outdoor area" | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
 | "No closed room yet. Draw the walls so that they close." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
-| "You already have a picture with walls. Choose what to keep." | intake (replace) | none (asks the radio question: keep the walls, or start again) | - |
+| "You already have walls. Choose what to keep." | intake (replace) | none (asks the radio question: keep the walls, or start again) | - |
 | "The new picture has a different size or shape, so the walls may not line up. Check them in step 2." | setImage (shape changed by more than 5%) | picture replaced (added to the success text) | yes |
+| "Your traced walls are kept; the new picture is added under them. Check them in step 2." | setImage (keep) | picture added, walls kept | yes: sayAfterSave |
+| "Your earlier walls were replaced by the walls read from the new picture." | setImage (start again, walls existed) | walls replaced | yes: sayAfterSave |
+| "The picture was shrunk to fit on this phone (the full size was refused)." | setImage (IndexedDB fallback shrink) | picture stored as a shrunk copy | yes: sayAfterSave |
+| "Trace the walls first." | confirmWhy (step 2) | none (explains the disabled Confirm) | - |
+| "Tick 'Walls match my plan' to confirm the walls." | confirmWhy (step 2) | none | - |
+| "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'." | confirmWhy (step 3) | none | - |
+| "Add a plan picture, or keep walls, before you confirm this step." | confirmWhy (step 1) | none | - |

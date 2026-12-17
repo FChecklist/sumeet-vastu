@@ -1,9 +1,9 @@
-// Project SUMV, version 0.2.7. Build: copies ONLY the app files into dist/ (the deploy folder).
+// Project SUMV, version 0.2.8. Build: copies ONLY the app files into dist/ (the deploy folder).
 // Usage: node scripts/build.js   (also: npm run build). Nothing else is published.
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const out = path.join(root, "dist");
-// The app assets (14 files with version.json) (the app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
+// The app assets (16 files, plus version.json) (the app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
 const ASSETS = [
   "index.html", "styles.css", "app.js", "detect.js", "rooms.js", "zonearea.js", "invalidate.js", "area.js", "core.js", "geometry.js", "zones.js",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "404.html", "_headers", "_redirects"
