@@ -26,3 +26,6 @@ Objects (add, move, place) are a LATER release. The button is hidden in this bui
 Components are new code for this stage; Vastu Draw code was used as a reference (its modules depend on its own globals, so none were copied as-is).
 
 
+
+## Deploy (preview only)
+Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pages deploy . --project-name sumeet-vastu --branch preview`. Do NOT deploy to production (owner order: P13 beta after P05 to P10).

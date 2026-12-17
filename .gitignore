@@ -1,3 +1,10 @@
 node_modules/
 test-results/
 playwright-report/
+
+# wrangler files (kept from the earlier Cloudflare work; Pages deploy uses npx wrangler)
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
