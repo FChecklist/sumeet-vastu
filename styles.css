@@ -1,0 +1,14 @@
+/* Project SUMV, version 0.1.0. Mobile-only layout. Large touch targets; wide screens get a note. */
+body { margin: 0; font-family: system-ui, sans-serif; background: #fafaf7; color: #222; }
+.desktop-note { display: none; padding: 2rem; text-align: center; }
+@media (min-width: 900px) { .desktop-note { display: block; } #app { display: none; } }
+#app { padding: 0.75rem; max-width: 520px; margin: 0 auto; }
+h1 { font-size: 1.3rem; margin: 0.25rem 0; }
+.ver { font-size: 0.8rem; color: #777; }
+button, input[type=file] { font-size: 1rem; padding: 0.7rem 1rem; min-height: 44px; margin: 0.25rem 0; }
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.stage { width: 100%; height: auto; background: #fff; border: 1px solid #ccc; touch-action: none; }
+.checks label { display: block; font-size: 1rem; padding: 0.4rem 0; }
+.bar-chart { margin: 0.5rem 0; }
+.msg, .hint { font-size: 0.95rem; color: #444; }
+.bar-chart text { font-size: 9px; }

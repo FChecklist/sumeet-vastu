@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- Project SUMV, version 0.1.0. Change ID: SUMV-0.1.0-ui. Date 2026-12-17.
+     Purpose: the single screen of the mobile-only web app (stage 1). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sumeet Vastu Project (SUMV) v0.1.0</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="desktop-note" class="desktop-note">This app is made for a mobile phone. Please open it on your phone.</div>
+<main id="app">
+  <header><h1>Sumeet Vastu <span class="ver">v0.1.0</span></h1></header>
+
+  <!-- Step 1: intake (requirements 3 and 4) -->
+  <section id="intake">
+    <p>Take a photo, or upload an image or PDF of the plan.</p>
+    <input id="file" type="file" accept="image/*,application/pdf" capture="environment">
+    <p id="intake-msg" class="msg"></p>
+  </section>
+
+  <!-- Step 2: plan editing (requirements 5 to 9) -->
+  <section id="editor" hidden>
+    <p class="hint">Drag a wall end or an object with your finger. Then press Plan is correct.</p>
+    <div class="row">
+      <button id="add-object">Add object</button>
+      <button id="ok-plan">Plan is correct</button>
+    </div>
+    <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan"></svg>
+    <div class="row">
+      <label>Map rotation <input id="rot-map" type="range" min="0" max="359" value="0"></label>
+    </div>
+  </section>
+
+  <!-- Step 3: chakras and charts (requirements 10 to 19) -->
+  <section id="analysis" hidden>
+    <div class="checks">
+      <label><input type="checkbox" id="chk16"> Mahavastu 16-zone chakra</label>
+      <label><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone chakra (PLACEHOLDER)</label>
+    </div>
+    <div class="row">
+      <label>Rotate 16-zone layer <input id="rot-16" type="range" min="0" max="359" value="0"></label>
+      <label>Rotate 12-zone layer <input id="rot-12" type="range" min="0" max="359" value="0"></label>
+    </div>
+    <svg id="chakra" class="stage" viewBox="0 0 400 400" aria-label="Chakra overlay"></svg>
+    <div class="charts" id="charts"></div>
+    <p id="common" class="msg"></p>
+  </section>
+</main>
+<script src="zones.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
