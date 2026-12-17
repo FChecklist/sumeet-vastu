@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.6. Build: copies ONLY the app files into dist/ (the deploy folder).
+// Project SUMV, version 0.2.7. Build: copies ONLY the app files into dist/ (the deploy folder).
 // Usage: node scripts/build.js   (also: npm run build). Nothing else is published.
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");

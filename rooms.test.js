@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.6. Unit tests for rooms.js: exact room areas from walls (hand-computed).
+// Project SUMV, version 0.2.7. Unit tests for rooms.js: exact room areas from walls (hand-computed).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("./rooms.js");

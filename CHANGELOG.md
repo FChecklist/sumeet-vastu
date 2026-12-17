@@ -1,3 +1,8 @@
+## 0.2.7 (17 Dec 2026): audit A3 M2 (leaks) and the B3 Majors and minors, with tests
+- A3 M2 leaks, graph level: a missing wall piece between two nodes on the same face (a T junction or a crossing whose branch is missing) is reported as a red dashed leak with red end markers. A wall branch that stops at a node with its line continuing is cast to the first wall it would hit; a hit within 1000 units is a leak. Gaps block 'All rooms confirmed' unless 'These open walls are intended' is ticked. Tests: 300 random grid leaks, every one reported, 0 silent losses; 300 closed grid plans, 0 false alarms (fixed seeds). Limit: an L-shaped single room is reported as a possible leak (its concave corner looks like a missing wall); the user confirms it.
+- B3 MJ-B3-1..4 and minors: in 0.2.6 head cbde335 (see the 0.2.6 entry); CI tests the built dist/ locally; no live URL default.
+- Tests: 88 unit, Playwright including audit-m2.spec.js.
+
 ## 0.2.6 (17 Dec 2026): audit A3 and B3 rounds
 - B3 MJ-B3-1: walls are drawn and editable on a white sheet when there is no picture (after 'keep my walls').
 - B3 MJ-B3-2: a new picture asks 'Keep my walls and rooms' or 'Start the walls again'; a size or shape change warns that walls may not line up. Every change (remove, replace, start over, wall edit, map turn) goes through one table, invalidate.js, with table-driven tests.

@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.6-rooms. Date 2026-12-17.
+/* Project SUMV, version 0.2.7. Change ID: SUMV-0.2.7-rooms. Date 2026-12-17.
    Purpose: EXACT room polygons from the walls. Walls are a planar graph: segments are split where
    they cross or touch, then every bounded face of the graph is a room. Areas are exact polygon areas
    (shoelace), not grid cells (audit A1 M3). Pure logic, tested in node (rooms.test.js).
@@ -114,9 +114,113 @@
   }
   // Open ends: wall ends that do not meet another wall (the gaps that stop a room from closing). Audit A2 M2.
   function openEnds(walls) {
-    const { pts, nbr } = graph(splitSegments(walls || []));
+    return gaps(walls).filter(g => g.kind === "end").map(g => g.a);
+  }
+  // Every face of the wall graph, as the list of node indices around it (bounded rooms and the outer face).
+  function allFaces(pts, nbr) {
+    const seen = new Set(), faces = [];
+    for (let u = 0; u < pts.length; u++) {
+      for (const v of nbr[u] || []) {
+        if (seen.has(u + ">" + v)) continue;
+        const ring = [];
+        let a = u, b = v, guard = 0;
+        while (guard++ < 100000) {
+          seen.add(a + ">" + b);
+          ring.push(a);
+          const list = nbr[b], i = list.indexOf(a);
+          const c = list[(i - 1 + list.length) % list.length];
+          a = b; b = c;
+          if (a === u && b === v) break;
+        }
+        faces.push(ring);
+      }
+    }
+    return faces;
+  }
+  // Gaps that stop rooms from closing (audit A3 M2, graph level). Two kinds:
+  //  'end'  : a wall end that meets no other wall.
+  //  'leak' : two nodes that lie on the boundary of the same face, are not joined, and are joined by a free
+  //           straight segment that runs along a wall at both ends: the wall between them is missing, so the
+  //           room on its two sides has merged with its neighbour or with the outside. Reported as the segment.
+  // A closed plan has no gaps. Doors are gaps too: the user says so (intended), as the audit asks.
+  const LEAK_MAX = 1000;
+  function gaps(walls) {
+    const segs = splitSegments(walls || []);
+    const { pts, nbr } = graph(segs);
     const out = [];
-    for (let i = 0; i < pts.length; i++) if ((nbr[i] || []).length === 1) out.push(pts[i]);
+    for (let i = 0; i < pts.length; i++) if ((nbr[i] || []).length === 1) out.push({ kind: "end", a: pts[i], b: pts[i] });
+    const faces = allFaces(pts, nbr);
+    const onFace = pts.map(() => new Set());
+    faces.forEach((ring, f) => ring.forEach(n => onFace[n].add(f)));
+    const adjacent = (u, v) => (nbr[u] || []).indexOf(v) >= 0;
+    const parallelAt = (u, v) => (nbr[u] || []).some(w => {
+      const d1 = { x: pts[w].x - pts[u].x, y: pts[w].y - pts[u].y }, d2 = { x: pts[v].x - pts[u].x, y: pts[v].y - pts[u].y };
+      const l1 = Math.hypot(d1.x, d1.y), l2 = Math.hypot(d2.x, d2.y);
+      // collinear with the wall at u, either way round (the wall may run past u on the far side of the gap)
+      return l1 > 0 && l2 > 0 && Math.abs((d1.x * d2.y - d1.y * d2.x) / (l1 * l2)) < 1e-3;
+    });
+    const crossesWall = (u, v) => segs.some(([p, q]) => {
+      const A = pts[u], B = pts[v];
+      if (onSegment(p, A, B) || onSegment(q, A, B)) return false;      // a wall that only touches the segment at an end
+      const d = (B.x - A.x) * (q.y - p.y) - (B.y - A.y) * (q.x - p.x);
+      if (Math.abs(d) < 1e-12) return false;
+      const t = ((p.x - A.x) * (q.y - p.y) - (p.y - A.y) * (q.x - p.x)) / d;
+      const r = ((p.x - A.x) * (B.y - A.y) - (p.y - A.y) * (B.x - A.x)) / d;
+      return t > 1e-6 && t < 1 - 1e-6 && r > 1e-6 && r < 1 - 1e-6;
+    });
+    for (let u = 0; u < pts.length; u++) {
+      for (let v = u + 1; v < pts.length; v++) {
+        const len = Math.hypot(pts[v].x - pts[u].x, pts[v].y - pts[u].y);
+        if (len < 1e-6 || len > LEAK_MAX || adjacent(u, v)) continue;
+        if (![...onFace[u]].some(f => onFace[v].has(f))) continue;
+        if (!parallelAt(u, v) && !parallelAt(v, u)) continue;
+        if (crossesWall(u, v)) continue;
+        // the segment is not a gap if walls already run along it (two nodes joined by a wall path, not a missing piece)
+        const covered = [0.1, 0.3, 0.5, 0.7, 0.9].some(t => {
+          const p = { x: pts[u].x + t * (pts[v].x - pts[u].x), y: pts[u].y + t * (pts[v].y - pts[u].y) };
+          return segs.some(([p1, p2]) => onSegment(p, p1, p2));
+        });
+        if (covered) continue;
+        out.push({ kind: "leak", a: pts[u], b: pts[v], len });
+      }
+    }
+    // A wall that stops at a node, with the wall line continuing on the other side (a T or a crossing whose
+    // branch is missing): cast the missing branch; if a wall is hit within LEAK_MAX, the branch is the gap.
+    // This finds a missing piece that ends on an outer wall or on a wall where no node exists (audit A3 M2).
+    const seen = new Set();
+    const keyOf = (p, q) => [p.x.toFixed(6), p.y.toFixed(6), q.x.toFixed(6), q.y.toFixed(6)].sort().join("|");
+    out.filter(g => g.kind === "leak").forEach(g => seen.add(keyOf(g.a, g.b)));
+    for (let u = 0; u < pts.length; u++) {
+      const nb = nbr[u] || [];
+      if (nb.length < 2) continue;
+      nb.forEach(w => {
+        // the direction of this branch, and the opposite (where the branch would be missing)
+        const e = { x: pts[w].x - pts[u].x, y: pts[w].y - pts[u].y }, le = Math.hypot(e.x, e.y);
+        if (le < 1e-9) return;
+        const m = { x: -e.x / le, y: -e.y / le };
+        // is there already a branch of u in direction m? then nothing is missing there
+        const has = nb.some(z => { const d = { x: pts[z].x - pts[u].x, y: pts[z].y - pts[u].y }, ld = Math.hypot(d.x, d.y); return ld > 0 && Math.abs((d.x * m.y - d.y * m.x) / ld) < 1e-3 && (d.x * m.x + d.y * m.y) > 0; });
+        if (has) return;
+        // the first wall hit along m, not one that touches u
+        let best = null, bt = LEAK_MAX;
+        segs.forEach(([p1, p2]) => {
+          if (onSegment(pts[u], p1, p2)) return;
+          const dx = p2.x - p1.x, dy = p2.y - p1.y;
+          const den = m.x * dy - m.y * dx;
+          if (Math.abs(den) < 1e-12) return;
+          const t = ((p1.x - pts[u].x) * dy - (p1.y - pts[u].y) * dx) / den;
+          const r = ((p1.x - pts[u].x) * m.y - (p1.y - pts[u].y) * m.x) / den;
+          if (t > 1e-6 && t < bt && r >= -1e-9 && r <= 1 + 1e-9) { bt = t; best = { x: pts[u].x + t * m.x, y: pts[u].y + t * m.y }; }
+        });
+        if (!best) return;
+        const k = keyOf(pts[u], best);
+        if (seen.has(k)) return;
+        seen.add(k);
+        out.push({ kind: "leak", a: { x: pts[u].x, y: pts[u].y }, b: best, len: bt });
+      });
+    }
+    // report each missing piece once, the shortest first
+    out.sort((x, y) => (x.len || 0) - (y.len || 0));
     return out;
   }
   function signedArea(poly) {
@@ -197,7 +301,7 @@
     return true;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, snapEnds, roomKeyOf, isNestedIn, onSegment };
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.7. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -365,10 +365,18 @@
       });
     }
     // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
-    if (S.step === 3 || S.step === 2) openEnds().forEach(q => {
-      const m = document.createElementNS(NS, "circle");
-      m.setAttribute("cx", q.x); m.setAttribute("cy", q.y); m.setAttribute("r", 6); m.setAttribute("fill", "#c2332d");
-      m.setAttribute("data-testid", "open-end"); g.appendChild(m);
+    // A leak (a missing piece of wall) is drawn as the red dashed segment itself; a wall end as a red dot (audit A3 M2).
+    if (S.step === 3 || S.step === 2) gapsNow().forEach(gp => {
+      if (gp.kind === "leak") {
+        const l = document.createElementNS(NS, "line");
+        Object.entries({ x1: gp.a.x, y1: gp.a.y, x2: gp.b.x, y2: gp.b.y, stroke: "#c2332d", "stroke-width": 2.5, "stroke-dasharray": "5 4" }).forEach(([k, v]) => l.setAttribute(k, v));
+        l.setAttribute("data-testid", "open-leak"); g.appendChild(l);
+      }
+      [gp.a, gp.b].forEach(q => {
+        const m = document.createElementNS(NS, "circle");
+        m.setAttribute("cx", q.x); m.setAttribute("cy", q.y); m.setAttribute("r", 6); m.setAttribute("fill", "#c2332d");
+        m.setAttribute("data-testid", "open-end"); g.appendChild(m);
+      });
     });
     S.stairs.forEach((s, i) => rectOutline(g, s, "#b5651d", "stair " + (i + 1)));
     S.outdoor.forEach((o, i) => rectOutline(g, o, "#2e8b57", o.type + (o.covered ? " covered" : "")));
@@ -497,10 +505,10 @@
   function selectedRoom() { return S.sel ? roomList().find(r => r.key === S.sel) : null; }
   // Wall ends that do not close (raw plan coordinates), from the walls that count.
   function NEST_RADIOS() { return Array.from(document.querySelectorAll('input[name="nest"]')); }
-  function openEnds() { return SUMV_ROOMS.openEnds(wallsForRooms()); }
+  function gapsNow() { return SUMV_ROOMS.gaps(wallsForRooms()); }
   // 'All rooms confirmed' is disabled while there are no rooms, or while walls are open and the user has not said they are intended (audit A2 M2).
   function roomGate() {
-    const n = rooms().length, gaps = openEnds().length;
+    const n = rooms().length, gaps = gapsNow().length;
     const blocked = n === 0 || (gaps > 0 && !S.openIntended);
     let msg = "";
     if (gaps > 0) msg = "These walls do not close a room: close the gap or confirm that this is an outdoor area";
