@@ -63,3 +63,6 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The controls change the selected" (followed by stair or area) | syncStructControls (selected) | none (the label) | - |
 | "No walls drawn. Results are not meaningful yet." | refresh (step 5, no walls) | none (the reason) | - |
 | "Results need a plan picture. Add one in step 1." | confirmWhy (step 5, no picture) | none (the reason for the disabled Confirm) | yes |
+| "Undone." | undo (the picture did not change) | the drawing is restored from the snapshot | yes |
+| "Undone. The picture cannot be undone: the plan shows the picture as it is now." | undo (the picture differs from the snapshot's) | the drawing is restored; the picture is not | yes |
+| "Start over? This will remove: " (followed by the items, or "nothing you drew", and "You can undo it.") | Start over confirm | none until the user confirms | generated from the table |

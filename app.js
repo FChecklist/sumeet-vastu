@@ -38,7 +38,7 @@
     // The picture is kept out of the payload: only its size and name go in (audit A2 M5).
     const { img, ...rest } = S;
     const copy = JSON.parse(JSON.stringify(rest));
-    copy.img = img && !S.imgVisitOnly ? { w: img.w, h: img.h, name: img.name, f: img.f } : null;
+    copy.img = img && !S.imgVisitOnly ? { w: img.w, h: img.h, name: img.name, f: img.f, id: img.id } : null;
     copy.imgVisitLost = img && S.imgVisitOnly ? { name: img.name } : null;   // said again on the next visit
     let ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(copy)); }
@@ -116,16 +116,27 @@
   window.addEventListener("pagehide", flushSave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
   // Snapshot before a change so Undo can restore it.
+  // Undo snapshots every item the user made (invalidate.js ITEMS) and the confirmations. The picture itself is
+  // never in a snapshot (it is stored once, in IndexedDB, A1 M6); its identity is, so undo can say when the picture
+  // now shown is not the one the snapshot was made with (A7 3).
+  const SNAP_KEYS = ["walls", "rooms", "holes", "stairs", "outdoor", "leaveOut", "measured", "perFt", "rot", "manualCentre",
+    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "selArea", "sel", "centreSig"];
   function mark() {
-    // The picture is never in an undo snapshot: it is stored once, in IndexedDB (audit A1 M6).
-    history.push(JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor }));
+    const snap = {};
+    SNAP_KEYS.forEach(k => { snap[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); });
+    snap.imgId = S.img ? S.img.id || null : null;
+    history.push(JSON.stringify(snap));
     if (history.length > 60) history.shift();
   }
   function undo() {
     if (!history.length) return;
     const prev = JSON.parse(history.pop());
-    Object.assign(S, prev);
-    refresh();
+    const pictureChanged = (prev.imgId || null) !== (S.img ? S.img.id || null : null);
+    SNAP_KEYS.forEach(k => { S[k] = prev[k]; });
+    $("intake-msg").textContent = pictureChanged
+      ? "Undone. The picture cannot be undone: the plan shows the picture as it is now."
+      : "Undone.";
+    save(); refresh();
   }
 
   // ---------- geometry helpers ----------
@@ -279,7 +290,7 @@
     else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
     opts.hadWalls = hadWalls && !opts.keepWalls;
     opts.gone = opts.keepWalls ? [] : goneBefore;
-    S.img = { href, w, h, name, f };
+    S.img = { href, w, h, name, f, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36) };   // id: undo can tell pictures apart
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
     if (!opts.keepWalls) S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
@@ -302,10 +313,12 @@
     let deleted = true;
     try { await idbDelete(); if (await idbGet() !== null) deleted = false; }
     catch (e) { deleted = false; }
+    const gone = SUMV_INVALIDATE.describeTrigger(S, keepWalls ? "remove-keep" : "remove-all").removes;
     S.img = null; S.imgVisitOnly = false;
     SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
     if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
-    sayAfterSave($("intake-msg"), keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.");
+    const removedNote = gone.length ? " Removed: " + gone.map(r => r.label).join(", ") + "." : "";
+    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
     refresh();
   }
   // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
@@ -978,11 +991,15 @@
   });
   $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
   $("start-over").addEventListener("click", () => {
-    if (!confirm("Start over? This removes the image, walls, rooms and results.")) return;
+    const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.label);
+    const ask = "Start over? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
+    if (!confirm(ask)) return;
+    mark();                                                      // so Undo can bring everything back (A7 3)
     (async () => {
       let deleted = true;
       try { await idbDelete(); if (await idbGet() !== null) deleted = false; } catch (e) { deleted = false; }
-      S = blank(); $("menu").hidden = true; history = [];
+      const hist = history;
+      S = blank(); $("menu").hidden = true; history = hist;
       if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
       save(); refresh();
     })();
