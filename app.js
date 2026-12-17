@@ -366,6 +366,7 @@
     }
     // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
     // A leak (a missing piece of wall) is drawn as the red dashed segment itself; a wall end as a red dot (audit A3 M2).
+    const drawnDots = new Set();
     if (S.step === 3 || S.step === 2) gapsNow().forEach(gp => {
       if (gp.kind === "leak") {
         const l = document.createElementNS(NS, "line");
@@ -373,6 +374,9 @@
         l.setAttribute("data-testid", "open-leak"); g.appendChild(l);
       }
       [gp.a, gp.b].forEach(q => {
+        // one dot per point: a wall end is also the end of a leak (audit A3 M2)
+        if (drawnDots.has(q.x.toFixed(3) + "," + q.y.toFixed(3))) return;
+        drawnDots.add(q.x.toFixed(3) + "," + q.y.toFixed(3));
         const m = document.createElementNS(NS, "circle");
         m.setAttribute("cx", q.x); m.setAttribute("cy", q.y); m.setAttribute("r", 6); m.setAttribute("fill", "#c2332d");
         m.setAttribute("data-testid", "open-end"); g.appendChild(m);
