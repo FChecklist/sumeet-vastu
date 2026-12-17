@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.10)
+# Messages after a state change (SUMV 0.2.11)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
@@ -56,3 +56,10 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Results need a plan picture. Add one in step 1." | refresh (step 5, no picture) | chips disabled, reason shown | yes |
 | "Results confirmed." | confirmStep (step 5) | step 5 confirmed | yes |
 | "Pick the PDF again to change pages." | refresh (PDF restored, no file in memory) | none | - |
+| "Changed the selected stair" (followed by the kind, direction and spiral) | controlChanged (stair controls, a stair is selected) | the selected stair is changed | yes |
+| "Changed the selected area" (followed by the type and covered) | controlChanged (area controls, an area is selected) | the selected area is changed | yes |
+| "Drawn: the new" (followed by stair or area and "is selected") | addRect | the new item is selected | yes |
+| "No area selected: these controls set the next area you draw. Tap a drawn area to change it." | syncStructControls (nothing selected) | none (the label) | - |
+| "The controls change the selected" (followed by stair or area) | syncStructControls (selected) | none (the label) | - |
+| "No walls drawn. Results are not meaningful yet." | refresh (step 5, no walls) | none (the reason) | - |
+| "Results need a plan picture. Add one in step 1." | confirmWhy (step 5, no picture) | none (the reason for the disabled Confirm) | yes |

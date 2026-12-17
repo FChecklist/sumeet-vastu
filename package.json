@@ -1,6 +1,6 @@
 {
   "name": "sumeet-vastu",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "private": true,
   "description": "Project SUMV: Sumeet Vastu mobile web app (stage 1)",
   "scripts": {

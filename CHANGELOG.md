@@ -1,3 +1,10 @@
+## 0.2.11 (17 Dec 2026): audit B7 round
+- B7 MJ-B7-1 (fixed, and the sweep): the stair and area controls (Stairs or Lift, direction, spiral, area type, covered) apply to the selected stair or area. A drawn stair or area is selected, so the controls change it at once with a message ('Changed the selected stair/area ...'). A tap on a drawn area selects it; a tap on empty space clears the selection, and then the controls set the next area drawn (the label says so). The room controls already applied to the selected room; the what-counts checkboxes apply at once; the rotation, scale and centre controls apply at once. Test: e2e audit-b7 (every stair option and every area option, set after drawing, and Covered).
+- B7 m-B7-1: on the white sheet Done is off with 'Results need a plan picture' and no 'Results confirmed.' text.
+- B7 m-B7-2: step 5 with no walls says 'No walls drawn. Results are not meaningful yet.'
+- B7 m-B7-3: the /undefined request on refresh came from drawing the picture before it was restored; the picture is drawn only when its data is there. Test: a refresh with a saved picture requests no /undefined.
+- Limit: the 1366 px desktop view shows the 'open on a phone' note (the app is for a phone or a 360 to 480 px side pane), so the tests run at 360 and 390 px.
+
 ## 0.2.10 (17 Dec 2026): audit A6 and B6 rounds (the class: what a change removes; the step 3 and step 5 gates)
 - B6 MJ-B6-1 (fixed): with open walls and no closed room, step 3 says 'No closed room yet. Draw the walls so that they close.' and does not offer the intended tick.
 - B6 MJ-B6-2 (fixed by stating it): without a picture, step 5 says 'Results need a plan picture. Add one in step 1.' and turns the chips off. Results are not drawn from traced walls alone (a choice, not a bug fix).

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.10. Gap tests (audit A3 M2, A4 MAJOR-1/2).
+// Project SUMV, version 0.2.11. Gap tests (audit A3 M2, A4 MAJOR-1/2).
 // What is reported is only what the wall graph proves: wall ends that meet nothing. A closed plan (grids, T stops,
 // room corners, L rooms) has no such end, so it is never flagged. A missing wall between two junctions is NOT
 // reported (it cannot be told from a real room corner by geometry alone); the user catches it in step 3.

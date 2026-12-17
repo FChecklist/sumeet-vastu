@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.10. Change ID: SUMV-0.2.10-invalidate. Date 2026-12-17.
+/* Project SUMV, version 0.2.11. Change ID: SUMV-0.2.11-invalidate. Date 2026-12-17.
    Purpose: ONE source of truth for what the user has made, and for what each trigger removes (audit B3 MJ-B3-2,
    A6 MJ-A6-1). Every question, message and clear comes from these two tables:
      ITEMS    : every kind of user-made state, how to count it, and how to empty it.

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.10. Browser tests for audit B6: MJ-B6-1 (open walls with no closed room) and
+// Project SUMV, version 0.2.11. Browser tests for audit B6: MJ-B6-1 (open walls with no closed room) and
 // MJ-B6-2 (results on a white sheet). Each fails on 0.2.9.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -51,8 +51,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.locator("#chk16")).toBeDisabled();
       await expect(page.locator("#chk12")).toBeDisabled();
       await expect(page.locator("#chkCommon")).toBeDisabled();
-      await page.locator("#confirm").click();
-      await expect(page.locator("#results-ok")).toContainText("Results confirmed.");
+      await expect(page.locator("#confirm")).toBeDisabled();          // no picture: nothing to confirm (B7 m-B7-1)
     });
   });
 }

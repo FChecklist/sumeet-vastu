@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.10. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.11. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -19,7 +19,7 @@
     rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
-    perFt: null, measured: false, imgVisitOnly: false, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
+    perFt: null, measured: false, imgVisitOnly: false, selArea: null, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
     show: { c16: false, c12: false, common: false, padas: false }
   });
@@ -363,7 +363,7 @@
     sheet.setAttribute("fill", "#ffffff"); svg.appendChild(sheet);
     g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
     svg.appendChild(g);
-    if (S.img) {
+    if (S.img && S.img.href) {
       const im = document.createElementNS(NS, "image");
       im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
       im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
@@ -486,6 +486,7 @@
         save(); refresh(); return;
       }
       if (S.step === 3 && S.sub !== "3c" && moved < 6) { tapRoom(p); return; }
+      if (((S.step === 3 && S.sub === "3c") || S.step === 4) && moved < 6) { tapStruct(p); return; }
       if ((S.step === 3 && S.sub === "3c") && moved > 6) { addRect("stairs", start, p); return; }
       if (S.step === 4 && moved > 6) { addRect("outdoor", start, p); return; }
     });
@@ -502,17 +503,71 @@
     drawMap();
     rectOutline($("plan").querySelector("g"), { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }, "#888", "");
   }
+  // The controls of a stair or an area (kind, direction, spiral, type, covered). They read from the selected
+  // area when there is one, and set the next area when there is none (B7 MJ-B7-1).
+  function structControls() {
+    return {
+      kind: (($$('input[name="sk"]').find(x => x.checked)) || {}).value || "Stairs",
+      dir: (($$('input[name="sd"]').find(x => x.checked)) || {}).value || "up",
+      spiral: $("spiral").checked,
+      type: (($$('input[name="ot"]').find(x => x.checked)) || {}).value || "Verandah",
+      covered: $("covered").checked
+    };
+  }
+  function selectedStruct() {
+    const sel = S.selArea;
+    if (!sel) return null;
+    const list = sel.kind === "stairs" ? S.stairs : S.outdoor;
+    return list[sel.i] ? { list, item: list[sel.i], kind: sel.kind, i: sel.i } : null;
+  }
+  // Show the selected area's values in the controls, and say what the controls will do (the label line).
+  function syncStructControls() {
+    const sel = selectedStruct();
+    const line = $("struct-target");
+    if (sel) {
+      const it = sel.item;
+      $$('input[name="sk"]').forEach(i => { i.checked = i.value === (it.kind || "Stairs"); });
+      $$('input[name="sd"]').forEach(i => { i.checked = i.value === (it.dir || "up"); });
+      $$('input[name="ot"]').forEach(i => { i.checked = i.value === (it.type || "Verandah"); });
+      $("spiral").checked = !!it.spiral; $("covered").checked = !!it.covered;
+      line.textContent = "The controls change the selected " + (sel.kind === "stairs" ? "stair" : "area") + ". Tap empty space to draw the next one with these settings.";
+    } else {
+      line.textContent = "No area selected: these controls set the next area you draw. Tap a drawn area to change it.";
+    }
+  }
+  // A control changed: apply it to the selected area, and say so (B7 MJ-B7-1).
+  function controlChanged() {
+    const sel = selectedStruct();
+    if (!sel) { syncStructControls(); return; }
+    mark();
+    const c = structControls();
+    if (sel.kind === "stairs") { sel.item.kind = c.kind; sel.item.dir = c.dir; sel.item.spiral = c.spiral; S.stairsOk = false; }
+    else { sel.item.type = c.type; sel.item.covered = c.covered; S.outdoorOk = false; }
+    $("struct-msg").textContent = sel.kind === "stairs"
+      ? "Changed the selected stair: " + c.kind + ", going " + c.dir + (c.spiral ? ", spiral." : ".")
+      : "Changed the selected area to " + c.type + (c.covered ? ", covered." : ".");
+    save(); refresh();
+  }
   function addRect(kind, a, b) {
     mark();
     const r = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+    const c = structControls();
     if (kind === "stairs") {
-      r.kind = $$('input[name="sk"]').find(x => x.checked).value;      // Stairs or Lift
-      r.dir = $$('input[name="sd"]').find(x => x.checked).value; r.spiral = $("spiral").checked;
+      r.kind = c.kind; r.dir = c.dir; r.spiral = c.spiral;   // Stairs or Lift
       S.stairs.push(r); S.stairsOk = false;
+      S.selArea = { kind: "stairs", i: S.stairs.length - 1 };
     } else {
-      r.type = $$('input[name="ot"]').find(x => x.checked).value; r.covered = $("covered").checked;
+      r.type = c.type; r.covered = c.covered;
       S.outdoor.push(r); S.outdoorOk = false;
+      S.selArea = { kind: "outdoor", i: S.outdoor.length - 1 };
     }
+    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it.";
+    save(); refresh();
+  }
+  // A tap on a drawn stair or area selects it; a tap on empty space clears the selection (step 3c and step 4).
+  function tapStruct(p) {
+    const hit = (list, kind) => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) return { kind, i }; } return null; };
+    S.selArea = hit(S.stairs, "stairs") || hit(S.outdoor, "outdoor") || null;
     save(); refresh();
   }
   function tapRoom(p) {
@@ -586,10 +641,12 @@
     if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
     if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
     if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
+    if (S.step === 5) return "Results need a plan picture. Add one in step 1.";
     return "";
   }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
+    if (S.step === 5) return !!S.img;             // results need a picture (B6 MJ-B6-2, B7 m-B7-1)
     if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
     if (S.step === 3) return S.roomsOk && S.bathsOk && S.stairsOk;
     if (S.step === 4) return true;               // Skip is allowed
@@ -602,7 +659,7 @@
     S.done[S.step] = true;
     if (S.step < 5) S.step += 1;
     save(); refresh();
-    if (S.step === 5 && S.done[5]) $("results-ok").textContent = "Results confirmed.";
+    if (S.step === 5 && S.done[5] && S.img) $("results-ok").textContent = "Results confirmed.";
   }
   function gotoStep(n) {
     if (n === S.step) return;
@@ -849,6 +906,9 @@
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
     $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    if (S.selArea && !selectedStruct()) S.selArea = null;
+    $("struct-box").hidden = !(S.step === 4 || (S.step === 3 && S.sub === "3c"));
+    syncStructControls();
     $("pdf-restore").hidden = !(S.img && /\.pdf/i.test(S.img.name || "") && !lastFile);
     $("scale-status").textContent = S.measured ? "Sizes are set from your real length." : "approximate: set the scale to see sq ft";
     $("scale-box").hidden = !S.scaleMode;
@@ -862,9 +922,11 @@
     const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
     // without a picture the results cannot be drawn: say so, and disable the chips that would show them (MJ-B6-2)
     const noPic = !S.img && S.step === 5;
-    $("results-why").hidden = !noPic;
+    const noWalls = !noPic && S.step === 5 && S.walls.length === 0;
+    $("results-why").hidden = !(noPic || noWalls);
+    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : (noWalls ? "No walls drawn. Results are not meaningful yet." : "");
     if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
-    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : "";
+
     ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
     if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
   }
@@ -949,7 +1011,9 @@
   $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
   $("scale-ok").addEventListener("click", setScaleFromPoints);
   $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });
-  $("covered").addEventListener("change", () => {});
+  $("covered").addEventListener("change", controlChanged);
+  ["sk", "sd", "ot"].forEach(n => $$('input[name="' + n + '"]').forEach(i => i.addEventListener("change", controlChanged)));
+  $("spiral").addEventListener("change", controlChanged);
   $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
   $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
   // Step 4: Skip = no outdoor areas, step done

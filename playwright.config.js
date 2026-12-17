@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.10. Playwright config. The tests run against the BUILT dist/ folder served locally
+// Project SUMV, version 0.2.11. Playwright config. The tests run against the BUILT dist/ folder served locally
 // (the same files that are deployed), so CI tests the pushed head, never the live preview (audit B3 MJ-B3-4).
 // `npm run e2e` builds first. Set SUMV_URL only to point at another running copy.
 const isWin = process.platform === "win32";

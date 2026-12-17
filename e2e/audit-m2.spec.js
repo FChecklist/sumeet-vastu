@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.10. Browser test for audit A3 M2: a leak between two T junctions is shown and blocks
+// Project SUMV, version 0.2.11. Browser test for audit A3 M2: a leak between two T junctions is shown and blocks
 // 'All rooms confirmed'; a closed plan shows nothing. Runs against the built dist/ (see playwright.config.js).
 const { test, expect } = require("@playwright/test");
 const path = require("path");

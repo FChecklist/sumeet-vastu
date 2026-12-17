@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.10. Change ID: SUMV-0.2.10-zonearea. Date 2026-12-17.
+/* Project SUMV, version 0.2.11. Change ID: SUMV-0.2.11-zonearea. Date 2026-12-17.
    Purpose: PURE zone-area logic (no screen code), so it can be unit tested: faces with the Vastu Draw
    "inside a room" rule, weighted pieces, zone areas for a map rotation, and the common-area totals.
    The map rotation turns the polygons before they are clipped by the fixed chakra wedges (audit A1 M1).

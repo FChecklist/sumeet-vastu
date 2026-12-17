@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.10. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.2.11. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.10</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.11</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -140,14 +140,15 @@
           <label class="check"><input type="checkbox" id="baths-ok"> Bathrooms confirmed</label>
         </div>
         <div class="sub-panel" data-sub-panel="3c" hidden>
-          <p>Drag a rectangle with your finger over the stairs or the lift.</p>
+          <p>Drag a rectangle with your finger over the stairs or the lift. Tap a drawn stair to select it.</p>
+
           <fieldset class="choice">
-            <legend>What is it? (for the last one drawn)</legend>
+            <legend>What is it? (applies to the selected stair; with none selected, to the next one)</legend>
             <label class="radio"><input type="radio" name="sk" value="Stairs" checked><span>Stairs</span></label>
             <label class="radio"><input type="radio" name="sk" value="Lift"><span>Lift</span></label>
           </fieldset>
           <fieldset class="choice">
-            <legend>Stairs direction (for the last stair drawn)</legend>
+            <legend>Stairs direction (applies to the selected stair; with none selected, to the next one)</legend>
             <label class="radio"><input type="radio" name="sd" value="up" checked><span>Up</span></label>
             <label class="radio"><input type="radio" name="sd" value="down"><span>Down</span></label>
             <label class="radio"><input type="radio" name="sd" value="both"><span>Both</span></label>
@@ -159,9 +160,10 @@
 
       <!-- STEP 4 -->
       <div class="step" data-for="4" hidden>
-        <p>Balcony or verandah: drag a rectangle <b>outside</b> the walls with your finger. Skip if the plan has none.</p>
+        <p>Balcony or verandah: drag a rectangle <b>outside</b> the walls with your finger. Tap a drawn area to select it. Skip if the plan has none.</p>
+
         <fieldset class="choice">
-          <legend>What is this area? (for the last area drawn)</legend>
+          <legend>What is this area? (applies to the selected area; with none selected, to the next one)</legend>
           <label class="radio"><input type="radio" name="ot" value="Verandah" checked><span>Verandah</span></label>
           <label class="radio"><input type="radio" name="ot" value="Balcony"><span>Balcony</span></label>
           <label class="radio"><input type="radio" name="ot" value="Terrace"><span>Terrace</span></label>
@@ -206,6 +208,10 @@
           <div id="common" class="common" hidden></div>
         </details>
       </div>
+    </div>
+    <div id="struct-box" class="msg-box" hidden>
+      <p id="struct-target" class="msg"></p>
+      <p id="struct-msg" class="msg" role="status"></p>
     </div>
     <p id="confirm-why" class="msg" role="status"></p>
     <footer id="actions">
