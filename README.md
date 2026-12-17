@@ -49,6 +49,7 @@ Do not use `--branch main`. Production is a separate decision (owner order: P13 
 - `404.html`: real 404 for unknown paths.
 - `version.json` is written by the build from package.json.
 - `docs/MESSAGES.md` lists every message after a state change.
+- `docs/TESTING-HISTORY.md` lists the test and CI runs for 18 Oct to 17 Dec 2026.
 
 ## CI
 `.github/workflows/test.yml` runs `npm test` (unit) and `npm run e2e` (Playwright, mobile viewports) on every push and pull request.
