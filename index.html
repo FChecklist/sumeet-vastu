@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.1.3. Change ID: SUMV-0.1.3-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.1.4. Change ID: SUMV-0.1.3-ui. Date 2026-12-17.
      Purpose: one page. Plan pinned at the TOP (sticky), steps and charts scroll in the MIDDLE,
      chakra and rotation controls pinned at the BOTTOM. Built for a 360 to 480 px side pane, and
      a centred column (max 480 px) on a laptop browser. -->
@@ -7,7 +7,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.1.3</title>
+<title>Sumeet Vastu Project (SUMV) v0.1.4</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -47,17 +47,21 @@
     </section>
   </main>
 
-  <!-- BOTTOM: chakra checkboxes and rotation sliders (pinned) -->
-  <nav id="bottom-bar" aria-label="Chakra controls">
-    <div class="checks">
-      <label class="check"><input type="checkbox" id="chk16"> Mahavastu 16-zone</label>
-      <label class="check"><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone</label>
-      <label class="check"><input type="checkbox" id="chkCommon"> Common area</label>
+  <!-- BOTTOM: compact pinned bar (target 110 px): chips row + one rotation row -->
+  <nav id="bottom-bar" aria-label="Chakra and rotation controls">
+    <div class="chips" role="group" aria-label="Show">
+      <label class="chip"><input type="checkbox" id="chk16"><span>&#9673; 16-zone</span></label>
+      <label class="chip"><input type="checkbox" id="chk12"><span>&#9674; 12-zone</span></label>
+      <label class="chip"><input type="checkbox" id="chkCommon"><span>&#9632; Common</span></label>
     </div>
-    <div class="sliders">
-      <label class="slider">Map <span id="rot-map-v">0&deg;</span><input id="rot-map" type="range" min="0" max="359" value="0"></label>
-      <label class="slider">16-zone layer <span id="rot-16-v">0&deg;</span><input id="rot-16" type="range" min="0" max="359" value="0"></label>
-      <label class="slider">12-zone layer <span id="rot-12-v">0&deg;</span><input id="rot-12" type="range" min="0" max="359" value="0"></label>
+    <div class="rotate-row">
+      <div class="seg" role="radiogroup" aria-label="Layer to turn">
+        <label><input type="radio" name="layer" value="map" checked><span>Map</span></label>
+        <label><input type="radio" name="layer" value="c16"><span>16</span></label>
+        <label><input type="radio" name="layer" value="c12"><span>12</span></label>
+      </div>
+      <input id="rot" type="range" min="0" max="359" value="0" aria-label="Rotation of the chosen layer">
+      <span id="rot-v" class="rot-v">0&deg;</span>
     </div>
   </nav>
 </div>

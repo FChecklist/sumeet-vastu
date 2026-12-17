@@ -120,7 +120,7 @@
     im.setAttribute("data-testid", "map-image");
     g.appendChild(im);
     S.walls.forEach(w => {
-      line(g, w.a, w.b, "#d00", 3);
+      line(g, w.a, w.b, "#d00", 1.6);
       handle(svg, g, w.a, q => { w.a = q; }, "#d00", 9);
       handle(svg, g, w.b, q => { w.b = q; }, "#d00", 9);
     });
@@ -131,18 +131,22 @@
     Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: col, "stroke-width": w }).forEach(([k, v]) => l.setAttribute(k, v));
     g.appendChild(l);
   }
-  // Draggable dot in plan coordinates (the map rotation is undone for the touch point).
+  // Draggable handle. Visible dot is small (about 10 px); the hit area is about 44 px so a finger can grab it.
   function handle(svg, g, pt, setter, col, r) {
-    const c = document.createElementNS(NS, "circle");
-    c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.setAttribute("r", r);
-    c.setAttribute("fill", col); c.style.touchAction = "none";
-    c.addEventListener("pointerdown", e => {
-      c.setPointerCapture(e.pointerId);
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y); dot.setAttribute("r", 4.5);
+    dot.setAttribute("fill", col); dot.setAttribute("pointer-events", "none");
+    g.parentNode.appendChild(dot);
+    const hit = document.createElementNS(NS, "circle");
+    hit.setAttribute("cx", pt.x); hit.setAttribute("cy", pt.y); hit.setAttribute("r", 22);
+    hit.setAttribute("fill", "transparent"); hit.style.touchAction = "none"; hit.style.pointerEvents = "auto";
+    hit.addEventListener("pointerdown", e => {
+      hit.setPointerCapture(e.pointerId);
       const move = ev => { setter(toPlan(svg, ev)); drawEditor(); };
-      const up = () => { c.removeEventListener("pointermove", move); c.removeEventListener("pointerup", up); };
-      c.addEventListener("pointermove", move); c.addEventListener("pointerup", up);
+      const up = () => { hit.removeEventListener("pointermove", move); hit.removeEventListener("pointerup", up); };
+      hit.addEventListener("pointermove", move); hit.addEventListener("pointerup", up);
     });
-    g.parentNode.appendChild(c);
+    g.parentNode.appendChild(hit);
   }
   function toPlan(svg, ev) {
     const r = svg.getBoundingClientRect();
@@ -196,7 +200,17 @@
   }
   function wedgeShape(g, c, zone, rot, col) {
     const half = zone.width / 2;
-    polyPath(g, SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180), col, "none");
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", "M" + SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180).map(q => `${q.x},${q.y}`).join(" L") + " Z");
+    p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.55"); p.setAttribute("stroke-width", "0.8"); p.setAttribute("fill", "none");
+    g.appendChild(p);
+    // label at the outer edge, on the zone's centre bearing (rotated with its layer)
+    const a = (zone.centre + rot) * Math.PI / 180, R = 178;
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
+    t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("fill", col);
+    t.textContent = zone.name;
+    g.appendChild(t);
   }
   function bars(A) {
     const box = $("charts"); box.innerHTML = "";
@@ -294,10 +308,14 @@
   });
   $("file").addEventListener("change", e => { S.pdfFile = e.target.files[0]; });
   $("ok-plan").addEventListener("click", () => { S.confirmed = true; $("analysis").hidden = false; render(); });
-  const lab = (id, v) => { $(id + "-v").textContent = v + "\u00B0"; };
-  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; lab("rot-map", e.target.value); drawEditor(); });
-  $("rot-16").addEventListener("input", e => { S.rot.c16 = +e.target.value; lab("rot-16", e.target.value); render(); });
-  $("rot-12").addEventListener("input", e => { S.rot.c12 = +e.target.value; lab("rot-12", e.target.value); render(); });
+  // One rotation control: the radio chooses the layer; the slider turns that layer only.
+  function layerKey() { const r = document.querySelector('input[name="layer"]:checked'); return r ? r.value : "map"; }
+  function syncSlider() { $("rot").value = S.rot[layerKey()]; $("rot-v").textContent = S.rot[layerKey()] + "\u00B0"; }
+  document.querySelectorAll('input[name="layer"]').forEach(r => r.addEventListener("change", syncSlider));
+  $("rot").addEventListener("input", e => {
+    const v = +e.target.value; const k = layerKey(); S.rot[k] = v; $("rot-v").textContent = v + "\u00B0";
+    if (k === "map") drawEditor(); else render();
+  });
   $("chkCommon").addEventListener("change", render);
   $("chk16").addEventListener("change", render);
   $("chk12").addEventListener("change", render);

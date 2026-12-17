@@ -1,3 +1,11 @@
+## 0.1.4 (17 Dec 2026): compact bar, 30% plan, readable handles and charts
+- Pinned bottom bar compact (about 110 px): one row of three chips (16-zone, 12-zone, Common) and one rotation row: a Map / 16 / 12 switch choosing which layer the single slider turns.
+- Plan pinned at 30 percent of the viewport height.
+- Wall handles: visible dot about 10 px, 44 px hit area. Thinner red walls; image clearly visible.
+- Chakra overlays: lighter strokes and zone labels at the outer edge.
+- Playwright: 18 of 18 pass against a local build at 360x740, 390x844 and 480x800 (sticky plan, bottom bar height, image, add-object absence, chakra toggles, bar charts, no horizontal overflow). Laptop width not in the spec.
+- Chakras stay north up; the Map slider turns only the map layer.
+
 ## 0.1.3 (17 Dec 2026): map layer visible, inner walls, PDF intake, objects hidden, one-page layout
 - One page: sticky plan at top (38 vh), scrolling steps and charts in the middle, pinned chakra checkboxes and rotation sliders at the bottom.
 - Designed for 360, 390 and 480 px side panes; centred column max 480 px on laptops. Touch targets 44 px; text 14 px minimum.

@@ -1,25 +1,25 @@
-/* Project SUMV, version 0.1.3. Layout: sticky plan on top, scrolling middle, pinned bottom bar.
-   Designed for 360 to 480 px wide (desktop side pane) and a centred column (max 480 px) on laptops.
-   Touch targets 44 px, text 14 px minimum, flat modern look. */
-:root { --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea; --bg:#f4f6f9; --card:#fff; --green:#1f8a4c; --red:#c2332d; --grey:#8a93a3; --accent:#3b4cca; }
+/* Project SUMV, version 0.1.4. Layout: plan pinned on top (30 vh), middle scrolls (most of the screen),
+   compact bar pinned at the bottom (about 110 px). Built for 360 to 480 px side panes and a centred laptop column.
+   Touch targets 44 px (hit area), visible handles 10 px, text 14 px minimum. */
+:root { --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea; --bg:#f4f6f9; --card:#fff; --accent:#3b4cca; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
 .desktop-note { display: none; padding: 2rem; text-align: center; color: var(--muted); }
 @media (min-width: 1000px) { .desktop-note { display: block; } #app { display: none; } }
 #app { display: flex; flex-direction: column; height: 100%; max-width: 480px; margin: 0 auto; background: var(--bg); position: relative; }
-/* TOP: sticky plan, 38% of the viewport height */
-#plan-pane { position: sticky; top: 0; z-index: 5; height: 38vh; min-height: 220px; background: var(--card); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+/* TOP: sticky plan, 30% of the viewport height */
+#plan-pane { position: sticky; top: 0; z-index: 5; height: 30vh; min-height: 190px; background: var(--card); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
 .stage-wrap { position: relative; height: 100%; }
 .stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .overlay { pointer-events: none; }
-.empty { position: absolute; inset: auto 0 50% 0; text-align: center; color: var(--muted); margin: 0; padding: 0 1rem; }
-/* MIDDLE: scrolling content */
-#scroll { flex: 1 1 auto; overflow-y: auto; padding: 0.75rem; -webkit-overflow-scrolling: touch; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.9rem; margin-bottom: 0.75rem; }
-h2 { font-size: 1.05rem; margin: 0 0 0.4rem; display: flex; align-items: center; gap: 0.5rem; }
+.empty { position: absolute; inset: auto 0 50% 0; text-align: center; color: var(--muted); margin: 0; padding: 0 1rem; font-size: 14px; }
+/* MIDDLE: scrolling content, most of the screen */
+#scroll { flex: 1 1 auto; overflow-y: auto; padding: 0.6rem 0.6rem 0.4rem; -webkit-overflow-scrolling: touch; min-height: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem; margin-bottom: 0.6rem; }
+h2 { font-size: 1.05rem; margin: 0 0 0.35rem; display: flex; align-items: center; gap: 0.5rem; }
 .num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: #fff; font-size: 14px; }
-p { margin: 0.35rem 0; }
+p { margin: 0.3rem 0; }
 .msg { font-size: 14px; color: var(--muted); }
 .file { width: 100%; font-size: 14px; min-height: 44px; }
 .btn { font: inherit; font-size: 16px; min-height: 44px; padding: 0.6rem 1rem; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); width: 100%; }
@@ -27,24 +27,28 @@ p { margin: 0.35rem 0; }
 .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .field { font-size: 14px; }
 .thumb-row img { border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
-.bar-chart { margin: 0.5rem 0 0.75rem; }
+.bar-chart { margin: 0.4rem 0 0.6rem; }
 .bar-chart p { font-size: 14px; margin: 0 0 0.25rem; }
 .bar-chart svg { width: 100%; height: auto; display: block; background: #fbfcfd; border-radius: 8px; }
-.bar-chart text { font-size: 9px; fill: var(--ink); }
-.common label { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 44px; font-size: 14px; }
-.common input { width: 22px; height: 22px; margin-top: 0.15rem; }
-/* BOTTOM: pinned controls */
-#bottom-bar { flex: 0 0 auto; background: #fff; border-top: 1px solid var(--line); padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom)); box-shadow: 0 -2px 8px rgba(0,0,0,0.05); }
-.checks { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
-.check { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-size: 14px; }
-.check input, .common input { width: 22px; height: 22px; accent-color: var(--accent); }
-.sliders { display: grid; grid-template-columns: 1fr; gap: 0.1rem; }
-.slider { display: grid; grid-template-columns: 1fr auto; font-size: 14px; align-items: center; min-height: 44px; }
-.slider input { grid-column: 1 / -1; width: 100%; min-height: 32px; accent-color: var(--accent); }
-input[type=range] { height: 28px; }
-select, input[type=file] { font: inherit; }
-.zone-list { list-style: none; padding: 0; margin: 0.5rem 0 0; font-size: 14px; display: grid; gap: 0.15rem; }
+.zone-list { list-style: none; padding: 0; margin: 0.4rem 0 0; font-size: 14px; display: grid; gap: 0.1rem; }
 .zone-list li { padding: 0.25rem 0.1rem; border-bottom: 1px solid var(--line); }
+#common { margin-top: 0.4rem; }
 #common[hidden] { display: none; }
-#common { margin-top: 0.5rem; }
-#common .msg { font-size: 14px; }
+#common label { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 44px; font-size: 14px; }
+#common input { width: 22px; height: 22px; margin-top: 0.1rem; accent-color: var(--accent); }
+/* BOTTOM: compact pinned bar (about 110 px) */
+#bottom-bar { flex: 0 0 auto; background: #fff; border-top: 1px solid var(--line); padding: 0.3rem 0.6rem calc(0.3rem + env(safe-area-inset-bottom)); }
+.chips { display: flex; gap: 0.4rem; }
+.chip { flex: 1 1 0; position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--line); border-radius: 22px; font-size: 14px; padding: 0 0.4rem; text-align: center; background: #fff; }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rotate-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg span { display: flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; font-size: 14px; padding: 0 0.5rem; }
+.seg input:checked + span { background: var(--accent); color: #fff; }
+.rotate-row input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+.rot-v { font-size: 14px; min-width: 3.2em; text-align: right; }

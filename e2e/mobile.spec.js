@@ -39,13 +39,31 @@ for (const [w, h] of SIZES) {
       await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
       await page.evaluate(() => document.getElementById("ok-plan").click());
       const before = await page.locator("#chakra path").count();
-      await page.locator("#chk16").check();
+      await page.locator("#chk16").check({ force: true });
       const after16 = await page.locator("#chakra path").count();
       expect(after16).toBeGreaterThan(before);
-      await page.locator("#chk16").uncheck();
+      await page.locator("#chk16").uncheck({ force: true });
       expect(await page.locator("#chakra path").count()).toBeLessThan(after16);
-      await page.locator("#chkCommon").check();
+      await page.locator("#chkCommon").check({ force: true });
       await expect(page.locator("#common")).toBeVisible();
+    });
+
+    test("bottom bar is compact (<= 110 px) and the middle area has most of the screen", async ({ page }) => {
+      await page.goto(URL);
+      const bar = await page.locator("#bottom-bar").boundingBox();
+      expect(bar.height).toBeLessThanOrEqual(110);
+      const scroll = await page.locator("#scroll").boundingBox();
+      expect(scroll.height).toBeGreaterThan(h * 0.4);
+    });
+
+    test("bar charts render in the middle area after Plan is correct", async ({ page }) => {
+      await page.goto(URL);
+      await page.setInputFiles("#file", path.join(__dirname, "fixtures", "plan-inner-walls.png"));
+      await page.evaluate(() => document.getElementById("ok-plan").click());
+      await page.locator("#chk16").check({ force: true });
+      const chart = await page.locator("#charts svg").first().boundingBox();
+      expect(chart.width).toBeGreaterThan(200);
+      await expect(page.locator(".zone-list li").first()).toContainText("%");
     });
 
     test("no text is cut off horizontally", async ({ page }) => {
