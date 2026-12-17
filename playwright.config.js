@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.5. Playwright config: mobile viewports, one worker (low RAM laptop).
+// Project SUMV, version 0.2.6. Playwright config: mobile viewports, one worker (low RAM laptop).
 // The tests run against a local static server (python) unless SUMV_URL is set.
 const isWin = process.platform === "win32";
 module.exports = {

@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.5. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -110,7 +110,11 @@
     refresh();
   }
   // Slider moves save after 200 ms of rest, not on every tick (audit A2 M5).
-  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 200); }
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 200); }
+  // A slider move that is still waiting to be saved is saved when the page is left (audit A3).
+  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); } }
+  window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
   // Snapshot before a change so Undo can restore it.
   function mark() {
     // The picture is never in an undo snapshot: it is stored once, in IndexedDB (audit A1 M6).
@@ -283,7 +287,7 @@
 
   // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
   function wallsForRooms() { return S.walls.filter(w => w.src !== "suggested" || S.wallsOk); }
-  function roomKey(r) { return Math.round(r.cx) + "_" + Math.round(r.cy); }
+  function roomKey(r) { return SUMV_ROOMS.roomKeyOf(r.poly); }     // per polygon: concentric loops get their own answers (audit A3 M3)
   let roomCache = { sig: "", rooms: [] };
   function rooms() {
     const sig = JSON.stringify(wallsForRooms());
@@ -474,7 +478,8 @@
   }
   function tapRoom(p) {
     const rl = roomList();
-    const hit = rl.find(r => SUMV_ROOMS.roomAt([r], p) === r.id);
+    // a tap picks the SMALLEST room under the finger: a loop inside a room is tapped, not its parent (audit A3)
+    const hit = rl.filter(r => SUMV_ROOMS.roomAt([r], p) === r.id).sort((a, b) => a.area - b.area)[0];
     if (!hit) { S.sel = null; }
     else S.sel = hit.key;
     save(); refresh();
@@ -495,7 +500,7 @@
     return { n, gaps, blocked, msg };
   }
   // A room drawn inside another room (a closed loop): the user says whether it is a separate room or a hole (audit A2 M3).
-  function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.inside({ x: r.cx, y: r.cy }, o.poly)); }
+  function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.isNestedIn(r.poly, o.poly)); }
   function renderRoomPanels() {
     const g = roomGate();
     const selR = S.sel ? roomList().find(r => r.key === S.sel) : null;
@@ -739,7 +744,7 @@
   }
   // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
   function centreSignature() {
-    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk, rot: S.rot, holes: S.holes });
+    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk, rot: S.rot.map, holes: S.holes });
   }
   // Compare with the last centre: a note when it really moved (Vastu Draw centreMoved, tolerance 0.05 units).
   function updateCentreState() {

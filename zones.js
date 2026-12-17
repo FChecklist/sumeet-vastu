@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.5. Change ID: SUMV-0.1.1-zones. Date 2026-12-17.
+/* Project SUMV, version 0.2.6. Change ID: SUMV-0.1.1-zones. Date 2026-12-17.
    Purpose: zone TABLES as DATA (not logic). Each zone = centre bearing and width, in degrees
    clockwise from NORTH (0 = up on the screen). Logic lives in geometry.js and core.js.
 

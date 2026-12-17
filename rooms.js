@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.5. Change ID: SUMV-0.2.5-rooms. Date 2026-12-17.
+/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.6-rooms. Date 2026-12-17.
    Purpose: EXACT room polygons from the walls. Walls are a planar graph: segments are split where
    they cross or touch, then every bounded face of the graph is a room. Areas are exact polygon areas
    (shoelace), not grid cells (audit A1 M3). Pure logic, tested in node (rooms.test.js).
@@ -44,8 +44,12 @@
 
   // Planar graph: nodes merged by key, edges unique. Returns { pts, nbr } with neighbours sorted by angle.
   function graph(segs) {
-    const idx = new Map(), pts = [];
-    const id = p => { const k = key(p); if (!idx.has(k)) { idx.set(k, pts.length); pts.push({ x: p.x, y: p.y }); } return idx.get(k); };
+    const pts = [];
+    // a point joins an existing node when it is within SNAP by distance (grid-independent, audit A3)
+    const id = p => {
+      for (let i = 0; i < pts.length; i++) if (Math.hypot(pts[i].x - p.x, pts[i].y - p.y) <= SNAP) return i;
+      pts.push({ x: p.x, y: p.y }); return pts.length - 1;
+    };
     const nbr = [];
     const edge = new Set();
     segs.forEach(([p, q]) => {
@@ -167,7 +171,33 @@
     return 0;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, snapEnds };
+  // A key per room POLYGON (audit A3 M3): concentric loops have the same centroid, so the centroid is not a key.
+  function roomKeyOf(poly) {
+    return poly.map(p => Math.round(p.x * 100) + ":" + Math.round(p.y * 100)).sort().join("|");
+  }
+  function onSegment(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    if (!L2) return Math.hypot(p.x - a.x, p.y - a.y) < 1e-6;
+    const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2;
+    if (t < -1e-9 || t > 1 + 1e-9) return false;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)) < 1e-6;
+  }
+  // Is `inner` a room INSIDE `parent` (a hole or a loop), by polygon containment (audit A3 M1)?
+  // Every corner of inner lies inside or on parent; its centre lies strictly inside; and no edge of inner lies
+  // along an edge of parent (a room that touches its parent wall is a neighbour, not a loop: Vastu Draw's group guard).
+  function isNestedIn(inner, parent) {
+    if (!inner.length || !parent.length) return false;
+    if (!inner.every(p => inside(p, parent) || parent.some((a, i) => onSegment(p, a, parent[(i + 1) % parent.length])))) return false;
+    const c = centroid(inner);
+    if (!inside(c, parent)) return false;
+    for (let i = 0; i < inner.length; i++) {
+      const a = inner[i], b = inner[(i + 1) % inner.length];
+      if (parent.some((pa, j) => { const pb = parent[(j + 1) % parent.length]; return onSegment(a, pa, pb) && onSegment(b, pa, pb); })) return false;
+    }
+    return true;
+  }
+
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, snapEnds, roomKeyOf, isNestedIn, onSegment };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);

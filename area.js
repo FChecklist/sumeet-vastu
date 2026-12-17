@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.5. Change ID: SUMV-0.2.1-area. Date 2026-12-17.
+/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.1-area. Date 2026-12-17.
    Purpose: the shared rules for WHAT COUNTS in the zone area and WHERE THE CENTRE IS.
    Used by this app (app.js) and meant to be reused by the P10 Vastu Draw session.
 
@@ -68,6 +68,7 @@
     if (m) {
       const inch = m[2] ? +m[2] : 0;
       const frac = m[3] ? (+m[4] ? +m[3] / +m[4] : NaN) : 0;
+      if (inch >= 12 || frac >= 12) return NaN;           // 15'14 is not a length: refuse (audit A3)
       return +m[1] + (inch + frac) / 12;
     }
     m = s.match(/^(\d+(?:\.\d+)?)\s*(?:in|inch|inches|")$/);

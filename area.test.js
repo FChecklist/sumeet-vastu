@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.5. Unit tests for area.js: the same numbers as Vastu Draw's engine tests
+// Project SUMV, version 0.2.6. Unit tests for area.js: the same numbers as Vastu Draw's engine tests
 // (engine.test.js and edit.test.js at commit 3b91503). Run: node --test area.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -96,4 +96,10 @@ test("parseFeet refuses what it cannot read", () => {
   assert.ok(Number.isNaN(A.parseFeet("abc")));
   assert.ok(Number.isNaN(A.parseFeet("15'2 1/0")));
   assert.ok(Number.isNaN(A.parseFeet("")));
+});
+
+test("inches of 12 or more are refused, not read as feet-inches", () => {
+  assert.ok(Number.isNaN(A.parseFeet("15'14")));
+  assert.ok(Number.isNaN(A.parseFeet("15'12")));
+  near(A.parseFeet("15'11 1/2"), 15 + 11.5 / 12, 1e-12);
 });

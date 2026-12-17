@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.5. Unit tests for rooms.js: exact room areas from walls (hand-computed).
+// Project SUMV, version 0.2.6. Unit tests for rooms.js: exact room areas from walls (hand-computed).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("./rooms.js");
@@ -94,4 +94,45 @@ test("a picture T junction 1 unit off the outer wall joins, so the room closes",
   const snapped = R.snapEnds(walls, 4);
   assert.equal(R.openEnds(snapped).length, 0);
   assert.equal(R.roomFaces(snapped).length, 2);
+});
+
+// Audit A3 M1: nesting by polygon containment, with Vastu Draw's guard (a room that touches its parent wall is a neighbour).
+const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+test("a closed loop well inside its parent is nested", () => {
+  assert.equal(R.isNestedIn(box(150, 100, 250, 200), box(0, 0, 400, 300)), true);
+});
+test("a U-shaped room that shares wall edges with its parent is NOT nested (Vastu Draw guard)", () => {
+  // U hugging the bottom wall of the parent: shares the bottom edge
+  const U = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 200 }, { x: 200, y: 200 }, { x: 200, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 300 }, { x: 0, y: 300 }];
+  assert.equal(R.isNestedIn(U, box(0, 0, 400, 300)), false);
+});
+test("a loop that touches the parent at one corner point only is nested (no shared edge)", () => {
+  const tri = [{ x: 0, y: 0 }, { x: 100, y: 50 }, { x: 50, y: 100 }];   // corner (0,0) of the parent, no edge along a wall
+  assert.equal(R.isNestedIn(tri, box(0, 0, 400, 300)), true);
+  assert.equal(R.isNestedIn(box(0, 0, 100, 100), box(0, 0, 400, 300)), false);   // shares two edges: a neighbour
+});
+// Audit A3 M3: concentric loops get different keys.
+test("three concentric loops have three different room keys", () => {
+  const keys = [box(100, 100, 300, 200), box(130, 120, 270, 180), box(160, 140, 240, 160)].map(R.roomKeyOf);
+  assert.equal(new Set(keys).size, 3);
+});
+
+// Audit A3 minor: the snapping does not depend on a grid. A 0.0005 gap closes at every offset, not 8 of 200.
+test("a gap under 0.001 units closes at all 200 sizes (distance-based, not grid-based)", () => {
+  let closed = 0;
+  for (let k = 0; k < 200; k++) {
+    const e = 0.0001 + (k / 200) * 0.0008;          // every gap size from 0.0001 to 0.0009
+    const walls = [seg(0, 0, 400, 0), seg(400 + e, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 300, 0, 0)];
+    if (R.roomFaces(walls).length === 1) closed++;
+  }
+  assert.equal(closed, 200);
+});
+test("a gap of 0.002 stays open at every position", () => {
+  let open = 0;
+  for (let k = 0; k < 200; k++) {
+    const x = (k / 200) * 380 + 10;
+    const walls = [seg(0, 0, x, 0), seg(x + 0.002, 0, 400, 0), seg(400, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 300, 0, 0)];
+    if (R.openEnds(walls).length >= 2) open++;
+  }
+  assert.equal(open, 200);
 });

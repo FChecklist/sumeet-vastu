@@ -1,3 +1,11 @@
+## 0.2.6 (17 Dec 2026): audit A3 round
+- A3 M1 nesting: by polygon containment (every corner inside or on the parent, the centre strictly inside, and no shared edge with the parent: Vastu Draw's group guard). A room touching its parent wall is not nested. Tests: closed loop nested; U room touching the wall not nested; corner-only touch nested.
+- A3 M2 leaks: NOT DONE in this round. Only wall ends that do not meet another wall (degree-1 ends) are reported. A leak between two T junctions is still not reported. Follow-up needed.
+- A3 M3 concentric loops: each loop has its own key (a key from the polygon, not the centroid), so a Hole answer applies to one loop only. Tests: three concentric loops, three keys.
+- A3 minors: a layer turn keeps 'Centre is right' (only a map turn, a wall change or a counted-set change drops it); snapping is by distance, not by a rounding grid (a gap under 0.001 closes at all sizes tested); feet-inches with 12 or more inches is refused; a pending slider save is flushed on pagehide and when the page is hidden; a tap picks the smallest room under the finger (a loop, not its parent).
+- Browser test for the nested-loop answer (Hole, per loop) added: e2e/audit-a3.spec.js.
+- Tests: unit 74; Playwright 46 (both sizes).
+
 ## 0.2.5 (17 Dec 2026): audit B2 round (MJ1 to MJ6) and audit A2 round
 - A2 M1 room centre: the AREA centroid (signed-area formula, as Vastu Draw), not the vertex mean. Test: the L room is (166.67, 233.33).
 - A2 M2 open walls: open wall ends are drawn as red markers; the message 'These walls do not close a room: close the gap or confirm that this is an outdoor area' shows; 'All rooms confirmed' is disabled while there are no rooms, or while walls are open unless 'These open walls are intended' is ticked. Walls read from a picture are snapped at pixel precision (within 4 plan units), so a closed room in the picture closes.

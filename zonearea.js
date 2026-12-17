@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.5. Change ID: SUMV-0.2.5-zonearea. Date 2026-12-17.
+/* Project SUMV, version 0.2.6. Change ID: SUMV-0.2.6-zonearea. Date 2026-12-17.
    Purpose: PURE zone-area logic (no screen code), so it can be unit tested: faces with the Vastu Draw
    "inside a room" rule, weighted pieces, zone areas for a map rotation, and the common-area totals.
    The map rotation turns the polygons before they are clipped by the fixed chakra wedges (audit A1 M1).
@@ -28,7 +28,7 @@
     // A room inside another room (a closed loop, audit A2 M3) belongs to the smallest room around it.
     out.forEach(f => {
       if (f.room) {
-        const parents = out.filter(g => g.room && g !== f && g.area > f.area && ROOMS.inside(f.rawC, g.rawPoly));
+        const parents = out.filter(g => g.room && g !== f && g.area > f.area && ROOMS.isNestedIn(f.rawPoly, g.rawPoly));
         f.within = parents.sort((a, b) => a.area - b.area)[0] || null;
       } else {
         f.within = out.find(g => g.room && ROOMS.inside(f.rawPoly[0], g.rawPoly)) || null;
