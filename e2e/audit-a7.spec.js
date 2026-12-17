@@ -69,6 +69,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#menu-btn").click();
       await page.locator("#start-over").click();
       await expect.poll(() => asked).not.toBe("");
+      // Start over clears the state after the picture is deleted from IndexedDB, which is asynchronous (slow on CI).
+      // Wait for the app's own completion message (it is written only after the save) before reading the state.
+      await expect(page.locator("#intake-msg")).toContainText("Started over.");
       for (const label of ["traced walls", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
         expect(asked, "confirm lists " + label).toContain(label);
       }
