@@ -289,7 +289,7 @@
     const g = $("chakra").querySelector("g");
     parts.forEach(p => {
       if (!S.show[p.k === "green-both" ? "green" : p.k === "red-both" ? "red" : "conflict"]) return;
-      const col = p.k === "green-both" ? "#2e9e4f" : p.k === "red-both" ? "#c33" : "#e0a000";
+      const col = p.k === "green-both" ? "#2e9e4f" : p.k === "red-both" ? "#c2332d" : "#e0a000";
       polyPath(g, p.pts, col, col + "66");
     });
   }
