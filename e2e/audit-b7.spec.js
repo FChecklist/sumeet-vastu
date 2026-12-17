@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.11. Browser tests for audit B7 MJ-B7-1: the stair and area controls apply to the selected
+// Project SUMV, version 0.2.12. Browser tests for audit B7 MJ-B7-1: the stair and area controls apply to the selected
 // area after it is drawn. Each option is set after drawing and the saved value is asserted. Fails on 0.2.10.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -73,7 +73,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 
     test("with nothing selected, the controls set the next area drawn, and the label says so", async ({ page }) => {
       await openWithPlan(page, { step: 4, done: { 1: true, 2: true, 3: true, 4: false, 5: false }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoor: [], stairs: [] });
-      await expect(page.locator("#struct-target")).toContainText("set the next area");
+      await expect(page.locator("#struct-target")).toContainText("set the next stair or area");
       await page.locator('input[name="ot"][value="Shaft"]').check({ force: true });
       await dragOnPlan(page, 0.05, 0.6, 0.2, 0.8);
       const st = await saved(page);

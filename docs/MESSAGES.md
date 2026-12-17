@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.11)
+# Messages after a state change (SUMV 0.2.12)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
@@ -56,13 +56,23 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Results need a plan picture. Add one in step 1." | refresh (step 5, no picture) | chips disabled, reason shown | yes |
 | "Results confirmed." | confirmStep (step 5) | step 5 confirmed | yes |
 | "Pick the PDF again to change pages." | refresh (PDF restored, no file in memory) | none | - |
-| "Changed the selected stair" (followed by the kind, direction and spiral) | controlChanged (stair controls, a stair is selected) | the selected stair is changed | yes |
+| "Changed the selected stair" (followed by the kind, direction and spiral; " Confirm step" (followed by 3 or 4 and "again.") when a confirmation was reset) | controlChanged (stair controls, a stair is selected) | the selected stair is changed | yes |
 | "Changed the selected area" (followed by the type and covered) | controlChanged (area controls, an area is selected) | the selected area is changed | yes |
 | "Drawn: the new" (followed by stair or area and "is selected") | addRect | the new item is selected | yes |
-| "No area selected: these controls set the next area you draw. Tap a drawn area to change it." | syncStructControls (nothing selected) | none (the label) | - |
-| "The controls change the selected" (followed by stair or area) | syncStructControls (selected) | none (the label) | - |
+| "No area selected: these controls set the next stair or area you draw. Tap a drawn stair or area to change it." | syncStructControls (nothing selected) | none (the label) | - |
+| "The stair controls change the selected stair." / "The area controls change the selected area." | syncStructControls (selected) | none (the label) | - |
 | "No walls drawn. Results are not meaningful yet." | refresh (step 5, no walls) | none (the reason) | - |
 | "Results need a plan picture. Add one in step 1." | confirmWhy (step 5, no picture) | none (the reason for the disabled Confirm) | yes |
 | "Undone." | undo (the picture did not change) | the drawing is restored from the snapshot | yes |
 | "Undone. The picture cannot be undone: the plan shows the picture as it is now." | undo (the picture differs from the snapshot's) | the drawing is restored; the picture is not | yes |
 | "Start over? This will remove: " (followed by the items, or "nothing you drew", and "You can undo it.") | Start over confirm | none until the user confirms | generated from the table |
+| "Selection cleared: the next stair will be" (followed by the kind and direction) | controlChanged (a stair control with an area selected) | selection cleared | yes |
+| "Selection cleared: the next area will be" (followed by the type) | controlChanged (an area control with a stair selected) | selection cleared | yes |
+| "The next stair will be" (followed by the kind and direction) | controlChanged (stair control, nothing selected) | none (the next stair's settings) | yes |
+| "The next area will be" (followed by the type) | controlChanged (area control, nothing selected) | none (the next area's settings) | yes |
+| "Confirm again: steps" (followed by the step numbers, and "."; only when a confirmed step was cleared) | removeImage (keep walls) | the confirmed steps are unconfirmed, and the message says which | yes: sayAfterSave |
+| "Started over. " (followed by "Removed: " and the list, or "Nothing you drew was removed.", then "Undo brings it back.") | Start over (after the confirm) | everything cleared, the what-counts choices reset; undo restores them | yes: sayAfterSave |
+| "Changed the selected room: " (followed by the type, or by bathroom on, off, attached or common) | setRoomField (a room is selected) | the selected room is changed | yes |
+| "Undo works until you reload this page." | refresh (undo offered) | none (the note under the confirm text) | - |
+| "Undo was cleared by the reload: changes made before it cannot be undone." | refresh (saved work after a reload, no undo history) | none (the note under the confirm text) | - |
+

@@ -1,4 +1,4 @@
-# Project SUMV, version 0.2.11. CI: unit tests and the Playwright mobile suite on every push and pull request.
+# Project SUMV, version 0.2.12. CI: unit tests and the Playwright mobile suite on every push and pull request.
 name: test
 on:
   push:

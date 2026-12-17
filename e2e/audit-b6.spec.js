@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.11. Browser tests for audit B6: MJ-B6-1 (open walls with no closed room) and
+// Project SUMV, version 0.2.12. Browser tests for audit B6: MJ-B6-1 (open walls with no closed room) and
 // MJ-B6-2 (results on a white sheet). Each fails on 0.2.9.
 const { test, expect } = require("@playwright/test");
 const path = require("path");

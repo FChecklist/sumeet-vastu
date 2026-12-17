@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.11. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.2.12. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.11</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.12</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -111,6 +111,7 @@
           <button class="sub" data-sub="3b">3b Bathrooms</button>
           <button class="sub" data-sub="3c">3c Stairs</button>
         </div>
+        <p id="room-msg" class="msg" role="status"></p>
         <div class="sub-panel" data-sub-panel="3a">
           <p>Tap a numbered room, then pick its type.</p>
           <p id="room-sel" class="msg">No room selected.</p>
@@ -214,6 +215,7 @@
       <p id="struct-msg" class="msg" role="status"></p>
     </div>
     <p id="confirm-why" class="msg" role="status"></p>
+    <p id="undo-note" class="msg" role="status"></p>
     <footer id="actions">
       <button id="back" class="btn">Back</button>
       <button id="undo2" class="btn">Undo</button>

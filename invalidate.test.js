@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.11. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
+// Project SUMV, version 0.2.12. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
 // the confirmations it makes false, and nothing else. Run: node --test invalidate.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -97,4 +97,30 @@ test("nothing user-made: no question", () => {
   const S = FULL(); S.walls = []; S.rooms = {}; S.holes = {}; S.stairs = []; S.outdoor = []; S.manualCentre = null;
   assert.equal(I.describeTrigger(S, "new-picture").asks, false);
   assert.equal(I.removalText(S, "new-picture"), "");
+});
+
+// ---- A8 F1 (0.2.12): the what-counts choices are user-made state: Start over names them, undo restores them ----
+test("the default what-counts choices are not a change (Stairs stored as false is the same as not stored)", () => {
+  const S = FULL(); S.leaveOut = Object.assign({}, I.DEFAULT_LEAVE, { Stairs: false, Shaft: false, Lift: false });
+  assert.equal(I.ITEMS.leaveOut.count(S), 0);
+  S.walls = []; S.rooms = {}; S.holes = {}; S.stairs = []; S.outdoor = []; S.manualCentre = null; S.img = null;
+  assert.equal(I.describeTrigger(S, "start-over").removes.some(r => r.key === "leaveOut"), false);
+});
+test("Start over names a changed what-counts choice, with the names of the choices", () => {
+  const S = FULL(); S.leaveOut = Object.assign({}, I.DEFAULT_LEAVE, { Balcony: false, Lift: true });
+  const d = I.describeTrigger(S, "start-over");
+  const r = d.removes.find(x => x.key === "leaveOut");
+  assert.ok(r, "leaveOut is listed");
+  assert.equal(r.text, "what counts in the zone area (Balcony counted, Lift left out)");
+  assert.ok(I.removalText(S, "start-over").includes("Balcony counted"));
+});
+test("the default what-counts choices equal area.js (the zone-area rule)", () => {
+  const A = require("./area.js");
+  assert.deepEqual(I.DEFAULT_LEAVE, A.DEFAULT_LEAVE_OUT);
+});
+test("Start over resets the what-counts choices to the defaults (undo is tested in e2e/audit-b8.spec.js)", () => {
+  const S = FULL(); S.leaveOut = Object.assign({}, I.DEFAULT_LEAVE, { Balcony: false });
+  I.applyInvalidation(S, "start-over");
+  assert.deepEqual(S.leaveOut, I.DEFAULT_LEAVE);
+  assert.equal(I.ITEMS.leaveOut.count(S), 0);
 });

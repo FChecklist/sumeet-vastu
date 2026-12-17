@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.11. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.12. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -24,7 +24,11 @@
     show: { c16: false, c12: false, common: false, padas: false }
   });
   let S = blank();
-  let history = [];          // undo stack of JSON snapshots (per session, not saved)
+  let history = [];          // undo stack of JSON snapshots (per session, not saved: it is lost on reload, F3)
+  let reloadedUndo = false;  // true after a reload that had saved work: the undo said to be gone is then shown (F3)
+  // The selection is kept only within the step and sub-step it was made in (B8: cleared on a step change).
+  const selCtxNow = () => S.step + "/" + (S.sub || "");
+  function setSel(v) { S.selArea = v; S.selCtx = selCtxNow(); }
   let pdfDoc = null, pdfLib = null, pdfFile = null;
 
   // ---------- persistence ----------
@@ -57,7 +61,7 @@
   function load() {
     try {
       const t = localStorage.getItem(KEY);
-      if (t) S = Object.assign(blank(), JSON.parse(t));
+      if (t) { S = Object.assign(blank(), JSON.parse(t)); reloadedUndo = SUMV_INVALIDATE.describeTrigger(S, "start-over").asks; }   // undo is not saved (F3)
     } catch (e) { S = blank(); }
   }
   // IndexedDB keeps the picture (a 3 to 8 MB photo does not fit in localStorage). Walls and progress stay in localStorage.
@@ -120,7 +124,7 @@
   // never in a snapshot (it is stored once, in IndexedDB, A1 M6); its identity is, so undo can say when the picture
   // now shown is not the one the snapshot was made with (A7 3).
   const SNAP_KEYS = ["walls", "rooms", "holes", "stairs", "outdoor", "leaveOut", "measured", "perFt", "rot", "manualCentre",
-    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "selArea", "sel", "centreSig"];
+    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "selArea", "selCtx", "sel", "centreSig"];
   function mark() {
     const snap = {};
     SNAP_KEYS.forEach(k => { snap[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); });
@@ -314,10 +318,12 @@
     try { await idbDelete(); if (await idbGet() !== null) deleted = false; }
     catch (e) { deleted = false; }
     const gone = SUMV_INVALIDATE.describeTrigger(S, keepWalls ? "remove-keep" : "remove-all").removes;
+    // the steps that were confirmed before: the picture change clears them, and the message says which (F2)
+    const undone = [1, 2, 3, 4, 5].filter(n => S.done[n]);
     S.img = null; S.imgVisitOnly = false;
     SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
     if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
-    const removedNote = gone.length ? " Removed: " + gone.map(r => r.label).join(", ") + "." : "";
+    const removedNote = (gone.length ? " Removed: " + gone.map(r => r.text).join(", ") + "." : "") + (undone.length ? " Confirm again: steps " + undone.join(", ") + "." : "");
     sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
     refresh();
   }
@@ -534,31 +540,58 @@
     return list[sel.i] ? { list, item: list[sel.i], kind: sel.kind, i: sel.i } : null;
   }
   // Show the selected area's values in the controls, and say what the controls will do (the label line).
+  // Stair controls (kind, direction, spiral) belong to stairs; area controls (type, covered) to areas. A selected
+  // stair only sets the stair controls, and a selected area only the area controls (B8 MJ-B8-1).
   function syncStructControls() {
     const sel = selectedStruct();
     const line = $("struct-target");
-    if (sel) {
+    if (sel && sel.kind === "stairs") {
       const it = sel.item;
       $$('input[name="sk"]').forEach(i => { i.checked = i.value === (it.kind || "Stairs"); });
       $$('input[name="sd"]').forEach(i => { i.checked = i.value === (it.dir || "up"); });
+      $("spiral").checked = !!it.spiral;
+      line.textContent = "The stair controls change the selected stair. Tap empty space to draw the next one with these settings.";
+    } else if (sel) {
+      const it = sel.item;
       $$('input[name="ot"]').forEach(i => { i.checked = i.value === (it.type || "Verandah"); });
-      $("spiral").checked = !!it.spiral; $("covered").checked = !!it.covered;
-      line.textContent = "The controls change the selected " + (sel.kind === "stairs" ? "stair" : "area") + ". Tap empty space to draw the next one with these settings.";
+      $("covered").checked = !!it.covered;
+      line.textContent = "The area controls change the selected area. Tap empty space to draw the next one with these settings.";
     } else {
-      line.textContent = "No area selected: these controls set the next area you draw. Tap a drawn area to change it.";
+      line.textContent = "No area selected: these controls set the next stair or area you draw. Tap a drawn stair or area to change it.";
     }
   }
   // A control changed: apply it to the selected area, and say so (B7 MJ-B7-1).
-  function controlChanged() {
+  function controlChanged(group) {
     const sel = selectedStruct();
-    if (!sel) { syncStructControls(); return; }
-    mark();
     const c = structControls();
-    if (sel.kind === "stairs") { sel.item.kind = c.kind; sel.item.dir = c.dir; sel.item.spiral = c.spiral; S.stairsOk = false; }
+    const isStair = group === "stairs";
+    const nextStair = c.kind + (c.dir ? ", going " + c.dir : "") + (c.spiral ? ", spiral" : "");
+    const nextArea = c.type + (c.covered ? ", covered" : "");
+    // No selection, or a selection of the other kind: the control sets the NEXT item drawn and the selection is
+    // cleared. The radio stays as the user chose it (syncStructControls does not touch the other kind).
+    if (!sel || sel.kind !== (isStair ? "stairs" : "outdoor")) {
+      if (sel) {
+        setSel(null);
+        $("struct-msg").textContent = isStair ? "Selection cleared: the next stair will be " + nextStair + "." : "Selection cleared: the next area will be " + nextArea + ".";
+      } else {
+        $("struct-msg").textContent = isStair ? "The next stair will be " + nextStair + "." : "The next area will be " + nextArea + ".";
+      }
+      save(); refresh(); return;
+    }
+    // The selected item is of this kind. Only a real change is saved and reported (never "Changed" for no change).
+    const same = isStair
+      ? (sel.item.kind || "Stairs") === c.kind && (sel.item.dir || "up") === c.dir && !!sel.item.spiral === c.spiral
+      : (sel.item.type || "Verandah") === c.type && !!sel.item.covered === c.covered;
+    if (same) { refresh(); return; }
+    mark();                                        // record before the change, so Undo can bring it back
+    const wasOk = isStair ? S.stairsOk : S.outdoorOk;
+    if (isStair) { sel.item.kind = c.kind; sel.item.dir = c.dir; sel.item.spiral = c.spiral; S.stairsOk = false; }
     else { sel.item.type = c.type; sel.item.covered = c.covered; S.outdoorOk = false; }
-    $("struct-msg").textContent = sel.kind === "stairs"
-      ? "Changed the selected stair: " + c.kind + ", going " + c.dir + (c.spiral ? ", spiral." : ".")
-      : "Changed the selected area to " + c.type + (c.covered ? ", covered." : ".");
+    // a change that resets a confirmed step says so (m-B8-2)
+    const again = wasOk ? " Confirm step " + (isStair ? "3" : "4") + " again." : "";
+    $("struct-msg").textContent = isStair
+      ? "Changed the selected stair: " + c.kind + ", going " + c.dir + (c.spiral ? ", spiral." : ".") + again
+      : "Changed the selected area to " + c.type + (c.covered ? ", covered." : ".") + again;
     save(); refresh();
   }
   function addRect(kind, a, b) {
@@ -568,11 +601,11 @@
     if (kind === "stairs") {
       r.kind = c.kind; r.dir = c.dir; r.spiral = c.spiral;   // Stairs or Lift
       S.stairs.push(r); S.stairsOk = false;
-      S.selArea = { kind: "stairs", i: S.stairs.length - 1 };
+      setSel({ kind: "stairs", i: S.stairs.length - 1 });
     } else {
       r.type = c.type; r.covered = c.covered;
       S.outdoor.push(r); S.outdoorOk = false;
-      S.selArea = { kind: "outdoor", i: S.outdoor.length - 1 };
+      setSel({ kind: "outdoor", i: S.outdoor.length - 1 });
     }
     $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it.";
     save(); refresh();
@@ -580,7 +613,9 @@
   // A tap on a drawn stair or area selects it; a tap on empty space clears the selection (step 3c and step 4).
   function tapStruct(p) {
     const hit = (list, kind) => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) return { kind, i }; } return null; };
-    S.selArea = hit(S.stairs, "stairs") || hit(S.outdoor, "outdoor") || null;
+    const was = S.selArea;
+    setSel(hit(S.stairs, "stairs") || hit(S.outdoor, "outdoor") || null);
+    if (!S.selArea && was) $("struct-msg").textContent = "";   // a deselected item leaves no stale message (m-B8-1)
     save(); refresh();
   }
   function tapRoom(p) {
@@ -637,12 +672,14 @@
     const d = sel ? (S.rooms[sel.key] || {}) : {};
     $("bath-on").checked = !!d.bath; $("bath-on").disabled = !sel;
     $("bath-mode").hidden = !d.bath;
-    $$('input[name="bm"]').forEach(i => { i.checked = (d.bathMode || "attached") === i.value; });
+    $$('input[name="bm"]').forEach(i => { i.checked = (d.bathMode || "attached") === i.value; i.disabled = !sel; });
   }
   function setRoomField(field, value) {
     const sel = selectedRoom(); if (!sel) return;
     mark();
     S.rooms[sel.key] = Object.assign({}, S.rooms[sel.key] || {}, { [field]: value });
+    const what = field === "type" ? "type " + value : field === "bath" ? "bathroom " + (value ? "on" : "off") : "bathroom " + value;
+    $("room-msg").textContent = "Changed the selected room: " + what + ".";
     save(); refresh();
   }
 
@@ -886,6 +923,8 @@
   function refreshView() {
     // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
     if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
+    // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)
+    if (S.selArea && S.selCtx !== selCtxNow()) { S.selArea = null; $("struct-msg").textContent = ""; }
     $("set-scale").hidden = S.scaleMode;
     $("scale-cancel").hidden = !S.scaleMode;
     // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
@@ -915,6 +954,9 @@
     $("confirm-why").textContent = confirmWhy();
     $("confirm").textContent = S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
     $("undo2").disabled = !history.length;
+    // where Undo is offered, say how long it lasts; after a reload it is gone and the user is told (F3)
+    $("undo-note").textContent = history.length ? "Undo works until you reload this page."
+      : reloadedUndo ? "Undo was cleared by the reload: changes made before it cannot be undone." : "";
     // step 5 controls
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
@@ -991,7 +1033,7 @@
   });
   $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
   $("start-over").addEventListener("click", () => {
-    const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.label);
+    const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.text);   // includes the what-counts choices (F1)
     const ask = "Start over? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
     if (!confirm(ask)) return;
     mark();                                                      // so Undo can bring everything back (A7 3)
@@ -1002,6 +1044,8 @@
       S = blank(); $("menu").hidden = true; history = hist;
       if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
       save(); refresh();
+      // the message lists what was removed, the same list as the question (F1)
+      sayAfterSave($("intake-msg"), "Started over. " + (gone.length ? "Removed: " + gone.join(", ") + "." : "Nothing you drew was removed.") + " Undo brings it back.");
     })();
   });
   $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));
@@ -1028,9 +1072,10 @@
   $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
   $("scale-ok").addEventListener("click", setScaleFromPoints);
   $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });
-  $("covered").addEventListener("change", controlChanged);
-  ["sk", "sd", "ot"].forEach(n => $$('input[name="' + n + '"]').forEach(i => i.addEventListener("change", controlChanged)));
-  $("spiral").addEventListener("change", controlChanged);
+  $("covered").addEventListener("change", () => controlChanged("outdoor"));
+  ["sk", "sd"].forEach(n => $$('input[name="' + n + '"]').forEach(i => i.addEventListener("change", () => controlChanged("stairs"))));
+  $$('input[name="ot"]').forEach(i => i.addEventListener("change", () => controlChanged("outdoor")));
+  $("spiral").addEventListener("change", () => controlChanged("stairs"));
   $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
   $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
   // Step 4: Skip = no outdoor areas, step done

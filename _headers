@@ -1,4 +1,4 @@
-# Project SUMV, version 0.2.11. Security headers for Cloudflare Pages.
+# Project SUMV, version 0.2.12. Security headers for Cloudflare Pages.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

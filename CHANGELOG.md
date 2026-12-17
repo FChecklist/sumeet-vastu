@@ -1,3 +1,22 @@
+## 0.2.12 (17 Dec 2026): audit B8 and A8 rounds (the class: a control and the item it changes)
+- B8 MJ-B8-1 (fixed, the cross-type case): a stair control never touches a selected area, and an area control never touches a selected stair. With the other kind selected, the selection is cleared and the control sets the next item drawn, and the message says so ('Selection cleared: the next stair will be Lift, going up.'). The radio stays as the user chose it (before, it snapped back and the message named the wrong item). Tests: e2e audit-b8 'MJ-B8-1' (both cross-type cases, 360x740 and 390x844).
+- B8 selection: a selection belongs to the step and sub-step it was made in; leaving them clears it (before, a selection made in step 4 could be changed from step 3c).
+- B8 m-B8-1: tapping empty space clears the selection and its message.
+- B8 m-B8-2: a change that resets a confirmed step says 'Confirm step N again.'
+- B8: a control that does not change the item (no real change) saves nothing and does not print 'Changed the selected ...'.
+- B8: room type and bathroom choices say which room changed ('Changed the selected room: ...'); the room message is shown on both 3a and 3b.
+- A8 F1 (fixed, the class): the what-counts choices (Balcony, Verandah, Stairs, Shaft, Lift and the rest) are user-made state in the invalidate.js table. Start over's question names each changed choice ('what counts in the zone area (Balcony counted, Stairs left out)'), its message says 'Started over. Removed: ...', and undo restores them. Test: e2e audit-b8 'A8 F1', unit invalidate.test.js.
+- A8 F2: removing the picture (keep walls) says 'Confirm again: steps ...' for the steps it un-confirmed.
+- A8 F3: undo history is not saved: after a reload the page says 'Undo was cleared by the reload', and says undo works until a reload while it is offered.
+- A8 F4 (note only): the angled T-junction false alarm (0.45 units off a diagonal wall) is not changed in 0.2.12; the owner decides.
+- GENERIC test (e2e audit-b8): every radio, checkbox and select in the page, set in each selection state (nothing, stair, area, room) in the view it belongs to: the value shown is the value saved (also after a reload), and the message names the item that changed. A coverage test fails when a control is in neither the table nor the excluded list.
+- Known limits (not changed in 0.2.12):
+  - A junction-to-junction gap (a missing wall between two T junctions) is silent; the step 3 text discloses it and asks the user to check the room count (accepted by the owner, audit A4).
+  - The /404 page is served with HTTP 200 on the live preview (soft 200, known since 0.2.9).
+  - The generic test does not drive the large-picture question (big), the nested-loop answer (nest) or the open-walls tick (open-ok); the picture and PDF questions (replace, rm, pdf-page) are driven by their own tests, not by the display check. The what-counts ticks have no message of their own (the counted line shows the result).
+  - Undo is kept in memory for the visit only (A8 F3).
+- Version labels: VERSION, package.json, README, index.html title and header, and every file header read 0.2.12.
+
 ## 0.2.11 (17 Dec 2026): audit B7 and A7 rounds
 - A7 (1) Start over: the confirm text lists what it removes, generated from the table; the start is undoable (it is recorded before it runs).
 - A7 (2) Remove everything: the message lists what was removed ('Removed: ...').
