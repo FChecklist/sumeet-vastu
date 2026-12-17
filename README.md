@@ -13,8 +13,8 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 
 ## Owner-needed
 - 12-zone centre offsets: CONFIRMED by owner (spec-confirmed).
-- Brahmasthan rule: centre defaults to the plan centroid; confirm the rule.
-- Common area: the three results are green-both, red-both, and conflict (green in one, red in the other).
+- Decision (17 Dec 2026, recorded by PM session under owner delegation, relayed): centre = plan centroid, with a movable marker. Brahmasthan rule still open for owner.
+- Decision (same basis): common area = green-in-both, red-in-both, conflict (green in one, red in the other); all three toggleable.
 
 ## Source
 Components are new code for this stage; Vastu Draw code was used as a reference (its modules depend on its own globals, so none were copied as-is).
