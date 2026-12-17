@@ -1,0 +1,19 @@
+# Never publish these, even if the repo root were ever used as the asset folder.
+.git
+.github
+.gitignore
+.assetsignore
+node_modules
+dist
+e2e
+docs
+scripts
+test-results
+playwright-report
+*.test.js
+package.json
+package-lock.json
+playwright.config.js
+README.md
+CHANGELOG.md
+VERSION

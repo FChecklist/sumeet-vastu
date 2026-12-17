@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.1.1. Change ID: SUMV-0.1.1-geometry. Date 2026-12-17.
+/* Project SUMV, version 0.2.12. Change ID: SUMV-0.1.1-geometry. Date 2026-12-17.
    Purpose: exact polygon maths. Area per zone = plan polygon clipped by the zone's wedge
    (Sutherland-Hodgman, convex clip). No pixel counting. Angles: degrees clockwise from north. */
 (function (root) {

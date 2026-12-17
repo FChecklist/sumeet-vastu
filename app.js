@@ -1,243 +1,1098 @@
-/* Project SUMV, version 0.1.1. Change ID: SUMV-0.1.1-app. Date 2026-12-17.
-   Purpose: screens for requirements 1 to 19. The plan is a polygon (outline). Area per zone is
-   exact polygon-wedge clipping (geometry.js). Rules are in core.js. Zone tables in zones.js.
-   North is fixed UP. Centre = plan centroid by default; the user can move the centre marker. */
+/* Project SUMV, version 0.2.12. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+   Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
+   1 Add plan (image, photo or PDF page) with remove/replace and start over.
+   2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
+   3 Rooms (cells from the walls, types), bathrooms, stairs.
+   4 Balcony and verandah (optional; count in zone area is OFF by default).
+   5 Chakras and results: 16-zone, 12-zone, common area, element ring, bar charts.
+   Everything auto-saves to localStorage. North is fixed UP. Objects are a later release. */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
-  const S = {
-    walls: [], objects: [], confirmed: false,
-    rot: { map: 0, c16: 0, c12: 0 },
-    centre: null,            // null = use the plan centroid (owner to confirm brahmasthan rule)
-    show: { green: true, red: true, conflict: true }
-  };
-  const $ = id => document.getElementById(id);
+  const KEY = "sumv.state.v020";
   const R_BIG = 1e5;
+  const ROOM_TYPES = ["Living", "Bedroom", "Kitchen", "Dining", "Study", "Pooja", "Store", "Other"];
+  const $ = id => document.getElementById(id);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const blank = () => ({
+    step: 1, done: { 1: false, 2: false, 3: false, 4: false, 5: false },
+    img: null, imgNote: "", walls: [], wallsOk: false,
+    rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
+    outdoor: [], outdoorOk: false,
+    leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
+    perFt: null, measured: false, imgVisitOnly: false, selArea: null, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
+    sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
+    show: { c16: false, c12: false, common: false, padas: false }
+  });
+  let S = blank();
+  let history = [];          // undo stack of JSON snapshots (per session, not saved: it is lost on reload, F3)
+  let reloadedUndo = false;  // true after a reload that had saved work: the undo said to be gone is then shown (F3)
+  // The selection is kept only within the step and sub-step it was made in (B8: cleared on a step change).
+  const selCtxNow = () => S.step + "/" + (S.sub || "");
+  function setSel(v) { S.selArea = v; S.selCtx = selCtxNow(); }
+  let pdfDoc = null, pdfLib = null, pdfFile = null;
 
-  // Plan polygon: the outline in order (walls chain a->b, b->c ...). Rotated by the map rotation.
-  function planPoly() {
-    const pts = S.walls.map(w => ({ x: w.a.x, y: w.a.y }));
-    if (!pts.length) return [];
-    const c = centroidOfPts(pts);
-    const r = (S.rot.map * Math.PI) / 180;
-    return pts.map(p => {
-      const dx = p.x - c.x, dy = p.y - c.y;
-      return { x: c.x + dx * Math.cos(r) - dy * Math.sin(r), y: c.y + dx * Math.sin(r) + dy * Math.cos(r) };
+  // ---------- persistence ----------
+  // ---------- persistence: the ONLY place that calls localStorage.setItem (see the structural test) ----------
+  // Returns true when the work is stored; false when the browser refused (storage full, private mode...).
+  // A visit-only image is kept in memory and left out of storage on purpose; that still counts as saved.
+  const SAVE_FAIL = "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use.";
+  let saveOk = true;
+  let saveTimer = null;
+  function save() {
+    // The picture is kept out of the payload: only its size and name go in (audit A2 M5).
+    const { img, ...rest } = S;
+    const copy = JSON.parse(JSON.stringify(rest));
+    copy.img = img && !S.imgVisitOnly ? { w: img.w, h: img.h, name: img.name, f: img.f, id: img.id } : null;
+    copy.imgVisitLost = img && S.imgVisitOnly ? { name: img.name } : null;   // said again on the next visit
+    let ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(copy)); }
+    catch (e) { ok = false; }
+    saveOk = ok;
+    const banner = document.getElementById("save-banner");
+    if (banner) { banner.textContent = ok ? "" : SAVE_FAIL; banner.hidden = ok; }
+    return ok;
+  }
+  // Every success message after a state change goes through here: it shows the text only when the save worked.
+  function sayAfterSave(el, okText) {
+    const ok = save();
+    if (el) el.textContent = ok ? okText : SAVE_FAIL;
+    return ok;
+  }
+  function load() {
+    try {
+      const t = localStorage.getItem(KEY);
+      if (t) { S = Object.assign(blank(), JSON.parse(t)); reloadedUndo = SUMV_INVALIDATE.describeTrigger(S, "start-over").asks; }   // undo is not saved (F3)
+    } catch (e) { S = blank(); }
+  }
+  // IndexedDB keeps the picture (a 3 to 8 MB photo does not fit in localStorage). Walls and progress stay in localStorage.
+  const IDB_NAME = "sumv", IDB_STORE = "kv", IMG_KEY = "plan-image";
+  function idbOpen() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(IDB_STORE);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   }
-  function centroidOfPts(p) { return SUMV_GEO.centroid(p); }
-  function centre(poly) { return S.centre || SUMV_GEO.centroid(poly); }
-
-  // Intake: read the image, find the dark outline bounding box, make a 4-wall outline (stage 1 basic).
-  function intake(file) {
-    if (file.type === "application/pdf") {
-      $("intake-msg").textContent = "PDF page reading is not in this build. Please upload a photo or image for now.";
-      return;
+  async function idbPut(value) {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(value, IMG_KEY);
+      tx.oncomplete = () => { db.close(); res(true); };
+      tx.onerror = () => { db.close(); rej(tx.error); }; tx.onabort = () => { db.close(); rej(tx.error); };
+    });
+  }
+  async function idbGet() {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const r = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(IMG_KEY);
+      r.onsuccess = () => { db.close(); res(r.result || null); }; r.onerror = () => { db.close(); rej(r.error); };
+    });
+  }
+  // Delete the picture for good (MJ1). Resolves only when the record is gone; the caller checks the result.
+  async function idbDelete() {
+    const db = await idbOpen();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(IMG_KEY);
+      tx.oncomplete = () => { db.close(); res(true); };
+      tx.onerror = () => { db.close(); rej(tx.error); }; tx.onabort = () => { db.close(); rej(tx.error); };
+    });
+  }
+  // After a refresh: bring the picture back from IndexedDB, or say it is missing.
+  async function hydrateImage() {
+    if (S.imgVisitLost) {
+      $("intake-msg").textContent = "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept.";
+      S.imgVisitLost = null; save();
     }
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas");
-      const k = Math.min(1, 400 / Math.max(img.width, img.height));
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
-      const d = g.getImageData(0, 0, c.width, c.height).data;
-      let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-        const i = (y * c.width + x) * 4;
-        if ((d[i] + d[i + 1] + d[i + 2]) / 3 < 110) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
-      }
-      if (x1 <= x0) { x0 = 0; y0 = 0; x1 = c.width; y1 = c.height; }
-      const s = Math.min(360 / (x1 - x0 || 1), 360 / (y1 - y0 || 1));
-      const p = (x, y) => ({ x: 20 + (x - x0) * s, y: 20 + (y - y0) * s });
-      const a = p(x0, y0), b = p(x1, y0), cc = p(x1, y1), dd = p(x0, y1);
-      S.walls = [{ a, b }, { a: b, b: cc }, { a: cc, b: dd }, { a: dd, b: a }];
-      S.objects = []; S.centre = null;
-      $("intake-msg").textContent = "Outline read from the image. Edit it next.";
-      $("editor").hidden = false; drawEditor();
-    };
-    img.src = URL.createObjectURL(file);
+    if (!S.img || S.img.href) return;
+    try {
+      const href = await idbGet();
+      if (href) S.img.href = href;
+      else { S.img = null; $("intake-msg").textContent = "The plan picture was not found after the refresh. Your walls and steps are kept; add the picture again to see it."; }
+    } catch (e) { S.img = null; $("intake-msg").textContent = "The plan picture could not be read after the refresh. Your walls and steps are kept."; }
+    refresh();
+  }
+  // Slider moves save after 200 ms of rest, not on every tick (audit A2 M5).
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 200); }
+  // A slider move that is still waiting to be saved is saved when the page is left (audit A3).
+  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); } }
+  window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
+  // Snapshot before a change so Undo can restore it.
+  // Undo snapshots every item the user made (invalidate.js ITEMS) and the confirmations. The picture itself is
+  // never in a snapshot (it is stored once, in IndexedDB, A1 M6); its identity is, so undo can say when the picture
+  // now shown is not the one the snapshot was made with (A7 3).
+  const SNAP_KEYS = ["walls", "rooms", "holes", "stairs", "outdoor", "leaveOut", "measured", "perFt", "rot", "manualCentre",
+    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "selArea", "selCtx", "sel", "centreSig"];
+  function mark() {
+    const snap = {};
+    SNAP_KEYS.forEach(k => { snap[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); });
+    snap.imgId = S.img ? S.img.id || null : null;
+    history.push(JSON.stringify(snap));
+    if (history.length > 60) history.shift();
+  }
+  function undo() {
+    if (!history.length) return;
+    const prev = JSON.parse(history.pop());
+    const pictureChanged = (prev.imgId || null) !== (S.img ? S.img.id || null : null);
+    SNAP_KEYS.forEach(k => { S[k] = prev[k]; });
+    $("intake-msg").textContent = pictureChanged
+      ? "Undone. The picture cannot be undone: the plan shows the picture as it is now."
+      : "Undone.";
+    save(); refresh();
   }
 
-  // ---- Editor (requirements 7 to 9): drag wall ends and objects with a finger ----
-  function drawEditor() {
-    const svg = $("plan"); svg.innerHTML = "";
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
-    svg.appendChild(g);
-    S.walls.forEach(w => {
-      line(g, w.a, w.b, "#333", 3);
-      handle(svg, g, w.a, q => { w.a = q; }, "#c33", 9);
-      handle(svg, g, w.b, q => { w.b = q; }, "#c33", 9);
-    });
-    S.objects.forEach(o => handle(svg, g, o, q => { o.x = q.x; o.y = q.y; }, "#2a7ae2", 8));
-  }
-  function line(g, a, b, col, w) {
-    const l = document.createElementNS(NS, "line");
-    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: col, "stroke-width": w }).forEach(([k, v]) => l.setAttribute(k, v));
-    g.appendChild(l);
-  }
-  // A draggable dot. Setter receives the new point in plan coordinates (before rotation).
-  function handle(svg, g, pt, setter, col, r) {
-    const c = document.createElementNS(NS, "circle");
-    c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.setAttribute("r", r);
-    c.setAttribute("fill", col); c.style.touchAction = "none";
-    c.addEventListener("pointerdown", e => {
-      c.setPointerCapture(e.pointerId);
-      const move = ev => { setter(toPlan(svg, ev)); drawEditor(); };
-      const up = () => { c.removeEventListener("pointermove", move); c.removeEventListener("pointerup", up); };
-      c.addEventListener("pointermove", move); c.addEventListener("pointerup", up);
-    });
-    g.parentNode.appendChild(c);
-  }
-  // Convert a touch to plan coordinates (undo the map rotation about (200,200)).
+  // ---------- geometry helpers ----------
   function toPlan(svg, ev) {
     const r = svg.getBoundingClientRect();
     const x = ((ev.clientX - r.left) / r.width) * 400, y = ((ev.clientY - r.top) / r.height) * 400;
     const a = (-S.rot.map * Math.PI) / 180, dx = x - 200, dy = y - 200;
     return { x: 200 + dx * Math.cos(a) - dy * Math.sin(a), y: 200 + dx * Math.sin(a) + dy * Math.cos(a) };
   }
+  function fit(w, h) {
+    const s = Math.min(360 / w, 360 / h);
+    return { s, ox: 20 + (360 - w * s) / 2, oy: 20 + (360 - h * s) / 2 };
+  }
+  function nearestEnd(p, r) {
+    let best = null, bd = r;
+    S.walls.forEach((w, i) => {
+      ["a", "b"].forEach(k => { const d = Math.hypot(w[k].x - p.x, w[k].y - p.y); if (d < bd) { bd = d; best = { i, k }; } });
+    });
+    return best;
+  }
+  function snapPoint(p) {
+    const e = nearestEnd(p, 8);
+    if (e) return { x: S.walls[e.i][e.k].x, y: S.walls[e.i][e.k].y };
+    return { x: Math.round(p.x), y: Math.round(p.y) };
+  }
+  function distToSeg(p, w) {
+    const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = dx * dx + dy * dy || 1;
+    let t = ((p.x - w.a.x) * dx + (p.y - w.a.y) * dy) / L; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (w.a.x + t * dx), p.y - (w.a.y + t * dy));
+  }
 
-  // ---- Chakras and charts (requirements 10 to 17) ----
+  // ---------- step 1: intake ----------
+  async function toCanvas(file) {
+    if (file.type === "application/pdf") return pdfPage(file, 1);
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d").drawImage(bmp, 0, 0);
+    return c;
+  }
+  async function pdfPage(file, no) {
+    if (!pdfLib) pdfLib = await import("./vendor/pdf.min.mjs");
+    pdfLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.mjs";
+    if (!pdfDoc || pdfFile !== file.name) {
+      pdfDoc = await pdfLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      pdfFile = file.name;
+      const sel = $("pdf-page"); sel.innerHTML = "";
+      for (let i = 1; i <= pdfDoc.numPages; i++) { const o = document.createElement("option"); o.value = i; o.textContent = "Page " + i; sel.appendChild(o); }
+      $("pdf-picker").hidden = pdfDoc.numPages < 2;
+    }
+    const page = await pdfDoc.getPage(no);
+    const v1 = page.getViewport({ scale: 1 });
+    // a page with no usable size cannot be shown: say so instead of drawing nothing (MJ3)
+    if (!(v1.width > 0 && v1.height > 0 && isFinite(v1.width) && isFinite(v1.height))) throw new Error("this page has no size");
+    const vp = page.getViewport({ scale: 1400 / Math.max(v1.width, v1.height) });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    // a page that renders completely blank was not read: say so instead of showing an empty plan (MJ3)
+    const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let ink = 0;
+    for (let i = 0; i < px.length; i += 4 * 97) if (px[i] + px[i + 1] + px[i + 2] < 720) ink++;
+    if (ink === 0) throw new Error("this page has no drawing");
+    return c;
+  }
+  // The file the user chose is kept in memory (not in the input), so a PDF page change still has it. (M3)
+  let lastFile = null;
+  const MAX_FILE_BYTES = 25 * 1024 * 1024;     // reject bigger inputs with a message (cap)
+  // A picture bigger than this is asked about first (MJ2): default 'Shrink to fit (2000 px)'.
+  const BIG_CHARS = 4e6;
+  let pendingBig = null;
+  let pendingReplace = null;
+  // The question lists exactly what the chosen answer removes (A6 MJ-A6-1): the text comes from invalidate.js.
+  function showReplaceQuestion(trigger) {
+    const d = SUMV_INVALIDATE.describeTrigger(S, trigger);
+    $("replace-what").textContent = SUMV_INVALIDATE.removalText(S, trigger);
+    $("replace-keep-text").textContent = "Keep everything I drew" + (d.keeps.length ? " (" + d.keeps.join(", ") + ")" : "");
+    $("replace-restart-text").textContent = "Start again: remove what is listed above";
+    $("replace-choice").hidden = false;
+  }
+  async function intake(file) {
+    if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
+    pendingBig = null; $("big-choice").hidden = true;                 // a newer file replaces an old pending choice (m-B3-5)
+    $("pdf-picker").hidden = file.type !== "application/pdf";        // the page picker is for PDFs only (also when we ask first)
+    if (SUMV_INVALIDATE.describeTrigger(S, "new-picture").asks) {        // ask before anything the user drew is removed (A6)
+      pendingReplace = file; showReplaceQuestion("new-picture");
+      $("intake-msg").textContent = "Choose what to keep.";
+      return;
+    }
+    lastFile = file;
+    $("pdf-picker").hidden = file.type !== "application/pdf";     // the page picker is for PDFs only
+    $("intake-msg").textContent = "Reading the plan...";
+    try {
+      const canvas = await toCanvas(file);
+      if (file.type !== "application/pdf" && canvas.toDataURL("image/png").length > BIG_CHARS) {
+        pendingBig = { canvas, name: file.name, bytes: file.size };
+        $("big-choice").hidden = false;
+        $("intake-msg").textContent = "This picture is large. Choose how to keep it.";
+        return;
+      }
+      await setImage(canvas, file.name);
+    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + ((err && err.message) || "the file could not be read."); }
+  }
+  async function resolveBig(choice) {
+    $("big-choice").hidden = true;
+    const p = pendingBig; pendingBig = null;
+    if (!p) return;
+    if (choice === "keep") { await setImage(p.canvas, p.name, undefined, undefined, { visitOnly: true }); return; }
+    const small = shrinkCanvas(p.canvas);
+    const before = (p.bytes / 1e6).toFixed(1);
+    const href = small.toDataURL("image/jpeg", 0.85);
+    await setImage(small, p.name, "image/jpeg", 0.85, { shrunkNote: "Shrunk to 2000 px (JPEG) before saving. Was " + before + " MB, now " + (href.length * 0.75 / 1e6).toFixed(1) + " MB." });
+  }
+  // Shrink to a safe size: longest side 2000 px, JPEG quality 0.85 (used when IndexedDB refuses the picture).
+  function shrinkCanvas(c) {
+    const k = Math.min(1, 2000 / Math.max(c.width, c.height));
+    const o = document.createElement("canvas");
+    o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+    const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
+    return o;
+  }
+  // Draw the image into the map layer, find suggested walls, and save.
+  async function setImage(canvas, name, mime, quality, opts) {
+    opts = opts || {};
+    const w = canvas.width, h = canvas.height;
+    const k = Math.min(1, 800 / Math.max(w, h));
+    const dw = Math.round(w * k), dh = Math.round(h * k);
+    const small = document.createElement("canvas"); small.width = dw; small.height = dh;
+    small.getContext("2d").drawImage(canvas, 0, 0, dw, dh);
+    const det = SUMV_DETECT.detectWalls(small.getContext("2d").getImageData(0, 0, dw, dh).data, dw, dh);
+    const f = fit(w, h), sx = (w / dw) * f.s;
+    const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
+    mark();
+    let shrunkFallback = false;
+    let href = mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png");
+    S.imgVisitOnly = false;
+    if (opts.visitOnly) S.imgVisitOnly = true;               // kept in memory for this visit, never stored
+    else {
+      try { await idbPut(href); }
+      catch (e) {
+        // IndexedDB refused: try the shrunk copy, then say so in this session (audit A1 M5)
+        try { href = shrinkCanvas(canvas).toDataURL("image/jpeg", 0.85); await idbPut(href); shrunkFallback = true; }
+        catch (e2) { S.imgVisitOnly = true; }
+      }
+    }
+    // A new picture: what it clears is the table's job (invalidate.js). Size or shape change: warn (MJ-B3-2).
+    const oldImg = S.img;
+    let shapeNote = "";
+    if (oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
+    const hadWalls = S.walls.length > 0;
+    const goneBefore = SUMV_INVALIDATE.describeTrigger(S, "new-picture").removes;
+    if (opts.keepWalls) SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-keep");
+    else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
+    opts.hadWalls = hadWalls && !opts.keepWalls;
+    opts.gone = opts.keepWalls ? [] : goneBefore;
+    S.img = { href, w, h, name, f, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36) };   // id: undo can tell pictures apart
+    if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
+    // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
+    if (!opts.keepWalls) S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
+    let note = shapeNote;
+    if (opts.shrunkNote) note += " " + opts.shrunkNote;
+    if (shrunkFallback) note += " The picture was shrunk to fit on this phone (the full size was refused).";
+    if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
+    if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
+    let text;
+    if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
+    else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
+    else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
+    const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
+    sayAfterSave($("intake-msg"), text + removedNote + note);
+    refresh();
+  }
+  // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
+  async function removeImage(keepWalls) {
+    mark();
+    let deleted = true;
+    try { await idbDelete(); if (await idbGet() !== null) deleted = false; }
+    catch (e) { deleted = false; }
+    const gone = SUMV_INVALIDATE.describeTrigger(S, keepWalls ? "remove-keep" : "remove-all").removes;
+    // the steps that were confirmed before: the picture change clears them, and the message says which (F2)
+    const undone = [1, 2, 3, 4, 5].filter(n => S.done[n]);
+    S.img = null; S.imgVisitOnly = false;
+    SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
+    if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
+    const removedNote = (gone.length ? " Removed: " + gone.map(r => r.text).join(", ") + "." : "") + (undone.length ? " Confirm again: steps " + undone.join(", ") + "." : "");
+    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
+    refresh();
+  }
+  // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
+  function wallsForRooms() { return S.walls.filter(w => w.src !== "suggested" || S.wallsOk); }
+  function roomKey(r) { return SUMV_ROOMS.roomKeyOf(r.poly); }     // per polygon: concentric loops get their own answers (audit A3 M3)
+  let roomCache = { sig: "", rooms: [] };
+  function rooms() {
+    const sig = JSON.stringify(wallsForRooms());
+    if (sig !== roomCache.sig) roomCache = { sig, rooms: SUMV_ROOMS.roomFaces(wallsForRooms()) };
+    return roomCache.rooms;
+  }
+  // Rooms with their stored type and bathroom flag (raw plan coordinates).
+  function roomList() { return rooms().map(r => ({ ...r, key: roomKey(r), data: S.rooms[roomKey(r)] || {} })); }
+
+  // ---------- faces and pieces: the pure rules live in zonearea.js (unit tested) ----------
+  // The MAP turns (S.rot.map); the chakras stay north up (audit A1 M1).
+  function skipFace(f) { return SUMV_AREA.leftOut(f.name, S.leaveOut); }
+  function faces() {
+    const rs = S.roomsOk ? rooms().map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: S.holes[roomKey(r)] === "hole" ? "Hole" : ((S.rooms[roomKey(r)] || {}).type || "") })) : [];
+    const ss = [];
+    if (S.stairsOk) S.stairs.forEach(s => ss.push({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, name: s.kind || "Stairs" }));
+    if (S.outdoorOk) S.outdoor.forEach(o => ss.push({ x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, name: o.type }));
+    return SUMV_ZA.buildFaces(rs, ss, S.rot.map);
+  }
+  function pieces() { return SUMV_ZA.pieces(faces(), skipFace); }
+  // Area per zone for the chakra (exact, weighted, map-rotated polygons clipped by fixed wedges).
+  function zoneAreas(zones, c, rot) {
+    const v = SUMV_ZA.zoneAreas(pieces(), zones, c, rot);
+    return zones.map((z, i) => ({ name: z.name, area: v[i], poly: [] }));
+  }
+  // Centre = centre of gravity of the COUNTED faces (Vastu Draw gravity, see area.js). Fallback 200,200.
+  function gravityCentre() {
+    const g = SUMV_AREA.gravity(faces(), skipFace);
+    return g ? { x: g.x, y: g.y } : { x: 200, y: 200 };
+  }
+  // The centre used for the chakra: a manual centre (dragged by the user) or the centre of gravity.
+  function centreOf() { return S.manualCentre ? { x: S.manualCentre.x, y: S.manualCentre.y } : gravityCentre(); }
+  // Units: plan units until the scale is set; feet when it is (Vastu Draw perFt = plan units per foot).
+  function unitsLabel(v) { return S.measured && S.perFt ? (v / S.perFt).toFixed(1) + " ft" : Math.round(v) + " plan units"; }
+  function sqLabel(a) { return S.measured && S.perFt ? Math.round(a / S.perFt / S.perFt) + " sq ft" : Math.round(a) + " plan units"; }
+  // Centre tolerance: Vastu Draw uses perFt * 0.05 (0.05 ft) when the scale is set; otherwise 0.25% of the plan diagonal.
+  function centreTol() {
+    const b = S.box || { x0: 0, y0: 0, x1: 400, y1: 400 };
+    return SUMV_AREA.centreTolerance(S.measured && S.perFt ? S.perFt : null, Math.hypot(b.x1 - b.x0, b.y1 - b.y0));
+  }
+
+  // ---------- drawing: map ----------
+  function drawMap() {
+    const svg = $("plan"); svg.innerHTML = "";
+    $("plan-empty").hidden = !!S.img || S.walls.length > 0;
+    const g = document.createElementNS(NS, "g");
+    // a white sheet when there is no picture, so walls can still be seen and edited (MJ-B3-1)
+    const sheet = document.createElementNS(NS, "rect");
+    sheet.setAttribute("x", 0); sheet.setAttribute("y", 0); sheet.setAttribute("width", 400); sheet.setAttribute("height", 400);
+    sheet.setAttribute("fill", "#ffffff"); svg.appendChild(sheet);
+    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
+    svg.appendChild(g);
+    if (S.img && S.img.href) {
+      const im = document.createElementNS(NS, "image");
+      im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
+      im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
+      im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
+      g.appendChild(im);
+    }
+    // rooms: numbered cells (step 3 and later)
+    if (S.step >= 3 || S.done[2]) {
+      const rl = roomList();
+      rl.forEach((r, i) => {
+        const t = document.createElementNS(NS, "text");
+        t.setAttribute("x", r.cx); t.setAttribute("y", r.cy + 4); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", "11"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
+        t.setAttribute("data-room", r.key); t.setAttribute("data-testid", "room-label");
+        t.textContent = (i + 1) + (r.data.type ? " " + r.data.type.slice(0, 4) : "") + (r.data.bath ? " WC" : "");
+        if (S.sel === r.key) t.setAttribute("font-weight", "700");
+        g.appendChild(t);
+      });
+    }
+    // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
+    // A leak (a missing piece of wall) is drawn as the red dashed segment itself; a wall end as a red dot (audit A3 M2).
+    const drawnDots = new Set();
+    if (S.step === 3 || S.step === 2) gapsNow().forEach(gp => {
+      if (gp.kind === "leak") {
+        const l = document.createElementNS(NS, "line");
+        Object.entries({ x1: gp.a.x, y1: gp.a.y, x2: gp.b.x, y2: gp.b.y, stroke: "#c2332d", "stroke-width": 2.5, "stroke-dasharray": "5 4" }).forEach(([k, v]) => l.setAttribute(k, v));
+        l.setAttribute("data-testid", "open-leak"); g.appendChild(l);
+      }
+      [gp.a, gp.b].forEach(q => {
+        // one dot per point: a wall end is also the end of a leak (audit A3 M2)
+        if (drawnDots.has(q.x.toFixed(3) + "," + q.y.toFixed(3))) return;
+        drawnDots.add(q.x.toFixed(3) + "," + q.y.toFixed(3));
+        const m = document.createElementNS(NS, "circle");
+        m.setAttribute("cx", q.x); m.setAttribute("cy", q.y); m.setAttribute("r", 6); m.setAttribute("fill", "#c2332d");
+        m.setAttribute("data-testid", "open-end"); g.appendChild(m);
+      });
+    });
+    S.stairs.forEach((s, i) => rectOutline(g, s, "#b5651d", "stair " + (i + 1)));
+    S.outdoor.forEach((o, i) => rectOutline(g, o, "#2e8b57", o.type + (o.covered ? " covered" : "")));
+    // walls: traced solid, suggested dashed
+    S.walls.forEach(w => {
+      const l = document.createElementNS(NS, "line");
+      Object.entries({ x1: w.a.x, y1: w.a.y, x2: w.b.x, y2: w.b.y, stroke: w.src === "suggested" ? "#d00" : "#b00000", "stroke-width": 2.2 })
+        .forEach(([k, v]) => l.setAttribute(k, v));
+      if (w.src === "suggested") l.setAttribute("stroke-dasharray", "4 3");
+      g.appendChild(l);
+    });
+    // wall ends for step 2 'Move end'
+    if (S.step === 2 && currentTool() === "move") {
+      S.walls.forEach(w => [w.a, w.b].forEach(p => {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 4); c.setAttribute("fill", "#d00");
+        g.appendChild(c);
+      }));
+    }
+  }
+  function rectOutline(g, r, col, label) {
+    const p = document.createElementNS(NS, "rect");
+    p.setAttribute("x", r.x0); p.setAttribute("y", r.y0); p.setAttribute("width", r.x1 - r.x0); p.setAttribute("height", r.y1 - r.y0);
+    p.setAttribute("fill", col + "22"); p.setAttribute("stroke", col); p.setAttribute("stroke-width", 1.5);
+    g.appendChild(p);
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", r.x0 + 3); t.setAttribute("y", r.y0 + 10); t.setAttribute("font-size", "9"); t.setAttribute("fill", col);
+    t.textContent = label; g.appendChild(t);
+  }
+  function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
+
+  // ---------- pointer handling on the map ----------
+  // Feet are read by area.js parseFeet (audit A2: feet-inches, fractions, or a refusal).
+  function parseFeet(t) { return SUMV_AREA.parseFeet(t); }
+  function setScaleFromPoints() {
+    const v = parseFeet($("scale-len").value);
+    if (!(v >= 0.5 && v <= 2000)) { $("scale-msg").textContent = "Type a length from 0.5 to 2000 feet."; return; }
+    const [a, b] = S.scalePts, dist = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(dist > 0)) { $("scale-msg").textContent = "Tap two different corners first."; return; }
+    mark();
+    S.perFt = dist / v; S.measured = true; S.scaleMode = false; S.scalePts = [];
+    sayAfterSave($("scale-msg"), "Scale set. Sizes are set from your real length.");
+    refresh();
+  }
+  function mapPointer() {
+    const svg = $("plan");
+    let down = null, drag = null;
+    svg.addEventListener("pointerdown", e => {
+      svg.setPointerCapture(e.pointerId);
+      const p = toPlan(svg, e);
+      down = { p, t: Date.now() };
+      if (S.step === 2 && currentTool() === "move") {
+        const end = nearestEnd(p, 22);
+        if (end) { mark(); drag = { i: end.i, k: end.k }; }
+      }
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!down) return;
+      const p = toPlan(svg, e);
+      if (drag) { S.walls[drag.i][drag.k] = { x: p.x, y: p.y }; drawMap(); }
+      else if (S.step === 2 && currentTool() === "trace") previewLine(down.p, p);
+      else if (S.step === 3 || S.step === 4 || (S.step === 3 && S.sub === "3c")) previewRect(down.p, p);
+    });
+    svg.addEventListener("pointerup", e => {
+      if (!down) return;
+      const p = toPlan(svg, e), moved = Math.hypot(p.x - down.p.x, p.y - down.p.y);
+      const start = down.p; down = null;
+      if (drag) { drag = null; mark(); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return; }
+      if (S.step === 2 && currentTool() === "trace" && moved > 10) {
+        mark();
+        S.walls.push({ a: snapPoint(start), b: snapPoint(p), src: "traced" });
+        SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return;
+      }
+      if (S.step === 2 && currentTool() === "erase" && moved < 10) {
+        let best = -1, bd = 12;
+        S.walls.forEach((w, i) => { const d = distToSeg(p, w); if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) { mark(); S.walls.splice(best, 1); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); }
+        return;
+      }
+      if (S.scaleMode && moved < 10) {
+        S.scalePts = S.scalePts.concat([{ x: p.x, y: p.y }]).slice(-2);
+        if (S.scalePts.length === 2) $("scale-msg").textContent = "Now type the real length of this wall in feet, then press Set scale.";
+        else $("scale-msg").textContent = "Tap the second corner of the same wall.";
+        save(); refresh(); return;
+      }
+      if (S.step === 3 && S.sub !== "3c" && moved < 6) { tapRoom(p); return; }
+      if (((S.step === 3 && S.sub === "3c") || S.step === 4) && moved < 6) { tapStruct(p); return; }
+      if ((S.step === 3 && S.sub === "3c") && moved > 6) { addRect("stairs", start, p); return; }
+      if (S.step === 4 && moved > 6) { addRect("outdoor", start, p); return; }
+    });
+    svg.addEventListener("pointercancel", () => { down = null; drag = null; drawMap(); });
+  }
+  function previewLine(a, b) {
+    drawMap();
+    const l = document.createElementNS(NS, "line");
+    Object.entries({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "#b00000", "stroke-width": 2.2, "stroke-dasharray": "2 2" })
+      .forEach(([k, v]) => l.setAttribute(k, v));
+    $("plan").querySelector("g").appendChild(l);
+  }
+  function previewRect(a, b) {
+    drawMap();
+    rectOutline($("plan").querySelector("g"), { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) }, "#888", "");
+  }
+  // The controls of a stair or an area (kind, direction, spiral, type, covered). They read from the selected
+  // area when there is one, and set the next area when there is none (B7 MJ-B7-1).
+  function structControls() {
+    return {
+      kind: (($$('input[name="sk"]').find(x => x.checked)) || {}).value || "Stairs",
+      dir: (($$('input[name="sd"]').find(x => x.checked)) || {}).value || "up",
+      spiral: $("spiral").checked,
+      type: (($$('input[name="ot"]').find(x => x.checked)) || {}).value || "Verandah",
+      covered: $("covered").checked
+    };
+  }
+  function selectedStruct() {
+    const sel = S.selArea;
+    if (!sel) return null;
+    const list = sel.kind === "stairs" ? S.stairs : S.outdoor;
+    return list[sel.i] ? { list, item: list[sel.i], kind: sel.kind, i: sel.i } : null;
+  }
+  // Show the selected area's values in the controls, and say what the controls will do (the label line).
+  // Stair controls (kind, direction, spiral) belong to stairs; area controls (type, covered) to areas. A selected
+  // stair only sets the stair controls, and a selected area only the area controls (B8 MJ-B8-1).
+  function syncStructControls() {
+    const sel = selectedStruct();
+    const line = $("struct-target");
+    if (sel && sel.kind === "stairs") {
+      const it = sel.item;
+      $$('input[name="sk"]').forEach(i => { i.checked = i.value === (it.kind || "Stairs"); });
+      $$('input[name="sd"]').forEach(i => { i.checked = i.value === (it.dir || "up"); });
+      $("spiral").checked = !!it.spiral;
+      line.textContent = "The stair controls change the selected stair. Tap empty space to draw the next one with these settings.";
+    } else if (sel) {
+      const it = sel.item;
+      $$('input[name="ot"]').forEach(i => { i.checked = i.value === (it.type || "Verandah"); });
+      $("covered").checked = !!it.covered;
+      line.textContent = "The area controls change the selected area. Tap empty space to draw the next one with these settings.";
+    } else {
+      line.textContent = "No area selected: these controls set the next stair or area you draw. Tap a drawn stair or area to change it.";
+    }
+  }
+  // A control changed: apply it to the selected area, and say so (B7 MJ-B7-1).
+  function controlChanged(group) {
+    const sel = selectedStruct();
+    const c = structControls();
+    const isStair = group === "stairs";
+    const nextStair = c.kind + (c.dir ? ", going " + c.dir : "") + (c.spiral ? ", spiral" : "");
+    const nextArea = c.type + (c.covered ? ", covered" : "");
+    // No selection, or a selection of the other kind: the control sets the NEXT item drawn and the selection is
+    // cleared. The radio stays as the user chose it (syncStructControls does not touch the other kind).
+    if (!sel || sel.kind !== (isStair ? "stairs" : "outdoor")) {
+      if (sel) {
+        setSel(null);
+        $("struct-msg").textContent = isStair ? "Selection cleared: the next stair will be " + nextStair + "." : "Selection cleared: the next area will be " + nextArea + ".";
+      } else {
+        $("struct-msg").textContent = isStair ? "The next stair will be " + nextStair + "." : "The next area will be " + nextArea + ".";
+      }
+      save(); refresh(); return;
+    }
+    // The selected item is of this kind. Only a real change is saved and reported (never "Changed" for no change).
+    const same = isStair
+      ? (sel.item.kind || "Stairs") === c.kind && (sel.item.dir || "up") === c.dir && !!sel.item.spiral === c.spiral
+      : (sel.item.type || "Verandah") === c.type && !!sel.item.covered === c.covered;
+    if (same) { refresh(); return; }
+    mark();                                        // record before the change, so Undo can bring it back
+    const wasOk = isStair ? S.stairsOk : S.outdoorOk;
+    if (isStair) { sel.item.kind = c.kind; sel.item.dir = c.dir; sel.item.spiral = c.spiral; S.stairsOk = false; }
+    else { sel.item.type = c.type; sel.item.covered = c.covered; S.outdoorOk = false; }
+    // a change that resets a confirmed step says so (m-B8-2)
+    const again = wasOk ? " Confirm step " + (isStair ? "3" : "4") + " again." : "";
+    $("struct-msg").textContent = isStair
+      ? "Changed the selected stair: " + c.kind + ", going " + c.dir + (c.spiral ? ", spiral." : ".") + again
+      : "Changed the selected area to " + c.type + (c.covered ? ", covered." : ".") + again;
+    save(); refresh();
+  }
+  function addRect(kind, a, b) {
+    mark();
+    const r = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+    const c = structControls();
+    if (kind === "stairs") {
+      r.kind = c.kind; r.dir = c.dir; r.spiral = c.spiral;   // Stairs or Lift
+      S.stairs.push(r); S.stairsOk = false;
+      setSel({ kind: "stairs", i: S.stairs.length - 1 });
+    } else {
+      r.type = c.type; r.covered = c.covered;
+      S.outdoor.push(r); S.outdoorOk = false;
+      setSel({ kind: "outdoor", i: S.outdoor.length - 1 });
+    }
+    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it.";
+    save(); refresh();
+  }
+  // A tap on a drawn stair or area selects it; a tap on empty space clears the selection (step 3c and step 4).
+  function tapStruct(p) {
+    const hit = (list, kind) => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) return { kind, i }; } return null; };
+    const was = S.selArea;
+    setSel(hit(S.stairs, "stairs") || hit(S.outdoor, "outdoor") || null);
+    if (!S.selArea && was) $("struct-msg").textContent = "";   // a deselected item leaves no stale message (m-B8-1)
+    save(); refresh();
+  }
+  function tapRoom(p) {
+    const rl = roomList();
+    // a tap picks the SMALLEST room under the finger: a loop inside a room is tapped, not its parent (audit A3)
+    const hit = rl.filter(r => SUMV_ROOMS.roomAt([r], p) === r.id).sort((a, b) => a.area - b.area)[0];
+    if (!hit) { S.sel = null; }
+    else S.sel = hit.key;
+    save(); refresh();
+  }
+
+  // ---------- sub-step panels ----------
+  function selectedRoom() { return S.sel ? roomList().find(r => r.key === S.sel) : null; }
+  // Wall ends that do not close (raw plan coordinates), from the walls that count.
+  function NEST_RADIOS() { return Array.from(document.querySelectorAll('input[name="nest"]')); }
+  function gapsNow() { return SUMV_ROOMS.gaps(wallsForRooms()); }
+  // 'All rooms confirmed' is disabled while there are no rooms, or while walls are open and the user has not said they are intended (audit A2 M2).
+  function roomGate() {
+    const n = rooms().length, gaps = gapsNow().length;
+    const blocked = n === 0 || (gaps > 0 && !S.openIntended);
+    // no closed room is the real reason and takes priority; the intended tick only applies once a room exists (MJ-B6-1)
+    let msg = "";
+    if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
+    else if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
+    return { n, gaps, blocked, msg, intendedOffered: n > 0 && gaps > 0 };
+  }
+  // A room drawn inside another room (a closed loop): the user says whether it is a separate room or a hole (audit A2 M3).
+  function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.isNestedIn(r.poly, o.poly)); }
+  function renderRoomPanels() {
+    const g = roomGate();
+    const selR = S.sel ? roomList().find(r => r.key === S.sel) : null;
+    const nestedSel = !!selR && isNested(selR);
+    $("nested-choice").hidden = !nestedSel;
+    if (nestedSel) NEST_RADIOS().forEach(i => { i.checked = (S.holes[selR.key] || "separate") === i.value; });
+    $("open-msg").hidden = !g.msg; $("open-msg").textContent = g.msg;
+    $("open-intended-row").hidden = !g.intendedOffered;
+    $("open-ok").checked = S.openIntended;
+    $("rooms-ok").disabled = g.blocked;
+    if (g.blocked && S.roomsOk) { S.roomsOk = false; }
+    const sel = selectedRoom();
+    $("room-sel").textContent = sel ? `Room ${sel.id} selected (${sqLabel(sel.area)}).` : "No room selected. Tap a room on the plan.";
+    $("bath-sel").textContent = sel ? `Room ${sel.id} selected.` : "No room selected. Tap a room on the plan.";
+    const box = $("room-type-radios");
+    if (!box.children.length) {
+      ROOM_TYPES.forEach(t => {
+        const l = document.createElement("label"); l.className = "radio";
+        const i = document.createElement("input"); i.type = "radio"; i.name = "rt"; i.value = t;
+        i.addEventListener("change", () => setRoomField("type", t));
+        const s = document.createElement("span"); s.textContent = t;
+        l.appendChild(i); l.appendChild(s); box.appendChild(l);
+      });
+    }
+    $$('input[name="rt"]').forEach(i => { i.checked = !!sel && (S.rooms[sel.key] || {}).type === i.value; i.disabled = !sel; });
+    const d = sel ? (S.rooms[sel.key] || {}) : {};
+    $("bath-on").checked = !!d.bath; $("bath-on").disabled = !sel;
+    $("bath-mode").hidden = !d.bath;
+    $$('input[name="bm"]').forEach(i => { i.checked = (d.bathMode || "attached") === i.value; i.disabled = !sel; });
+  }
+  function setRoomField(field, value) {
+    const sel = selectedRoom(); if (!sel) return;
+    mark();
+    S.rooms[sel.key] = Object.assign({}, S.rooms[sel.key] || {}, { [field]: value });
+    const what = field === "type" ? "type " + value : field === "bath" ? "bathroom " + (value ? "on" : "off") : "bathroom " + value;
+    $("room-msg").textContent = "Changed the selected room: " + what + ".";
+    save(); refresh();
+  }
+
+  // ---------- steps: gates, header, buttons ----------
+  const TITLES = { 1: "1 Add plan", 2: "2 Trace walls", 3: "3 Rooms, bathrooms, stairs", 4: "4 Balcony and verandah", 5: "5 Chakras and results" };
+  // The reason the Confirm button is off, in words (m-B3-13, m-B4-6). Empty when Confirm is on.
+  function confirmWhy() {
+    if (canConfirm()) return "";
+    if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
+    if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
+    if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
+    if (S.step === 5) return "Results need a plan picture. Add one in step 1.";
+    return "";
+  }
+  function canConfirm() {
+    if (S.step === 1) return !!S.img || S.walls.length > 0;
+    if (S.step === 5) return !!S.img;             // results need a picture (B6 MJ-B6-2, B7 m-B7-1)
+    if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
+    if (S.step === 3) return S.roomsOk && S.bathsOk && S.stairsOk;
+    if (S.step === 4) return true;               // Skip is allowed
+    return true;
+  }
+  function confirmStep() {
+    if (!canConfirm()) return;
+    if (S.step === 2) S.wallsOk = true;
+    if (S.step === 4) S.outdoorOk = true;
+    S.done[S.step] = true;
+    if (S.step < 5) S.step += 1;
+    save(); refresh();
+    if (S.step === 5 && S.done[5] && S.img) $("results-ok").textContent = "Results confirmed.";
+  }
+  function gotoStep(n) {
+    if (n === S.step) return;
+    S.step = n; save(); refresh();
+  }
+
+  // ---------- chakras and bar charts (step 5) ----------
   function analysis() {
-    const poly = planPoly();
-    const c = centre(poly);
-    const show16 = $("chk16").checked, show12 = $("chk12").checked;
     const z16 = SUMV_ZONES.ZONES_16, z12 = SUMV_ZONES.ZONES_12;
-    const reg16 = SUMV_GEO.zoneRegions(poly, c, z16, S.rot.c16, R_BIG);
-    const reg12 = SUMV_GEO.zoneRegions(poly, c, z12, S.rot.c12, R_BIG);
-    const s16 = SUMV_CORE.summary(reg16.map(r => r.area));
-    const s12 = SUMV_CORE.summary(reg12.map(r => r.area));
-    return { poly, c, show16, show12, reg16, reg12, s16, s12 };
+    const c = centreOf();
+    const raw16 = zoneAreas(z16, c, S.rot.c16), raw12 = zoneAreas(z12, c, S.rot.c12);
+    return { c, reg16: raw16, reg12: raw12, s16: SUMV_CORE.summary(raw16.map(r => r.area)), s12: SUMV_CORE.summary(raw12.map(r => r.area)) };
   }
   function drawChakras(A) {
     const svg = $("chakra"); svg.innerHTML = "";
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
-    svg.appendChild(g);
-    polyPath(g, A.poly, "#555", "none");
-    if (A.show16) A.reg16.forEach((r, i) => wedgeShape(g, A.c, z(i, true), S.rot.c16, "#6a5acd"));
-    if (A.show12) A.reg12.forEach((r, i) => wedgeShape(g, A.c, z(i, false), S.rot.c12, "#d08a1e"));
-    const m = document.createElementNS(NS, "circle");
-    m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
-    m.style.touchAction = "none";
-    m.addEventListener("pointerdown", e => {
-      m.setPointerCapture(e.pointerId);
-      const move = ev => { S.centre = toPlan(svg, ev); render(); };
-      const up = () => { m.removeEventListener("pointermove", move); m.removeEventListener("pointerup", up); };
-      m.addEventListener("pointermove", move); m.addEventListener("pointerup", up);
+    if (!S.show.c16 && !S.show.c12) return;
+    const g = document.createElementNS(NS, "g"); svg.appendChild(g);
+    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd"); drawElementRing(svg, g, A.c, S.rot.c16); }
+    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#d08a1e");
+    if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
+    // Centre marker: small dot, 44 px hit area, drag to set a manual centre (Vastu Draw centre is moved by hand too)
+    const hit = document.createElementNS(NS, "circle");
+    hit.setAttribute("cx", A.c.x); hit.setAttribute("cy", A.c.y); hit.setAttribute("r", 22); hit.setAttribute("fill", "transparent");
+    hit.style.pointerEvents = "auto"; hit.style.touchAction = "none"; hit.setAttribute("data-testid", "centre-marker");
+    hit.addEventListener("pointerdown", e => {
+      hit.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const r = svg.getBoundingClientRect();
+        const q = { x: ((ev.clientX - r.left) / r.width) * 400, y: ((ev.clientY - r.top) / r.height) * 400 };
+        S.manualCentre = q; S.centreOk = false;
+        const g = gravityCentre();
+        S.centreNote = `Centre moved by ${unitsLabel(Math.hypot(q.x - g.x, q.y - g.y))} from the centre of gravity. Tick 'Centre is right' to confirm.`;
+        refresh();
+      };
+      const up = () => { hit.removeEventListener("pointermove", move); hit.removeEventListener("pointerup", up); save(); };
+      hit.addEventListener("pointermove", move); hit.addEventListener("pointerup", up);
     });
+    g.appendChild(hit);
+    const m = document.createElementNS(NS, "circle");
+    m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 5); m.setAttribute("fill", "#000");
+    m.setAttribute("pointer-events", "none");
     g.appendChild(m);
   }
-  function z(i, is16) { return (is16 ? SUMV_ZONES.ZONES_16 : SUMV_ZONES.ZONES_12)[i]; }
-  function polyPath(g, poly, stroke, fill) {
-    if (!poly.length) return;
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", "M" + poly.map(q => `${q.x},${q.y}`).join(" L") + " Z");
-    p.setAttribute("stroke", stroke); p.setAttribute("fill", fill); p.setAttribute("stroke-width", 2);
-    g.appendChild(p);
+  function drawWedges(g, c, zones, rot, col) {
+    zones.forEach(z => {
+      const half = z.width / 2;
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M" + SUMV_GEO.wedge(c, z.centre + rot - half, z.centre + rot + half, 180).map(q => `${q.x},${q.y}`).join(" L") + " Z");
+      p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.55"); p.setAttribute("stroke-width", "0.8"); p.setAttribute("fill", "none");
+      g.appendChild(p);
+      const a = (z.centre + rot) * Math.PI / 180, R = 178;
+      const t = document.createElementNS(NS, "text");
+      t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("fill", col);
+      t.textContent = z.name; g.appendChild(t);
+    });
   }
-  // Draw one zone wedge outline (rotated with its layer). Shape only: colour comes from the status.
-  function wedgeShape(g, c, zone, rot, col) {
-    const half = zone.width / 2;
-    const w = SUMV_GEO.wedge(c, zone.centre + rot - half, zone.centre + rot + half, 180);
-    polyPath(g, w, col, "none");
+  const RING_IN = 186, RING_OUT = 194;
+  function arcPoint(c, r, deg) { const a = deg * Math.PI / 180; return { x: c.x + r * Math.sin(a), y: c.y - r * Math.cos(a) }; }
+  function bandPath(c, r1, r2, a0, a1) {
+    const p1 = arcPoint(c, r2, a0), p2 = arcPoint(c, r2, a1), p3 = arcPoint(c, r1, a1), p4 = arcPoint(c, r1, a0);
+    return `M${p1.x},${p1.y} A${r2},${r2} 0 0 1 ${p2.x},${p2.y} L${p3.x},${p3.y} A${r1},${r1} 0 0 0 ${p4.x},${p4.y} Z`;
   }
-  function bars(A) {
+  function drawElementRing(svg, g, c, rot) {
+    const d = document.createElementNS(NS, "defs");
+    d.innerHTML = `<pattern id="hatch-water" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="${SUMV_ZONES.ELEMENT_COLOURS.water.hex}"/><line x1="0" y1="0" x2="0" y2="5" stroke="#fff" stroke-width="1.6"/></pattern>`;
+    svg.appendChild(d);
+    const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "element-ring");
+    SUMV_ZONES.ZONES_16.forEach(z => {
+      if (!z.element) return;
+      const half = z.width / 2, col = SUMV_ZONES.ELEMENT_COLOURS[z.element];
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", bandPath(c, RING_IN, RING_OUT, z.centre + rot - half, z.centre + rot + half));
+      p.setAttribute("fill", col.hatched ? "url(#hatch-water)" : col.hex);
+      p.setAttribute("stroke", "#fff"); p.setAttribute("stroke-width", "0.6");
+      p.setAttribute("data-ring", "element"); p.setAttribute("data-element", z.element);
+      const t = document.createElementNS(NS, "title"); t.textContent = `${z.name}: ${col.name} = ${z.element} (to confirm)`;
+      p.appendChild(t); grp.appendChild(p);
+    });
+    g.appendChild(grp);
+  }
+  function drawPadaRing(g, c, rot) {
+    const grp = document.createElementNS(NS, "g"); grp.setAttribute("data-testid", "pada-ring");
+    [["N", -45], ["E", 45], ["S", 135], ["W", 225]].forEach(([lab, start]) => {
+      for (let k = 0; k < 8; k++) {
+        const a0 = start + k * 11.25 + rot, a1 = a0 + 11.25, mid = a0 + 5.6;
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", bandPath(c, 150, 166, a0, a1)); p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "#8a93a3"); p.setAttribute("stroke-width", "0.5"); grp.appendChild(p);
+        const q = arcPoint(c, 158, mid), t = document.createElementNS(NS, "text");
+        t.setAttribute("x", q.x); t.setAttribute("y", q.y + 2.5); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", "6"); t.setAttribute("fill", "#5b6475"); t.textContent = lab + (k + 1);
+        grp.appendChild(t);
+      }
+    });
+    g.appendChild(grp);
+  }
+  function drawCharts(A) {
     const box = $("charts"); box.innerHTML = "";
-    if (A.show16) box.appendChild(chart("16-zone (NE clockwise)", A.reg16, A.s16));
-    if (A.show12) box.appendChild(chart("12-zone (Sumeet Vastu, owner-confirmed)", A.reg12, A.s12));
+    if (S.show.c16) box.appendChild(chart("16-zone", A.reg16, A.s16));
+    if (S.show.c12) box.appendChild(chart("12-zone (Sumeet Vastu)", A.reg12, A.s12));
+    const el = $("common"); el.innerHTML = ""; el.hidden = !S.show.common;
+    if (S.show.common && S.show.c16 && S.show.c12) commonList(A, el);
   }
-  // Bar chart with threshold lines (owner's Excel chart has none; these are added).
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
-    h.textContent = `${title}. AVG ${s.avg.toFixed(1)}, UPPER ${s.upper.toFixed(1)}, LOWER ${s.lower.toFixed(1)}`;
-    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110"); svg.setAttribute("class", "stage");
+    h.textContent = `${title}. Average ${sqLabel(s.avg)}. Upper ${sqLabel(s.upper)}. Lower ${sqLabel(s.lower)}.`;   // sq ft once the scale is set (audit A2)
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110");
     const bw = 300 / regions.length, H = 80, base = 95, max = Math.max(s.max, 1);
     const shs = SUMV_CORE.shares(regions.map(r => r.area), s.total);
     regions.forEach((r, i) => {
-      const cl = SUMV_CORE.classify(r.area, s);
-      const bh = (r.area / max) * H;
+      const cl = SUMV_CORE.classify(r.area, s), bh = (r.area / max) * H;
       const rect = document.createElementNS(NS, "rect");
-      rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh);
-      rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
-      rect.setAttribute("fill", cl.colour === "green" ? "#2e9e4f" : cl.colour === "red" ? "#c33" : "#999");
+      rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh); rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
+      rect.setAttribute("fill", cl.colour === "green" ? "#1f8a4c" : cl.colour === "red" ? "#c2332d" : "#8a93a3");
       svg.appendChild(rect);
-      const t = document.createElementNS(NS, "text");
-      t.setAttribute("x", 10 + i * bw); t.setAttribute("y", base + 9); t.setAttribute("font-size", 7);
-      t.textContent = r.name + (cl.borderline ? "*" : "");
-      svg.appendChild(t);
-      const p = document.createElementNS(NS, "text");
-      p.setAttribute("x", 10 + i * bw); p.setAttribute("y", base - bh - 2); p.setAttribute("font-size", 6);
-      p.textContent = shs[i].toFixed(1) + "%";
-      svg.appendChild(p);
     });
-    [["UPPER", s.upper, "#000"], ["LOWER", s.lower, "#000"]].forEach(([lab, v, col]) => {
-      const yy = base - (v / max) * H;
-      const l = document.createElementNS(NS, "line");
+    [s.upper, s.lower].forEach(v => {
+      const yy = base - (v / max) * H, l = document.createElementNS(NS, "line");
       l.setAttribute("x1", 5); l.setAttribute("x2", 315); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
-      l.setAttribute("stroke", col); l.setAttribute("stroke-dasharray", "3 3");
-      svg.appendChild(l);
+      l.setAttribute("stroke", "#1d2330"); l.setAttribute("stroke-dasharray", "4 3"); svg.appendChild(l);
     });
     wrap.appendChild(h); wrap.appendChild(svg);
-    const note = document.createElement("p"); note.className = "msg";
-    note.textContent = "* borderline: within 1% of a threshold. Shares are % of the chakra total.";
-    wrap.appendChild(note);
+    const ul = document.createElement("ul"); ul.className = "zone-list";
+    regions.forEach((r, i) => {
+      const cl = SUMV_CORE.classify(r.area, s);
+      const sym = cl.colour === "green" ? "▲ green" : cl.colour === "red" ? "▼ red" : "● grey";
+      const li = document.createElement("li");
+      const zc = SUMV_ZONES.ZONES_16.find(z => z.name === r.name) || {};
+      if (zc.elementColour) { const chip = document.createElement("span"); chip.className = "chip-el"; chip.style.background = SUMV_ZONES.ELEMENT_COLOURS[zc.element].hex; chip.title = `${zc.elementColour} = ${zc.element} (to confirm)`; li.appendChild(chip); }
+      li.appendChild(document.createTextNode(` ${r.name}: ${shs[i].toFixed(1)}% ${sym}${cl.borderline ? " (borderline)" : ""}`));
+      ul.appendChild(li);
+    });
+    wrap.appendChild(ul);
     return wrap;
   }
-  // Requirement 15: common area of the two colour maps, three results, each toggleable.
-  function common(A) {
-    const el = $("common"); el.innerHTML = "";
-    if (!(A.show16 && A.show12)) { el.textContent = "Turn on both chakras to see the common area."; return; }
-    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
+  // Common area (requirement 15): for each included polygon, clip by each 16-zone wedge and each
+  // 12-zone wedge; sum the pieces by category (green-both, red-both, conflict).
+  function commonTotals(A) {
     const st16 = A.reg16.map(r => SUMV_CORE.classify(r.area, A.s16).colour);
     const st12 = A.reg12.map(r => SUMV_CORE.classify(r.area, A.s12).colour);
-    const parts = [];
-    A.reg16.forEach((r16, i) => A.reg12.forEach((r12, j) => {
-      const k = SUMV_CORE.commonCategory(st16[i], st12[j]);
-      if (!k) return;
-      const z12 = SUMV_ZONES.ZONES_12[j], hw = z12.width / 2;
-      const wedge12 = SUMV_GEO.wedge(A.c, z12.centre + S.rot.c12 - hw, z12.centre + S.rot.c12 + hw, R_BIG);
-      const piece = SUMV_GEO.clipByConvex(r16.poly, wedge12);
-      const a = SUMV_GEO.area(piece);
-      if (a > 0) { cat[k] += a; parts.push({ k, a, pts: piece }); }
-    }));
-    const total = A.s16.total;
-    const rows = [["green-both", "Green in both (16 and 12)", "#2e9e4f"], ["red-both", "Red in both", "#c33"], ["conflict", "Conflict (green in one, red in the other)", "#e0a000"]];
-    rows.forEach(([k, label, col]) => {
+    return SUMV_ZA.commonTotals(pieces(), st16, st12, SUMV_ZONES.ZONES_16, SUMV_ZONES.ZONES_12, A.c, S.rot.c16, S.rot.c12, SUMV_CORE.commonCategory);
+  }
+  function commonList(A, el) {
+    const cat = commonTotals(A), total = A.s16.total || 1;
+    const rows = [["green-both", "Green in both", "green"], ["red-both", "Red in both", "red"], ["conflict", "Conflict (green in one, red in the other)", "conflict"]];
+    rows.forEach(([k, label, key]) => {
       const lab = document.createElement("label");
-      const cb = document.createElement("input"); cb.type = "checkbox";
-      const key = k === "green-both" ? "green" : k === "red-both" ? "red" : "conflict";
-      cb.checked = S.show[key]; cb.addEventListener("change", () => { S.show[key] = cb.checked; render(); });
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key] !== false;
+      cb.addEventListener("change", () => { S.show[key] = cb.checked; save(); refresh(); });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(` ${label}: ${cat[k].toFixed(0)} (${(cat[k] / total * 100).toFixed(1)}% of 16-zone total)`));
+      lab.appendChild(document.createTextNode(` ${label}: ${sqLabel(cat[k])} (${(cat[k] / total * 100).toFixed(1)}%)`));
       el.appendChild(lab);
     });
-    // Draw the shown common pieces on the chakra canvas
-    const svg = $("chakra");
-    parts.forEach(p => {
-      const key = p.k === "green-both" ? "green" : p.k === "red-both" ? "red" : "conflict";
-      if (!S.show[key]) return;
-      const g = svg.querySelector("g");
-      const col = p.k === "green-both" ? "#2e9e4f" : p.k === "red-both" ? "#c33" : "#e0a000";
-      polyPath(g, p.pts, col, col + "66");
+  }
+
+  // ---------- what counts in the zone area (Vastu Draw checkboxes, see area.js) ----------
+  // One checkbox per countable type that exists in the plan. Rooms and bathrooms always count.
+  function presentTypes() {
+    const names = [];
+    S.stairs.forEach(s => names.push(s.kind || "Stairs"));
+    S.outdoor.forEach(o => names.push(o.type));
+    return SUMV_AREA.COUNTABLE.filter(n => names.indexOf(n) >= 0);
+  }
+  function renderCountList() {
+    const box = $("count-list");
+    const types = presentTypes();
+    box.innerHTML = "";
+    const head = document.createElement("p"); head.className = "msg";
+    head.textContent = types.length ? "Tick what counts in the zone area. Rooms and bathrooms always count." : "Nothing to count yet: draw a balcony, verandah, stairs and so on first.";
+    box.appendChild(head);
+    types.forEach(t => {
+      const l = document.createElement("label"); l.className = "check";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !SUMV_AREA.leftOut(t, S.leaveOut);
+      cb.addEventListener("change", () => { mark(); S.leaveOut[t] = !cb.checked; save(); refresh(); });
+      l.appendChild(cb); l.appendChild(document.createTextNode(` With ${t.toLowerCase()} in the zone area`));
+      box.appendChild(l);
     });
   }
-
-  function render() {
-    if (!S.walls.length) return;
-    const A = analysis();
-    drawChakras(A); bars(A); common(A);
+  // Live line: counted area now, and the types left out.
+  function countedLine() {
+    const fs = faces();
+    const counted = SUMV_ZA.countedArea(pieces());
+    const left = [...new Set(fs.filter(f => skipFace(f) && !f.room).map(f => f.name))];
+    const hint = S.measured ? "" : " Set the scale to see sq ft.";
+    return `Counted area: ${sqLabel(counted)}${hint}; not counted: ${left.length ? left.join(", ") : "none"}.`;
+  }
+  // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
+  function centreSignature() {
+    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk, rot: S.rot.map, holes: S.holes });
+  }
+  // Compare with the last centre: a note when it really moved (Vastu Draw centreMoved, tolerance 0.05 units).
+  function updateCentreState() {
+    if (!S.img) return null;
+    const c = centreOf(), sig = centreSignature();
+    if (sig !== S.centreSig) {
+      const was = S.lastCentre;
+      if (was && SUMV_AREA.centreMoved(was, c, centreTol())) {
+        const d = Math.hypot(c.x - was.x, c.y - was.y);
+        S.centreNote = `Centre moved, re-confirm? Moved by ${unitsLabel(d)}.`;
+      }
+      S.centreOk = false; S.centreSig = sig; S.lastCentre = c;
+    }
+    return c;
   }
 
-  // Wiring
-  $("file").addEventListener("change", e => e.target.files[0] && intake(e.target.files[0]));
-  $("add-object").addEventListener("click", () => { S.objects.push({ x: 200, y: 200 }); drawEditor(); });
-  $("ok-plan").addEventListener("click", () => { S.confirmed = true; $("analysis").hidden = false; render(); });
-  $("rot-map").addEventListener("input", e => { S.rot.map = +e.target.value; drawEditor(); render(); });
-  $("rot-16").addEventListener("input", e => { S.rot.c16 = +e.target.value; render(); });
-  $("rot-12").addEventListener("input", e => { S.rot.c12 = +e.target.value; render(); });
-  $("chk16").addEventListener("change", render);
-  $("chk12").addEventListener("change", render);
+  // ---------- render ----------
+  // Redraw everything and save. Sliders use refreshView() and a debounced save (audit A2 M5).
+  function refresh() { refreshView(); save(); }
+  function refreshView() {
+    // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
+    if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
+    // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)
+    if (S.selArea && S.selCtx !== selCtxNow()) { S.selArea = null; $("struct-msg").textContent = ""; }
+    $("set-scale").hidden = S.scaleMode;
+    $("scale-cancel").hidden = !S.scaleMode;
+    // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
+    $$(".dot").forEach(b => {
+      const n = +b.dataset.step;
+      b.className = "dot " + (n === S.step ? "current" : S.done[n] ? "done" : "locked");
+      b.disabled = !(n <= S.step || S.done[n - 1]);
+    });
+    $("step-name").textContent = TITLES[S.step];
+    $$(".step").forEach(p => { p.hidden = +p.dataset.for !== S.step; });
+    $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
+    // step 1 controls
+    $("thumb").hidden = !S.img; $("thumb-x").hidden = !S.img; $("remove-img").hidden = !S.img;
+    if (S.img && S.img.href) $("thumb").src = S.img.href;
+    if (S.img) { $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
+    else $("caption").textContent = S.imgNote || "";
+    $("walls-ok").checked = S.wallsOk;
+    $("skip4").disabled = S.outdoor.length > 0;                       // Skip would delete the drawn areas: disabled until they are removed (m-B3-4)
+    $("rooms-ok").checked = S.roomsOk; $("baths-ok").checked = S.bathsOk; $("stairs-ok").checked = S.stairsOk;
+    $("covered").checked = $("covered").checked;
+    $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
+    $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
+    renderRoomPanels();
+    // footer
+    $("back").disabled = S.step === 1;
+    $("confirm").disabled = !canConfirm();
+    $("confirm-why").textContent = confirmWhy();
+    $("confirm").textContent = S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
+    $("undo2").disabled = !history.length;
+    // where Undo is offered, say how long it lasts; after a reload it is gone and the user is told (F3)
+    $("undo-note").textContent = history.length ? "Undo works until you reload this page."
+      : reloadedUndo ? "Undo was cleared by the reload: changes made before it cannot be undone." : "";
+    // step 5 controls
+    $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
+    $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
+    $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    if (S.selArea && !selectedStruct()) S.selArea = null;
+    $("struct-box").hidden = !(S.step === 4 || (S.step === 3 && S.sub === "3c"));
+    syncStructControls();
+    $("pdf-restore").hidden = !(S.img && /\.pdf/i.test(S.img.name || "") && !lastFile);
+    $("scale-status").textContent = S.measured ? "Sizes are set from your real length." : "approximate: set the scale to see sq ft";
+    $("scale-box").hidden = !S.scaleMode;
+    // zone-area choices and centre (step 4 and 5)
+    renderCountList(); $("counted-line").textContent = S.img ? countedLine() : "";
+    const cc = updateCentreState();
+    $("centre-ok").checked = S.centreOk;
+    $("centre-line").textContent = S.img ? `Centre of gravity ${S.centreOk ? "(confirmed)" : "(not confirmed)"}. ${S.centreNote || ""}` : "";
+    // map and charts
+    drawMap();
+    const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
+    // without a picture the results cannot be drawn: say so, and disable the chips that would show them (MJ-B6-2)
+    const noPic = !S.img && S.step === 5;
+    const noWalls = !noPic && S.step === 5 && S.walls.length === 0;
+    $("results-why").hidden = !(noPic || noWalls);
+    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : (noWalls ? "No walls drawn. Results are not meaningful yet." : "");
+    if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
+
+    ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
+    if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
+  }
+
+  // ---------- wiring ----------
+  // Clear the input after reading, so choosing the same photo again still fires 'change'.
+  // Two inputs: 'Choose image or PDF' (no capture) and 'Take a photo' (camera). Both read the same way.
+  ["file", "photo"].forEach(id => $(id).addEventListener("change", e => {
+    const f = e.target.files[0];
+    e.target.value = "";               // so choosing the same file again still fires 'change'
+    if (f) intake(f);
+  }));
+  $("pdf-page").addEventListener("change", async e => {
+    if (!lastFile) return;
+    const page = +e.target.value;
+    // a page change replaces the picture just like a new file does, so it asks first when walls exist (MJ-B5-1)
+    if (SUMV_INVALIDATE.describeTrigger(S, "pdf-page").asks) {
+      pendingReplace = { page }; showReplaceQuestion("pdf-page");
+      $("intake-msg").textContent = "Choose what to keep.";
+      return;
+    }
+    await showPage(page, false);
+  });
+  async function showPage(page, keep) {
+    try {
+      const c = await pdfPage(lastFile, page);
+      await setImage(c, pdfFile + " p" + page, undefined, undefined, { keepWalls: keep });
+    } catch (err) {
+      $("intake-msg").textContent = "This page could not be shown. Choose another page, or a different file.";
+    }
+  }
+  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
+  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
+  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
+  $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
+  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
+  $("replace-ok").addEventListener("click", async () => {
+    const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
+    if (!f) return;
+    const keep = document.querySelector('input[name="replace"]:checked').value === "keep";
+    if (f.page) { await showPage(f.page, keep); return; }             // a PDF page chosen earlier
+    lastFile = f; $("intake-msg").textContent = "Reading the plan...";
+    try { const canvas = await toCanvas(f); await setImage(canvas, f.name, undefined, undefined, { keepWalls: keep }); }
+    catch (err) { $("intake-msg").textContent = "Could not read this file: " + (err.message || "the file could not be read."); }
+  });
+  $("rm-ok").addEventListener("click", () => {
+    const keep = document.querySelector('input[name="rm"]:checked').value === "keep";
+    $("remove-choice").hidden = true; removeImage(keep);
+  });
+  $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
+  $("start-over").addEventListener("click", () => {
+    const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.text);   // includes the what-counts choices (F1)
+    const ask = "Start over? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
+    if (!confirm(ask)) return;
+    mark();                                                      // so Undo can bring everything back (A7 3)
+    (async () => {
+      let deleted = true;
+      try { await idbDelete(); if (await idbGet() !== null) deleted = false; } catch (e) { deleted = false; }
+      const hist = history;
+      S = blank(); $("menu").hidden = true; history = hist;
+      if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
+      save(); refresh();
+      // the message lists what was removed, the same list as the question (F1)
+      sayAfterSave($("intake-msg"), "Started over. " + (gone.length ? "Removed: " + gone.join(", ") + "." : "Nothing you drew was removed.") + " Undo brings it back.");
+    })();
+  });
+  $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));
+  $("back").addEventListener("click", () => { if (S.step > 1) { S.step -= 1; save(); refresh(); } });
+  $("undo2").addEventListener("click", undo);
+  $("undo").addEventListener("click", undo);
+  $("confirm").addEventListener("click", confirmStep);
+  $("walls-ok").addEventListener("change", e => { S.wallsOk = e.target.checked; save(); refresh(); });
+  $$('input[name="tool"]').forEach(r => r.addEventListener("change", refresh));
+  $$(".sub").forEach(b => b.addEventListener("click", () => { S.sub = b.dataset.sub; save(); refresh(); }));
+  $("rooms-ok").addEventListener("change", e => { S.roomsOk = e.target.checked; save(); refresh(); });
+  $("open-ok").addEventListener("change", e => { S.openIntended = e.target.checked; save(); refresh(); });
+  NEST_RADIOS().forEach(i => i.addEventListener("change", e => {
+    const sel = S.sel; if (!sel) return;
+    mark(); S.holes[sel] = e.target.value; save(); refresh();
+  }));
+  $("baths-ok").addEventListener("change", e => { S.bathsOk = e.target.checked; save(); refresh(); });
+  $("stairs-ok").addEventListener("change", e => { S.stairsOk = e.target.checked; save(); refresh(); });
+  $("bath-on").addEventListener("change", e => setRoomField("bath", e.target.checked));
+  $$('input[name="bm"]').forEach(r => r.addEventListener("change", e => setRoomField("bathMode", e.target.value)));
+  $("spiral").addEventListener("change", () => {});
+  $("centre-ok").addEventListener("change", e => { S.centreOk = e.target.checked; save(); refresh(); });
+  $("scale-cancel").addEventListener("click", () => { S.scaleMode = false; S.scalePts = []; $("scale-msg").textContent = ""; save(); refresh(); });
+  $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
+  $("scale-ok").addEventListener("click", setScaleFromPoints);
+  $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });
+  $("covered").addEventListener("change", () => controlChanged("outdoor"));
+  ["sk", "sd"].forEach(n => $$('input[name="' + n + '"]').forEach(i => i.addEventListener("change", () => controlChanged("stairs"))));
+  $$('input[name="ot"]').forEach(i => i.addEventListener("change", () => controlChanged("outdoor")));
+  $("spiral").addEventListener("change", () => controlChanged("stairs"));
+  $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
+  $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
+  // Step 4: Skip = no outdoor areas, step done
+  $("skip4").addEventListener("click", () => { mark(); S.outdoor = []; S.outdoorOk = true; S.done[4] = true; S.step = 5; save(); refresh(); });
+  $("chk16").addEventListener("change", e => { S.show.c16 = e.target.checked; save(); refresh(); });
+  $("chk12").addEventListener("change", e => { S.show.c12 = e.target.checked; save(); refresh(); });
+  $("chkCommon").addEventListener("change", e => { S.show.common = e.target.checked; save(); refresh(); });
+  $("chkPadas").addEventListener("change", e => { S.show.padas = e.target.checked; save(); refresh(); });
+  $$('input[name="layer"]').forEach(r => r.addEventListener("change", e => { S.layer = e.target.value; refresh(); }));
+  $("rot").addEventListener("input", e => { S.rot[S.layer] = +e.target.value; $("rot-v").textContent = e.target.value + "°"; saveSoon(); refreshView(); });
+  $("rot").addEventListener("change", () => { clearTimeout(saveTimer); save(); refresh(); });
+  $$('input[name="rt"]').forEach(() => {});
+  $$('input[name="sd"]').forEach(() => {});
+
+  // Load, then draw
+  load();
+  mapPointer();
+  refresh();
+  hydrateImage();
 })();

@@ -1,6 +1,6 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: sumeet-vastu.pages.dev (preview only).
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.2.12. Preview: sumeet-vastu.pages.dev (preview only).
 
 ## Files
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.
@@ -9,7 +9,16 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 - `geometry.js` exact polygon-wedge clipping (areas, common region). `core.js` owner rules (AVG, UPPER, LOWER, colours, borderline).
 
 ## Run tests
-`npm test` (Node 18+, no install needed).
+`npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright (run in CI)).
+
+## Element mapping (owner image, 17 Dec 2026)
+Element mapping read from owner image 17 Dec 2026, owner to confirm. Data is in `zones.js` (ZONES_16: `element`, `elementColour`). Blue = water (hatched), green = air, red = fire, yellow = earth. Uncoloured in the image: S, WSW, W, WNW, NW. NE is not named in the owner's reading: stored as null and flagged uncertain. The 12-zone chakra has no element colours.
+
+## Scope note
+Objects (add, move, place) are a LATER release. The button is hidden in this build.
+
+## Vendored
+`vendor/` holds pdf.js 4.10.38 (Apache-2.0). No CDN.
 
 ## Owner-needed
 - 12-zone centre offsets: CONFIRMED by owner (spec-confirmed).
@@ -20,3 +29,33 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.1.0. Preview: 
 Components are new code for this stage; Vastu Draw code was used as a reference (its modules depend on its own globals, so none were copied as-is).
 
 
+
+## Deploy (preview only)
+Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pages deploy . --project-name sumeet-vastu --branch preview`. Do NOT deploy to production (owner order: P13 beta after P05 to P10).
+
+
+## Deploy (preview only, never production without the PM)
+1. `npm run build` copies the 16 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
+Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
+
+## Stored data (localStorage)
+- Key: `sumv.state.v020` (one JSON object: steps, walls, rooms, stairs, outdoor areas, scale, centre, leave-out choices, and the plan image unless it is kept for this visit only).
+- If the browser refuses to save, the page says so in a red banner; the work stays in this tab only.
+- Clear it with "Start over" in the menu.
+
+## Files and security
+- `_headers`: nosniff, no-referrer, frame DENY, a strict Content-Security-Policy (self only; blob for images and the pdf.js worker).
+- `404.html`: real 404 for unknown paths.
+- `version.json` is written by the build from package.json.
+- `docs/MESSAGES.md` lists every message after a state change.
+
+## CI
+`.github/workflows/test.yml` runs `npm test` (unit) and `npm run e2e` (Playwright, mobile viewports) on every push and pull request.
+
+## Requirement 8 (objects)
+Walls, rooms, stairs and outdoor areas are movable and editable. Objects (placing and moving furniture and items) are deferred to a later release (owner, 17 Dec 2026). "Add object" is not in this build.
+
+## Storage (where things live)
+- localStorage key `sumv.state.v020`: steps, walls, rooms, stairs, outdoor areas, scale, centre, leave-out choices. No picture.
+- IndexedDB database `sumv`, store `kv`, key `plan-image`: the plan picture (a data URL). It survives a refresh; if the browser refuses it, the page says so.

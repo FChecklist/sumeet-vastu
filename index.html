@@ -1,56 +1,236 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.1.0. Change ID: SUMV-0.1.0-ui. Date 2026-12-17.
-     Purpose: the single screen of the mobile-only web app (stage 1). -->
+<!-- Project SUMV, version 0.2.12. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+     Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
+     sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.1.2</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.12</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="desktop-note" class="desktop-note">This app is made for a mobile phone. Please open it on your phone.</div>
-<main id="app">
-  <header><h1>Sumeet Vastu <span class="ver">v0.1.2</span></h1></header>
+<div id="save-banner" class="save-banner" role="alert" hidden></div>
+<div id="desktop-note" class="desktop-note">Open this on a phone, or in a narrow side pane (360 to 480 px wide).</div>
+<div id="app">
+  <header id="top">
+    <nav id="dots" aria-label="Steps">
+      <button class="dot" data-step="1" aria-label="Step 1: Add plan">1</button>
+      <button class="dot" data-step="2" aria-label="Step 2: Trace walls">2</button>
+      <button class="dot" data-step="3" aria-label="Step 3: Rooms, bathrooms, stairs">3</button>
+      <button class="dot" data-step="4" aria-label="Step 4: Balcony and verandah">4</button>
+      <button class="dot" data-step="5" aria-label="Step 5: Chakras and results">5</button>
+    </nav>
+    <div class="titlerow">
+      <span id="step-name">1 Add plan</span>
+      <button id="menu-btn" class="iconbtn" aria-label="Menu">&#8943;</button>
+    </div>
+    <div id="menu" class="menu" hidden>
+      <button id="start-over" class="menuitem">Start over</button>
+    </div>
+  </header>
 
-  <!-- Step 1: intake (requirements 3 and 4) -->
-  <section id="intake">
-    <p>Take a photo, or upload an image or PDF of the plan.</p>
-    <input id="file" type="file" accept="image/*,application/pdf" capture="environment">
-    <p id="intake-msg" class="msg"></p>
+  <!-- MAP: always pinned -->
+  <section id="plan-pane" aria-label="Plan">
+    <div class="stage-wrap">
+      <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan: map image, walls, rooms"></svg>
+      <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra overlay (north up)"></svg>
+      <p id="plan-empty" class="empty">No plan yet. Add a photo, image or PDF in step 1.</p>
+    </div>
   </section>
 
-  <!-- Step 2: plan editing (requirements 5 to 9) -->
-  <section id="editor" hidden>
-    <p class="hint">Drag a wall end or an object with your finger. Then press Plan is correct.</p>
-    <div class="row">
-      <button id="add-object">Add object</button>
-      <button id="ok-plan">Plan is correct</button>
-    </div>
-    <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan"></svg>
-    <div class="row">
-      <label>Map rotation <input id="rot-map" type="range" min="0" max="359" value="0"></label>
-    </div>
-  </section>
+  <!-- SHEET: one step at a time -->
+  <section id="sheet" aria-live="polite">
+    <div id="sheet-body">
 
-  <!-- Step 3: chakras and charts (requirements 10 to 19) -->
-  <section id="analysis" hidden>
-    <div class="checks">
-      <label><input type="checkbox" id="chk16"> Mahavastu 16-zone chakra</label>
-      <label><input type="checkbox" id="chk12"> Sumeet Vastu 12-zone chakra</label>
+      <!-- STEP 1 -->
+      <div class="step" data-for="1">
+        <p>Take a photo, or upload an image or PDF of the plan.</p>
+        <div class="btnrow">
+          <label class="btn" for="file">Choose image or PDF</label>
+          <label class="btn" for="photo">Take a photo</label>
+        </div>
+        <input id="file" type="file" accept="image/*,application/pdf" hidden>
+        <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+        <fieldset id="big-choice" class="choice" hidden>
+          <legend>This picture is large. How should it be kept?</legend>
+          <label class="radio"><input type="radio" name="big" value="shrink" checked><span>Shrink to fit (2000 px)</span></label>
+          <label class="radio"><input type="radio" name="big" value="keep"><span>Keep for this visit only</span></label>
+          <button id="big-ok" class="btn primary">Continue</button>
+        </fieldset>
+        <fieldset id="replace-choice" class="choice" hidden>
+          <legend>What should happen to what you drew?</legend>
+          <p id="replace-what" class="msg"></p>
+          <label class="radio"><input type="radio" name="replace" value="keep" checked><span id="replace-keep-text">Keep everything I drew</span></label>
+          <label class="radio"><input type="radio" name="replace" value="restart"><span id="replace-restart-text">Start again</span></label>
+          <div class="row"><button id="replace-cancel" class="btn">Cancel</button><button id="replace-ok" class="btn primary">Continue</button></div>
+        </fieldset>
+        <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>
+        <p id="pdf-restore" class="msg" hidden>Pick the PDF again to change pages.</p>
+        <div class="thumbbox">
+          <img id="thumb" alt="Uploaded plan thumbnail" width="56" height="56" hidden>
+          <button id="thumb-x" class="xbtn" aria-label="Remove plan image" hidden>&times;</button>
+          <span id="caption" class="msg"></span>
+        </div>
+        <p id="intake-msg" class="msg" role="status"></p>
+        <button id="remove-img" class="btn" hidden>Remove plan image</button>
+        <fieldset id="remove-choice" class="choice" hidden>
+          <legend>When you remove the image:</legend>
+          <label class="radio"><input type="radio" name="rm" value="keep" checked><span>Keep my traced walls</span></label>
+          <label class="radio"><input type="radio" name="rm" value="all"><span>Remove everything</span></label>
+          <div class="row"><button id="rm-cancel" class="btn">Cancel</button><button id="rm-ok" class="btn primary">Remove</button></div>
+        </fieldset>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="step" data-for="2" hidden>
+        <p>Trace the walls with one finger. Dashed lines are <b>Suggested</b> from the image until you confirm them.</p>
+        <div class="chips" role="radiogroup" aria-label="Wall tool">
+          <label class="chip"><input type="radio" name="tool" value="trace" checked><span>Trace</span></label>
+          <label class="chip"><input type="radio" name="tool" value="move"><span>Move end</span></label>
+          <label class="chip"><input type="radio" name="tool" value="erase"><span>Erase</span></label>
+          <button id="undo" class="chip-btn">Undo</button>
+        </div>
+        <div class="scale">
+          <p id="scale-status" class="msg">approximate: set the scale to see sq ft</p>
+          <button id="set-scale" class="btn">Set scale: tap two corners of one wall</button>
+          <div id="scale-box" hidden>
+            <p id="scale-msg" class="msg">Tap the first corner of the wall.</p>
+            <label class="field">Real length of that wall (feet) <input id="scale-len" type="text" inputmode="decimal" placeholder="e.g. 15.2 or 15'2"></label>
+            <button id="scale-ok" class="btn primary">Set scale</button>
+            <button id="scale-cancel" class="btn" hidden>Cancel scale</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="walls-ok"> Walls match my plan</label>
+      </div>
+
+      <!-- STEP 3 (3a rooms, 3b bathrooms, 3c stairs) -->
+      <div class="step" data-for="3" hidden>
+        <div class="subtabs" role="tablist">
+          <button class="sub" data-sub="3a" aria-selected="true">3a Rooms</button>
+          <button class="sub" data-sub="3b">3b Bathrooms</button>
+          <button class="sub" data-sub="3c">3c Stairs</button>
+        </div>
+        <p id="room-msg" class="msg" role="status"></p>
+        <div class="sub-panel" data-sub-panel="3a">
+          <p>Tap a numbered room, then pick its type.</p>
+          <p id="room-sel" class="msg">No room selected.</p>
+          <fieldset class="choice" id="room-types">
+            <legend>Room type</legend>
+            <div class="grid2" id="room-type-radios"></div>
+          </fieldset>
+          <p class="msg"><b>Check the room count against your plan.</b> A gap between two junctions may not be detected, and the app does not check this automatically. If two rooms of your plan show as one room, a wall is missing: go back to step 2 and trace it.</p>
+          <p id="open-msg" class="msg" role="alert" hidden></p>
+          <label class="check" id="open-intended-row" hidden><input type="checkbox" id="open-ok"> These open walls are intended</label>
+          <fieldset id="nested-choice" class="choice" hidden>
+            <legend id="nested-legend">Is the inner loop a separate room (pillar, shaft, bathroom) or a hole (not counted)?</legend>
+            <label class="radio"><input type="radio" name="nest" value="separate" checked><span>Separate room</span></label>
+            <label class="radio"><input type="radio" name="nest" value="hole"><span>Hole (not counted)</span></label>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="rooms-ok"> All rooms confirmed</label>
+        </div>
+        <div class="sub-panel" data-sub-panel="3b" hidden>
+          <p>Tap a room. Tick it if it is a bathroom.</p>
+          <p id="bath-sel" class="msg">No room selected.</p>
+          <label class="check"><input type="checkbox" id="bath-on"> This room is a bathroom</label>
+          <fieldset class="choice" id="bath-mode" hidden>
+            <legend>Bathroom type</legend>
+            <label class="radio"><input type="radio" name="bm" value="attached" checked><span>Attached</span></label>
+            <label class="radio"><input type="radio" name="bm" value="common"><span>Common</span></label>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="baths-ok"> Bathrooms confirmed</label>
+        </div>
+        <div class="sub-panel" data-sub-panel="3c" hidden>
+          <p>Drag a rectangle with your finger over the stairs or the lift. Tap a drawn stair to select it.</p>
+
+          <fieldset class="choice">
+            <legend>What is it? (applies to the selected stair; with none selected, to the next one)</legend>
+            <label class="radio"><input type="radio" name="sk" value="Stairs" checked><span>Stairs</span></label>
+            <label class="radio"><input type="radio" name="sk" value="Lift"><span>Lift</span></label>
+          </fieldset>
+          <fieldset class="choice">
+            <legend>Stairs direction (applies to the selected stair; with none selected, to the next one)</legend>
+            <label class="radio"><input type="radio" name="sd" value="up" checked><span>Up</span></label>
+            <label class="radio"><input type="radio" name="sd" value="down"><span>Down</span></label>
+            <label class="radio"><input type="radio" name="sd" value="both"><span>Both</span></label>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="spiral"> Spiral</label>
+          <label class="check"><input type="checkbox" id="stairs-ok"> Stairs confirmed (none, or all drawn)</label>
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="step" data-for="4" hidden>
+        <p>Balcony or verandah: drag a rectangle <b>outside</b> the walls with your finger. Tap a drawn area to select it. Skip if the plan has none.</p>
+
+        <fieldset class="choice">
+          <legend>What is this area? (applies to the selected area; with none selected, to the next one)</legend>
+          <label class="radio"><input type="radio" name="ot" value="Verandah" checked><span>Verandah</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Balcony"><span>Balcony</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Terrace"><span>Terrace</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Courtyard"><span>Courtyard</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Shaft"><span>Shaft</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Garage"><span>Garage</span></label>
+          <label class="radio"><input type="radio" name="ot" value="Open area"><span>Open area</span></label>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="covered"> Covered</label>
+        <div id="count-list" class="choice"><p class="msg">Tick what counts in the zone area. Only types that exist in your plan are listed.</p></div>
+        <p id="counted-line" class="msg"></p>
+        <button id="skip4" class="btn">Skip: this plan has no balcony or verandah</button>
+        <p class="msg">Skip is off while areas are drawn. Use Undo (below) to take them back.</p>
+      </div>
+
+      <!-- STEP 5 -->
+      <div class="step" data-for="5" hidden>
+        <p id="results-why" class="msg" role="status" hidden></p>
+        <p id="results-ok" class="msg" role="status"></p>
+        <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth. NE, S, WSW, W, WNW and NW have no element on the owner's sheet (NE to confirm).</p>
+        <label class="check"><input type="checkbox" id="centre-ok"> Centre is right</label>
+        <p id="centre-line" class="msg"></p>
+        <button id="centre-back" class="btn">Back to centre of gravity</button>
+        <div class="chips">
+          <label class="chip"><input type="checkbox" id="chk16"><span>16-zone</span></label>
+          <label class="chip"><input type="checkbox" id="chk12"><span>12-zone</span></label>
+          <label class="chip"><input type="checkbox" id="chkCommon"><span>Common</span></label>
+          <label class="chip"><input type="checkbox" id="chkPadas"><span>Padas</span></label>
+        </div>
+        <div class="rotate-row">
+          <div class="seg" role="radiogroup" aria-label="Layer to turn">
+            <label><input type="radio" name="layer" value="map" checked><span>Map</span></label>
+            <label><input type="radio" name="layer" value="c16"><span>16</span></label>
+            <label><input type="radio" name="layer" value="c12"><span>12</span></label>
+          </div>
+          <input id="rot" type="range" min="0" max="359" value="0" aria-label="Rotation of the chosen layer">
+          <span id="rot-v" class="rot-v">0&deg;</span>
+        </div>
+        <details id="charts-sheet" open>
+          <summary>Bar charts</summary>
+          <div id="charts"></div>
+          <div id="common" class="common" hidden></div>
+        </details>
+      </div>
     </div>
-    <div class="row">
-      <label>Rotate 16-zone layer <input id="rot-16" type="range" min="0" max="359" value="0"></label>
-      <label>Rotate 12-zone layer <input id="rot-12" type="range" min="0" max="359" value="0"></label>
+    <div id="struct-box" class="msg-box" hidden>
+      <p id="struct-target" class="msg"></p>
+      <p id="struct-msg" class="msg" role="status"></p>
     </div>
-    <svg id="chakra" class="stage" viewBox="0 0 400 400" aria-label="Chakra overlay"></svg>
-    <div class="charts" id="charts"></div>
-    <p id="common" class="msg"></p>
+    <p id="confirm-why" class="msg" role="status"></p>
+    <p id="undo-note" class="msg" role="status"></p>
+    <footer id="actions">
+      <button id="back" class="btn">Back</button>
+      <button id="undo2" class="btn">Undo</button>
+      <button id="confirm" class="btn primary">Confirm</button>
+    </footer>
   </section>
-</main>
+</div>
 <script src="zones.js"></script>
+<script src="detect.js"></script>
+<script src="rooms.js"></script>
+<script src="area.js"></script>
 <script src="geometry.js"></script>
 <script src="core.js"></script>
+<script src="invalidate.js"></script>
+<script src="zonearea.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,7 +1,14 @@
 {
   "name": "sumeet-vastu",
-  "version": "0.1.0",
+  "version": "0.2.12",
   "private": true,
   "description": "Project SUMV: Sumeet Vastu mobile web app (stage 1)",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.js",
+    "e2e": "node scripts/build.js && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
 }
