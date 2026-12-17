@@ -46,3 +46,52 @@ test("a tap inside a room returns its id; outside returns 0", () => {
   assert.ok(left > 0 && right > 0 && left !== right);
   assert.equal(R.roomAt(rooms, { x: 500, y: 150 }), 0);
 });
+
+// Audit A2 M1: the room centre is the AREA centroid (Vastu Draw engine.js), not the vertex mean.
+test("the L-shaped room centre is the area centroid (166.67, 233.33), as in Vastu Draw", () => {
+  const walls = [seg(0, 0, 200, 0), seg(200, 0, 200, 200), seg(200, 200, 400, 200), seg(400, 200, 400, 400), seg(400, 400, 0, 400), seg(0, 400, 0, 0)];
+  const r = R.roomFaces(walls)[0];
+  assert.ok(Math.abs(r.cx - 166.6667) < 0.01, "cx " + r.cx);
+  assert.ok(Math.abs(r.cy - 233.3333) < 0.01, "cy " + r.cy);
+});
+test("the vertex mean of the same L room is NOT its centre (the old, wrong value)", () => {
+  const poly = [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 400, y: 200 }, { x: 400, y: 400 }, { x: 0, y: 400 }];
+  const mean = { x: poly.reduce((s, p) => s + p.x, 0) / 6, y: poly.reduce((s, p) => s + p.y, 0) / 6 };
+  assert.ok(Math.abs(mean.x - 166.67) > 1, "the mean would be " + mean.x);
+});
+test("the centroid of a 200 x 150 rectangle is its middle", () => {
+  const c = R.centroid([{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 150 }, { x: 0, y: 150 }]);
+  assert.ok(Math.abs(c.x - 100) < 1e-9 && Math.abs(c.y - 75) < 1e-9);
+});
+// Audit A2 M2: open walls are found (gaps)
+test("a U shape has two open ends (the gap)", () => {
+  const walls = [seg(0, 0, 400, 0), seg(400, 0, 400, 300), seg(400, 300, 0, 300)];
+  const ends = R.openEnds(walls);
+  assert.equal(ends.length, 2);
+  assert.deepEqual(R.roomFaces(walls).length, 0);
+});
+test("a closed plan has no open ends", () => {
+  assert.equal(R.openEnds(rect(0, 0, 400, 300)).length, 0);
+});
+test("a gap of 0.002 units is still an open end (not snapped shut)", () => {
+  const walls = [seg(0, 0, 400, 0), seg(400, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 300, 0, 0.002)];
+  assert.ok(R.openEnds(walls).length >= 1);
+});
+
+// Walls read from a picture are snapped at pixel precision; a real hand-made gap is not.
+test("walls from a picture: ends 1.5 units apart snap, so a read room closes", () => {
+  const walls = [seg(0, 0, 400, 0), seg(401.5, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 301.2, 0, 0)];
+  const snapped = R.snapEnds(walls, 4);
+  assert.equal(R.openEnds(snapped).length, 0);
+  assert.equal(R.roomFaces(snapped).length, 1);
+});
+test("a 2-unit hand-drawn gap is not snapped by the picture tolerance when the tolerance is smaller", () => {
+  const walls = [seg(0, 0, 400, 0), seg(400, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 300, 0, 0.002)];
+  assert.ok(R.openEnds(R.snapEnds(walls, 0.001)).length >= 1);
+});
+test("a picture T junction 1 unit off the outer wall joins, so the room closes", () => {
+  const walls = [seg(0, 0, 400, 0), seg(400, 0, 400, 300), seg(400, 300, 0, 300), seg(0, 300, 0, 0), seg(1, 150, 399, 150)];
+  const snapped = R.snapEnds(walls, 4);
+  assert.equal(R.openEnds(snapped).length, 0);
+  assert.equal(R.roomFaces(snapped).length, 2);
+});

@@ -24,8 +24,16 @@
       const c = { x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2 }, raw = rectPoly(s);
       out.push({ name: s.name, area: (s.x1 - s.x0) * (s.y1 - s.y0), centre: rotPt(c, mapDeg), polys: [raw.map(p => rotPt(p, mapDeg))], room: false, rawC: c, rawPoly: raw });
     });
-    // Vastu Draw rule: an item inside a room belongs to that room (within). Its weight follows area.js.
-    out.forEach(f => { if (!f.room) f.within = out.find(g => g.room && ROOMS.inside(f.rawC, g.rawPoly)) || null; });
+    // Vastu Draw rule: an item belongs to the room that contains its FIRST corner (engine.js: inside(f.pts[0], o.pts)).
+    // A room inside another room (a closed loop, audit A2 M3) belongs to the smallest room around it.
+    out.forEach(f => {
+      if (f.room) {
+        const parents = out.filter(g => g.room && g !== f && g.area > f.area && ROOMS.inside(f.rawC, g.rawPoly));
+        f.within = parents.sort((a, b) => a.area - b.area)[0] || null;
+      } else {
+        f.within = out.find(g => g.room && ROOMS.inside(f.rawPoly[0], g.rawPoly)) || null;
+      }
+    });
     return out;
   }
   // Weighted pieces: each polygon with its weight (+1 counted, 0 inside a counted room, -1 left out inside a counted room).

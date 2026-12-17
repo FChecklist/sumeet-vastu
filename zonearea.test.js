@@ -68,3 +68,31 @@ test("exact rooms feed the zone areas: an L-shaped house (120000) totals exactly
   const rooms = R.roomFaces(walls).map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: "" }));
   near(ZA.countedArea(ZA.pieces(ZA.buildFaces(rooms, [], 0), skipWith({}))), 120000, 1e-6);
 });
+
+// Audit A2 M3: a closed wall loop inside a room. Outline 400 x 300 (120000) with a 100 x 100 loop (10000).
+const loopFix = () => {
+  const outer = { poly: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }], area: 120000, cx: 200, cy: 150, name: "" };
+  const loop = { poly: [{ x: 150, y: 100 }, { x: 250, y: 100 }, { x: 250, y: 200 }, { x: 150, y: 200 }], area: 10000, cx: 200, cy: 150, name: "" };
+  return [outer, loop];
+};
+test("a closed loop inside a room, answered 'Separate room': the outline is counted once (120000)", () => {
+  const faces = ZA.buildFaces(loopFix(), [], 0);
+  near(ZA.countedArea(ZA.pieces(faces, skipWith({}))), 120000, 1e-6);
+});
+test("the same loop answered 'Hole' (not counted): 110000", () => {
+  const rooms = loopFix(); rooms[1].name = "Hole";
+  near(ZA.countedArea(ZA.pieces(ZA.buildFaces(rooms, [], 0), skipWith({}))), 110000, 1e-6);
+});
+test("without the answer the loop is never added twice (the audit's 130000 is wrong)", () => {
+  const total = ZA.countedArea(ZA.pieces(ZA.buildFaces(loopFix(), [], 0), skipWith({})));
+  assert.notEqual(total, 130000);
+});
+// Audit A2: an item straddling a room edge belongs to the room that holds its first corner (Vastu Draw).
+test("a structure belongs to the room with its first corner, not its centre", () => {
+  const rooms = [{ poly: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 300 }, { x: 0, y: 300 }], area: 60000, cx: 100, cy: 150, name: "" },
+                 { poly: [{ x: 200, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 200, y: 300 }], area: 60000, cx: 300, cy: 150, name: "" }];
+  // first corner (190, 10) is in the left room; the centre (210, 60) is in the right room
+  const st = { x0: 190, y0: 10, x1: 230, y1: 110, name: "Stairs" };
+  const faces = ZA.buildFaces(rooms, [st], 0);
+  assert.equal(faces[2].within, faces[0]);
+});

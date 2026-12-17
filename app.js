@@ -19,7 +19,7 @@
     rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
-    perFt: null, measured: false, imgVisitOnly: false, scaleMode: false, scalePts: [], manualCentre: null,
+    perFt: null, measured: false, imgVisitOnly: false, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
     show: { c16: false, c12: false, common: false, padas: false }
   });
@@ -33,10 +33,13 @@
   // A visit-only image is kept in memory and left out of storage on purpose; that still counts as saved.
   const SAVE_FAIL = "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use.";
   let saveOk = true;
+  let saveTimer = null;
   function save() {
-    const copy = JSON.parse(JSON.stringify(S));
-    if (S.imgVisitOnly) copy.img = null;
-    if (copy.img) delete copy.img.href;                 // the picture lives in IndexedDB, not here
+    // The picture is kept out of the payload: only its size and name go in (audit A2 M5).
+    const { img, ...rest } = S;
+    const copy = JSON.parse(JSON.stringify(rest));
+    copy.img = img && !S.imgVisitOnly ? { w: img.w, h: img.h, name: img.name, f: img.f } : null;
+    copy.imgVisitLost = img && S.imgVisitOnly ? { name: img.name } : null;   // said again on the next visit
     let ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(copy)); }
     catch (e) { ok = false; }
@@ -94,6 +97,10 @@
   }
   // After a refresh: bring the picture back from IndexedDB, or say it is missing.
   async function hydrateImage() {
+    if (S.imgVisitLost) {
+      $("intake-msg").textContent = "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept.";
+      S.imgVisitLost = null; save();
+    }
     if (!S.img || S.img.href) return;
     try {
       const href = await idbGet();
@@ -102,6 +109,8 @@
     } catch (e) { S.img = null; $("intake-msg").textContent = "The plan picture could not be read after the refresh. Your walls and steps are kept."; }
     refresh();
   }
+  // Slider moves save after 200 ms of rest, not on every tick (audit A2 M5).
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 200); }
   // Snapshot before a change so Undo can restore it.
   function mark() {
     // The picture is never in an undo snapshot: it is stored once, in IndexedDB (audit A1 M6).
@@ -241,7 +250,8 @@
     }
     S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
-    S.walls = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
+    // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
+    S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
     S.rooms = {}; S.stairs = []; S.outdoor = []; S.wallsOk = false; S.roomsOk = false; S.bathsOk = false; S.stairsOk = false; S.outdoorOk = false;
     S.done[1] = false;
     let note = "";
@@ -287,7 +297,7 @@
   // The MAP turns (S.rot.map); the chakras stay north up (audit A1 M1).
   function skipFace(f) { return SUMV_AREA.leftOut(f.name, S.leaveOut); }
   function faces() {
-    const rs = S.roomsOk ? rooms().map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: (S.rooms[roomKey(r)] || {}).type || "" })) : [];
+    const rs = S.roomsOk ? rooms().map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: S.holes[roomKey(r)] === "hole" ? "Hole" : ((S.rooms[roomKey(r)] || {}).type || "") })) : [];
     const ss = [];
     if (S.stairsOk) S.stairs.forEach(s => ss.push({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1, name: s.kind || "Stairs" }));
     if (S.outdoorOk) S.outdoor.forEach(o => ss.push({ x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, name: o.type }));
@@ -341,6 +351,12 @@
         g.appendChild(t);
       });
     }
+    // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
+    if (S.step === 3 || S.step === 2) openEnds().forEach(q => {
+      const m = document.createElementNS(NS, "circle");
+      m.setAttribute("cx", q.x); m.setAttribute("cy", q.y); m.setAttribute("r", 6); m.setAttribute("fill", "#c2332d");
+      m.setAttribute("data-testid", "open-end"); g.appendChild(m);
+    });
     S.stairs.forEach((s, i) => rectOutline(g, s, "#b5651d", "stair " + (i + 1)));
     S.outdoor.forEach((o, i) => rectOutline(g, o, "#2e8b57", o.type + (o.covered ? " covered" : "")));
     // walls: traced solid, suggested dashed
@@ -372,12 +388,8 @@
   function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
 
   // ---------- pointer handling on the map ----------
-  // Parse feet like Vastu Draw: 15.2, or 15'2 (15 feet 2 inches).
-  function parseFeet(t) {
-    const m = String(t).trim().match(/^(\d+(?:\.\d+)?)\s*'\s*(\d+(?:\.\d+)?)?\s*"?$/);
-    if (m) return +m[1] + (m[2] ? +m[2] / 12 : 0);
-    const v = parseFloat(t); return isFinite(v) ? v : NaN;
-  }
+  // Feet are read by area.js parseFeet (audit A2: feet-inches, fractions, or a refusal).
+  function parseFeet(t) { return SUMV_AREA.parseFeet(t); }
   function setScaleFromPoints() {
     const v = parseFeet($("scale-len").value);
     if (!(v >= 0.5 && v <= 2000)) { $("scale-msg").textContent = "Type a length from 0.5 to 2000 feet."; return; }
@@ -470,7 +482,31 @@
 
   // ---------- sub-step panels ----------
   function selectedRoom() { return S.sel ? roomList().find(r => r.key === S.sel) : null; }
+  // Wall ends that do not close (raw plan coordinates), from the walls that count.
+  function NEST_RADIOS() { return Array.from(document.querySelectorAll('input[name="nest"]')); }
+  function openEnds() { return SUMV_ROOMS.openEnds(wallsForRooms()); }
+  // 'All rooms confirmed' is disabled while there are no rooms, or while walls are open and the user has not said they are intended (audit A2 M2).
+  function roomGate() {
+    const n = rooms().length, gaps = openEnds().length;
+    const blocked = n === 0 || (gaps > 0 && !S.openIntended);
+    let msg = "";
+    if (gaps > 0) msg = "These walls do not close a room: close the gap or confirm that this is an outdoor area";
+    else if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
+    return { n, gaps, blocked, msg };
+  }
+  // A room drawn inside another room (a closed loop): the user says whether it is a separate room or a hole (audit A2 M3).
+  function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.inside({ x: r.cx, y: r.cy }, o.poly)); }
   function renderRoomPanels() {
+    const g = roomGate();
+    const selR = S.sel ? roomList().find(r => r.key === S.sel) : null;
+    const nestedSel = !!selR && isNested(selR);
+    $("nested-choice").hidden = !nestedSel;
+    if (nestedSel) NEST_RADIOS().forEach(i => { i.checked = (S.holes[selR.key] || "separate") === i.value; });
+    $("open-msg").hidden = !g.msg; $("open-msg").textContent = g.msg;
+    $("open-intended-row").hidden = g.gaps === 0;
+    $("open-ok").checked = S.openIntended;
+    $("rooms-ok").disabled = g.blocked;
+    if (g.blocked && S.roomsOk) { S.roomsOk = false; }
     const sel = selectedRoom();
     $("room-sel").textContent = sel ? `Room ${sel.id} selected (${Math.round(sel.area / 100)} units of area).` : "No room selected. Tap a room on the plan.";
     $("bath-sel").textContent = sel ? `Room ${sel.id} selected.` : "No room selected. Tap a room on the plan.";
@@ -620,7 +656,7 @@
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
-    h.textContent = `${title}. Average ${s.avg.toFixed(1)}. Upper ${s.upper.toFixed(1)}. Lower ${s.lower.toFixed(1)}.`;
+    h.textContent = `${title}. Average ${sqLabel(s.avg)}. Upper ${sqLabel(s.upper)}. Lower ${sqLabel(s.lower)}.`;   // sq ft once the scale is set (audit A2)
     const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110");
     const bw = 300 / regions.length, H = 80, base = 95, max = Math.max(s.max, 1);
     const shs = SUMV_CORE.shares(regions.map(r => r.area), s.total);
@@ -665,7 +701,7 @@
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key] !== false;
       cb.addEventListener("change", () => { S.show[key] = cb.checked; save(); refresh(); });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(` ${label}: ${cat[k].toFixed(0)} (${(cat[k] / total * 100).toFixed(1)}%)`));
+      lab.appendChild(document.createTextNode(` ${label}: ${sqLabel(cat[k])} (${(cat[k] / total * 100).toFixed(1)}%)`));
       el.appendChild(lab);
     });
   }
@@ -703,7 +739,7 @@
   }
   // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
   function centreSignature() {
-    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk });
+    return JSON.stringify({ walls: S.walls, rooms: S.rooms, stairs: S.stairs, outdoor: S.outdoor, leaveOut: S.leaveOut, roomsOk: S.roomsOk, stairsOk: S.stairsOk, outdoorOk: S.outdoorOk, rot: S.rot, holes: S.holes });
   }
   // Compare with the last centre: a note when it really moved (Vastu Draw centreMoved, tolerance 0.05 units).
   function updateCentreState() {
@@ -721,7 +757,9 @@
   }
 
   // ---------- render ----------
-  function refresh() {
+  // Redraw everything and save. Sliders use refreshView() and a debounced save (audit A2 M5).
+  function refresh() { refreshView(); save(); }
+  function refreshView() {
     // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
     $$(".dot").forEach(b => {
       const n = +b.dataset.step;
@@ -761,7 +799,6 @@
     drawMap();
     const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
     if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
-    save();
   }
 
   // ---------- wiring ----------
@@ -809,6 +846,11 @@
   $$('input[name="tool"]').forEach(r => r.addEventListener("change", refresh));
   $$(".sub").forEach(b => b.addEventListener("click", () => { S.sub = b.dataset.sub; save(); refresh(); }));
   $("rooms-ok").addEventListener("change", e => { S.roomsOk = e.target.checked; save(); refresh(); });
+  $("open-ok").addEventListener("change", e => { S.openIntended = e.target.checked; save(); refresh(); });
+  NEST_RADIOS().forEach(i => i.addEventListener("change", e => {
+    const sel = S.sel; if (!sel) return;
+    mark(); S.holes[sel] = e.target.value; save(); refresh();
+  }));
   $("baths-ok").addEventListener("change", e => { S.bathsOk = e.target.checked; save(); refresh(); });
   $("stairs-ok").addEventListener("change", e => { S.stairsOk = e.target.checked; save(); refresh(); });
   $("bath-on").addEventListener("change", e => setRoomField("bath", e.target.checked));
@@ -828,7 +870,8 @@
   $("chkCommon").addEventListener("change", e => { S.show.common = e.target.checked; save(); refresh(); });
   $("chkPadas").addEventListener("change", e => { S.show.padas = e.target.checked; save(); refresh(); });
   $$('input[name="layer"]').forEach(r => r.addEventListener("change", e => { S.layer = e.target.value; refresh(); }));
-  $("rot").addEventListener("input", e => { S.rot[S.layer] = +e.target.value; $("rot-v").textContent = e.target.value + "°"; save(); drawMap(); const A = analysis(); drawChakras(A); });
+  $("rot").addEventListener("input", e => { S.rot[S.layer] = +e.target.value; $("rot-v").textContent = e.target.value + "°"; saveSoon(); refreshView(); });
+  $("rot").addEventListener("change", () => { clearTimeout(saveTimer); save(); refresh(); });
   $$('input[name="rt"]').forEach(() => {});
   $$('input[name="sd"]').forEach(() => {});
 

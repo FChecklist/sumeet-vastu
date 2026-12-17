@@ -19,6 +19,13 @@ async function confirmTo(page, step) {
   if (step >= 3) { await page.locator("#walls-ok").check({ force: true }); await page.locator("#confirm").click(); }
 }
 
+
+// The picture can leave a stub or a gap; the app asks first. A test that expects the rooms to count
+// confirms the open walls as intended (audit A2 M2).
+async function acceptOpenWalls(page) {
+  if (await page.locator("#open-intended-row").isVisible()) await page.locator("#open-ok").check({ force: true });
+}
+
 for (const [w, h] of SIZES) {
   test.describe(`one screen ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
@@ -90,6 +97,7 @@ for (const [w, h] of SIZES) {
       await expect(page.locator('input[name="bm"][value="attached"]')).toBeVisible();
       // back to rooms to tick 'All rooms confirmed' while 3a is open
       await page.locator('.sub[data-sub="3a"]').click();
+      await acceptOpenWalls(page);
       await page.locator("#rooms-ok").check({ force: true });
       // stairs sub-step: drag a rectangle
       await page.locator('.sub[data-sub="3c"]').click();
@@ -115,6 +123,7 @@ for (const [w, h] of SIZES) {
       await confirmTo(page, 3);
       await page.locator("#rooms-ok").check({ force: true }).catch(() => {});
       await page.locator('.sub[data-sub="3a"]').click();
+      await acceptOpenWalls(page);
       await page.locator("#rooms-ok").check({ force: true });
       await page.locator('.sub[data-sub="3b"]').click();
       await page.locator("#baths-ok").check({ force: true });

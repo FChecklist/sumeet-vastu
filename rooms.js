@@ -63,6 +63,58 @@
     return { pts, nbr };
   }
 
+  // Area centroid of a polygon (Vastu Draw engine.js centroid: signed-area formula), not the vertex mean (audit A2 M1).
+  function centroid(poly) {
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], f = p.x * q.y - q.x * p.y;
+      a += f; cx += (p.x + q.x) * f; cy += (p.y + q.y) * f;
+    }
+    if (Math.abs(a) < 1e-12) return { x: poly.reduce((s, p) => s + p.x, 0) / poly.length, y: poly.reduce((s, p) => s + p.y, 0) / poly.length };
+    return { x: cx / (3 * a), y: cy / (3 * a) };
+  }
+  // Pull wall ends that lie within tol of each other onto one point. Used for walls read from a picture
+  // (pixel precision), so that a closed room in the picture is a closed room here. Hand-drawn walls are not snapped
+  // by this (their gaps are real gaps, audit A2 M2).
+  function snapEnds(walls, tol) {
+    const ends = [];
+    walls.forEach((w, i) => ["a", "b"].forEach(k => ends.push({ i, k, p: w[k] })));
+    const done = new Set(), joined = new Set();
+    const out = walls.map(w => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
+    ends.forEach((e, n) => {
+      if (done.has(n)) return;
+      const cluster = [e];
+      ends.forEach((f, m) => { if (m !== n && !done.has(m) && Math.hypot(f.p.x - e.p.x, f.p.y - e.p.y) <= tol) cluster.push(f); });
+      const cx = cluster.reduce((t, c) => t + c.p.x, 0) / cluster.length, cy = cluster.reduce((t, c) => t + c.p.y, 0) / cluster.length;
+      cluster.forEach(c => { out[c.i][c.k] = { x: cx, y: cy }; done.add(ends.indexOf(c)); });
+      if (cluster.length > 1) cluster.forEach(c => joined.add(c.i + ":" + c.k));
+      done.add(n);
+    });
+    // A wall end that lies within tol of another wall's middle is moved onto that wall (a T junction read from a picture).
+    walls.forEach((w, i) => ["a", "b"].forEach(k => {
+      if (joined.has(i + ":" + k)) return;          // already at a shared point
+      let best = null, bd = tol;
+      walls.forEach((o, j) => {
+        if (j === i) return;
+        const a = o.a, b = o.b, dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        if (!L2) return;
+        const t = ((out[i][k].x - a.x) * dx + (out[i][k].y - a.y) * dy) / L2;
+        if (t <= 0 || t >= 1) return;
+        const q = { x: a.x + t * dx, y: a.y + t * dy };
+        const d = Math.hypot(q.x - out[i][k].x, q.y - out[i][k].y);
+        if (d < bd) { bd = d; best = q; }
+      });
+      if (best) out[i][k] = best;
+    }));
+    return out;
+  }
+  // Open ends: wall ends that do not meet another wall (the gaps that stop a room from closing). Audit A2 M2.
+  function openEnds(walls) {
+    const { pts, nbr } = graph(splitSegments(walls || []));
+    const out = [];
+    for (let i = 0; i < pts.length; i++) if ((nbr[i] || []).length === 1) out.push(pts[i]);
+    return out;
+  }
   function signedArea(poly) {
     let s = 0;
     for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a.x * b.y - b.x * a.y; }
@@ -89,7 +141,7 @@
         }
         const area = signedArea(poly);
         if (area > 1e-6) {
-          const cx = poly.reduce((s, p) => s + p.x, 0) / poly.length, cy = poly.reduce((s, p) => s + p.y, 0) / poly.length;
+          const c = centroid(poly), cx = c.x, cy = c.y;
           rooms.push({ poly, area, cx, cy });
         }
       }
@@ -115,7 +167,7 @@
     return 0;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments };
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, snapEnds };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);

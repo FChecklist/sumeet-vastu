@@ -1,4 +1,13 @@
-## 0.2.5 (17 Dec 2026): audit B2 round (MJ1 to MJ6)
+## 0.2.5 (17 Dec 2026): audit B2 round (MJ1 to MJ6) and audit A2 round
+- A2 M1 room centre: the AREA centroid (signed-area formula, as Vastu Draw), not the vertex mean. Test: the L room is (166.67, 233.33).
+- A2 M2 open walls: open wall ends are drawn as red markers; the message 'These walls do not close a room: close the gap or confirm that this is an outdoor area' shows; 'All rooms confirmed' is disabled while there are no rooms, or while walls are open unless 'These open walls are intended' is ticked. Walls read from a picture are snapped at pixel precision (within 4 plan units), so a closed room in the picture closes.
+- A2 M3 closed loop inside a room: 'Separate room' (default, counted once) or 'Hole' (not counted; subtracted). Test: 120000 and 110000, never 130000.
+- A2 M4 map turn: the centre is un-confirmed when the rotation changes (the signature includes the rotation); the rotation refreshes the view. Playwright test.
+- A2 M5 saves: the picture is never in the saved payload; slider moves save 200 ms after they stop.
+- A2 minors: a visit-only picture says on the next visit that it is gone; bar summaries and common totals show sq ft once the scale is set; feet read as feet-inches, fractions, inches, or refused (area.js parseFeet); a structure belongs to the room with its first corner (Vastu Draw).
+- Tests: 67 unit; Playwright 40 (both sizes), including audit-a2.spec.js.
+- Limits: a stub that does not reach a wall still counts as an open end until the user confirms it as intended.
+- Earlier in this round: B2 items (MJ1 to MJ6), see below.
 - MJ1 removing the picture deletes the IndexedDB record; the delete is read back before the message. Start over deletes it too.
 - MJ2 an oversize picture is asked about: default 'Shrink to fit (2000 px)', or 'Keep for this visit only'; the message says what was done. docs/MESSAGES.md matches the code (messages.test.js checks both ways).
 - MJ3 PDF page change is in try/catch; a page that cannot be shown says so; the page picker is hidden for photos. Test: 3-page PDF, page 3 corrupt.

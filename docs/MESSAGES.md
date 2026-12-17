@@ -33,3 +33,6 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Centre moved by " (followed by the distance and "Tick 'Centre is right' to confirm.") | centre marker drag | manual centre saved | yes: save on release |
 | "Back to the centre of gravity." | Back to centre button | manual centre cleared | yes: save then refresh |
 | "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use." | save() failure (banner and message) | every save | the banner IS the failure message |
+| "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept." | hydrateImage (next visit) | none (the visit-only picture is gone) | - |
+| "These walls do not close a room: close the gap or confirm that this is an outdoor area" | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
+| "No closed room yet. Draw the walls so that they close." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |

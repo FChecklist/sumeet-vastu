@@ -109,6 +109,13 @@
             <legend>Room type</legend>
             <div class="grid2" id="room-type-radios"></div>
           </fieldset>
+          <p id="open-msg" class="msg" role="alert" hidden></p>
+          <label class="check" id="open-intended-row" hidden><input type="checkbox" id="open-ok"> These open walls are intended</label>
+          <fieldset id="nested-choice" class="choice" hidden>
+            <legend id="nested-legend">Is the inner loop a separate room (pillar, shaft, bathroom) or a hole (not counted)?</legend>
+            <label class="radio"><input type="radio" name="nest" value="separate" checked><span>Separate room</span></label>
+            <label class="radio"><input type="radio" name="nest" value="hole"><span>Hole (not counted)</span></label>
+          </fieldset>
           <label class="check"><input type="checkbox" id="rooms-ok"> All rooms confirmed</label>
         </div>
         <div class="sub-panel" data-sub-panel="3b" hidden>

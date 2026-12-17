@@ -80,3 +80,20 @@ test("centre tolerance without the scale is 0.25 percent of the plan diagonal", 
   near(A.centreTolerance(null, diag), 0.0025 * diag, 1e-9);
   near(A.centreTolerance(null, 400 * Math.SQRT2), 1.41421356, 1e-6);
 });
+
+// Audit A2: the scale input is read exactly, or refused.
+test("parseFeet reads feet, feet-inches, fractions and inches", () => {
+  assert.equal(A.parseFeet("15"), 15);
+  assert.equal(A.parseFeet("15.5"), 15.5);
+  near(A.parseFeet("15'2"), 15 + 2 / 12, 1e-12);
+  near(A.parseFeet("15'2 1/2"), 15 + 2.5 / 12, 1e-12);
+  near(A.parseFeet("15 ft"), 15, 1e-12);
+  near(A.parseFeet("6 in"), 0.5, 1e-12);
+  near(A.parseFeet("6\""), 0.5, 1e-12);
+  near(A.parseFeet("15 1/2"), 15.5, 1e-12);
+});
+test("parseFeet refuses what it cannot read", () => {
+  assert.ok(Number.isNaN(A.parseFeet("abc")));
+  assert.ok(Number.isNaN(A.parseFeet("15'2 1/0")));
+  assert.ok(Number.isNaN(A.parseFeet("")));
+});

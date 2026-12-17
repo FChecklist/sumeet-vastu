@@ -24,6 +24,7 @@
 
   // Is a face left out (not counted)? leaveOut is an object of { typeName: true }.
   function leftOut(name, leaveOut) {
+    if (name === "Hole") return true;          // a closed loop the user marked as a hole is never counted (audit A2 M3)
     return !!(leaveOut || DEFAULT_LEAVE_OUT)[name];
   }
   // Weight of one face: 0 when left out, otherwise 1. (Vastu Draw's -1 for a space left out
@@ -59,7 +60,25 @@
     return 0.0025 * diagonal;
   }
 
-  const api = { COUNTABLE, DEFAULT_LEAVE_OUT, leftOut, weight, gravity, centreMoved, centreTolerance };
+  // A real length typed by the user (audit A2): 15, 15.5, 15'2, 15'2 1/2, 15 ft, 6 in, 6", 15 1/2.
+  // Anything else is NaN, so the caller shows a message instead of guessing.
+  function parseFeet(t) {
+    const s = String(t).trim().toLowerCase().replace(/\s+/g, " ");
+    let m = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet)\s*(?:(\d+(?:\.\d+)?)(?:\s(\d+)\/(\d+))?\s*(?:"|in|inch|inches)?)?$/);
+    if (m) {
+      const inch = m[2] ? +m[2] : 0;
+      const frac = m[3] ? (+m[4] ? +m[3] / +m[4] : NaN) : 0;
+      return +m[1] + (inch + frac) / 12;
+    }
+    m = s.match(/^(\d+(?:\.\d+)?)\s*(?:in|inch|inches|")$/);
+    if (m) return +m[1] / 12;
+    m = s.match(/^(\d+) (\d+)\/(\d+)$/);
+    if (m) return +m[2] && +m[3] ? +m[1] + +m[2] / +m[3] : NaN;
+    if (/^\d+(\.\d+)?$/.test(s)) return +s;
+    return NaN;
+  }
+
+  const api = { COUNTABLE, DEFAULT_LEAVE_OUT, leftOut, weight, gravity, centreMoved, centreTolerance, parseFeet };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_AREA = api;
 })(typeof window !== "undefined" ? window : globalThis);

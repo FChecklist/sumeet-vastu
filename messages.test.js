@@ -28,7 +28,8 @@ function codeMessages() {
     /\$\("(?:intake-msg|scale-msg|centre-line|counted-line)"\)\.textContent\s*=\s*"([^"]+)"/g,
     /sayAfterSave\(\$\("[^"]+"\),\s*"([^"]+)"\)/g,
     /(?:imgNote|centreNote)\s*=\s*"([^"]+)"/g,
-    /const SAVE_FAIL = "([^"]+)"/g
+    /const SAVE_FAIL = "([^"]+)"/g,
+    /\bmsg = "([^"]+)"/g
   ];
   for (const re of pats) { let m; while ((m = re.exec(src))) out.add(m[1]); }
   return [...out];
