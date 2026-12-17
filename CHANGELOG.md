@@ -1,3 +1,10 @@
+## 0.2.2 (17 Dec 2026): scale, centre marker, Vastu Draw centre rule
+- Scale (step 2): tap two corners of one wall, type its real length in feet (15.2 or 15'2). Sets perFt and 'measured', as in Vastu Draw. Until set, areas show as plan units with the hint 'Set the scale to see sq ft'. Zone percentages and chakra bars do not depend on the scale.
+- Centre tolerance: perFt * 0.05 (0.05 ft) when the scale is set; 0.25 percent of the plan diagonal when it is not (area.js centreTolerance; unit tested both ways).
+- Centre marker is draggable (44 px hit area). A drag sets a manual centre, shows 'Centre moved by N', clears 'Centre is right'. 'Back to centre of gravity' restores the computed centre.
+- Tests: 34 unit tests pass; 16 Playwright tests pass at 360x740 and 390x844.
+- Note: Vastu Draw commit 3b91503 has no draggable centre and no anchor panel. Its 'anchor' field is a number input. The draggable marker here is new, not ported.
+
 ## 0.2.1 (17 Dec 2026): what counts in the zone area, centre of gravity (from Vastu Draw)
 - area.js (shared with the P10 Vastu Draw session): COUNTABLE list, DEFAULT_LEAVE_OUT (Balcony, Terrace, Open area, Garage, Verandah NOT counted; Courtyard, Stairs, Shaft, Lift counted), gravity() and centreMoved(). Ported from Vastu Draw commit 3b91503 (engine.js gravity, weight, centreMoved; app.js leave-out and centre rules).
 - Step 3c: Stairs or Lift. Step 4: Verandah, Balcony, Terrace, Courtyard, Shaft, Garage, Open area ('What is this area?').

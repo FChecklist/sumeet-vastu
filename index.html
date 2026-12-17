@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.1</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.2</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -70,6 +70,15 @@
           <label class="chip"><input type="radio" name="tool" value="move"><span>Move end</span></label>
           <label class="chip"><input type="radio" name="tool" value="erase"><span>Erase</span></label>
           <button id="undo" class="chip-btn">Undo</button>
+        </div>
+        <div class="scale">
+          <p id="scale-status" class="msg">approximate: set the scale to see sq ft</p>
+          <button id="set-scale" class="btn">Set scale: tap two corners of one wall</button>
+          <div id="scale-box" hidden>
+            <p id="scale-msg" class="msg">Tap the first corner of the wall.</p>
+            <label class="field">Real length of that wall (feet) <input id="scale-len" type="text" inputmode="decimal" placeholder="e.g. 15.2 or 15'2"></label>
+            <button id="scale-ok" class="btn primary">Set scale</button>
+          </div>
         </div>
         <label class="check"><input type="checkbox" id="walls-ok"> Walls match my plan</label>
       </div>
@@ -143,6 +152,7 @@
         <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth.</p>
         <label class="check"><input type="checkbox" id="centre-ok"> Centre is right</label>
         <p id="centre-line" class="msg"></p>
+        <button id="centre-back" class="btn">Back to centre of gravity</button>
         <div class="chips">
           <label class="chip"><input type="checkbox" id="chk16"><span>16-zone</span></label>
           <label class="chip"><input type="checkbox" id="chk12"><span>12-zone</span></label>

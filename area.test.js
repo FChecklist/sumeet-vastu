@@ -69,3 +69,14 @@ test("centreMoved with rooms: renaming leaves the centre; moving a wall moves it
   const moved = A.gravity([{ area: 120000, centre: { x: 200, y: 250 }, name: "" }]);
   assert.equal(A.centreMoved(before, moved), true);
 });
+
+// Centre tolerance: Vastu Draw's rule when the scale is set, 0.25% of the diagonal when it is not.
+test("centre tolerance with the scale set is perFt * 0.05 (Vastu Draw)", () => {
+  assert.equal(A.centreTolerance(20, 565.685), 1);          // perFt 20 plan units per foot -> 0.05 ft = 1 unit
+  assert.equal(A.centreTolerance(10, 999), 0.5);
+});
+test("centre tolerance without the scale is 0.25 percent of the plan diagonal", () => {
+  const diag = Math.hypot(400, 400);
+  near(A.centreTolerance(null, diag), 0.0025 * diag, 1e-9);
+  near(A.centreTolerance(null, 400 * Math.SQRT2), 1.41421356, 1e-6);
+});

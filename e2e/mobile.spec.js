@@ -138,6 +138,40 @@ for (const [w, h] of SIZES) {
       await expect(page.locator("#centre-line")).toContainText("(confirmed)");
     });
 
+    test("scale: two taps and a real length give sq ft; centre marker drags, back button restores", async ({ page }) => {
+      await openWithPlan(page);
+      await confirmTo(page, 2);
+      await expect(page.locator("#scale-status")).toContainText("set the scale to see sq ft");
+      await page.locator("#set-scale").click();
+      const box = await page.locator("#plan").boundingBox();
+      await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+      await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.2);
+      await page.locator("#scale-len").fill("10");
+      await page.locator("#scale-ok").click();
+      await expect(page.locator("#scale-status")).toContainText("Sizes are set from your real length");
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).measured)).toBe(true);
+      // step 5: drag the centre marker, then go back to the centre of gravity
+      // jump to step 5 by saved state (the flow to step 5 is covered by the other tests)
+      await page.evaluate(() => {
+        const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false }; st.wallsOk = true; st.roomsOk = true; st.bathsOk = true; st.stairsOk = true; st.outdoorOk = true;
+        localStorage.setItem("sumv.state.v020", JSON.stringify(st));
+      });
+      await page.reload();
+      await page.evaluate(() => { document.getElementById("chk16").click(); });
+      const m = page.locator('[data-testid="centre-marker"]');
+      await expect(m).toHaveCount(1);
+      const mb = await m.boundingBox();
+      await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(mb.x + mb.width / 2 + 40, mb.y + mb.height / 2 + 10, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.locator("#centre-line")).toContainText("Centre moved by");
+      await expect(page.locator("#centre-ok")).not.toBeChecked();
+      await page.locator("#centre-back").click();
+      await expect(page.locator("#centre-line")).toContainText("Back to the centre of gravity");
+    });
+
     test("refresh restores progress (step and walls)", async ({ page }) => {
       await openWithPlan(page);
       await confirmTo(page, 3);

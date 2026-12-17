@@ -19,6 +19,7 @@
     rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
+    perFt: null, measured: false, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
     show: { c16: false, c12: false, common: false, padas: false }
   });
@@ -194,9 +195,19 @@
     return zones.map((z, i) => ({ name: z.name, area: out[i], poly: [] }));
   }
   // Centre = centre of gravity of the COUNTED faces (Vastu Draw gravity, see area.js). Fallback 200,200.
-  function centreOf() {
+  function gravityCentre() {
     const g = SUMV_AREA.gravity(faces().map(f => ({ area: f.area, centre: f.centre, name: f.name })), skipFace.bind(null));
     return g ? { x: g.x, y: g.y } : { x: 200, y: 200 };
+  }
+  // The centre used for the chakra: a manual centre (dragged by the user) or the centre of gravity.
+  function centreOf() { return S.manualCentre ? { x: S.manualCentre.x, y: S.manualCentre.y } : gravityCentre(); }
+  // Units: plan units until the scale is set; feet when it is (Vastu Draw perFt = plan units per foot).
+  function unitsLabel(v) { return S.measured && S.perFt ? (v / S.perFt).toFixed(1) + " ft" : Math.round(v) + " plan units"; }
+  function sqLabel(a) { return S.measured && S.perFt ? Math.round(a / S.perFt / S.perFt) + " sq ft" : Math.round(a) + " plan units"; }
+  // Centre tolerance: Vastu Draw uses perFt * 0.05 (0.05 ft) when the scale is set; otherwise 0.25% of the plan diagonal.
+  function centreTol() {
+    const b = S.box || { x0: 0, y0: 0, x1: 400, y1: 400 };
+    return SUMV_AREA.centreTolerance(S.measured && S.perFt ? S.perFt : null, Math.hypot(b.x1 - b.x0, b.y1 - b.y0));
   }
 
   // ---------- drawing: map ----------
@@ -256,6 +267,22 @@
   function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
 
   // ---------- pointer handling on the map ----------
+  // Parse feet like Vastu Draw: 15.2, or 15'2 (15 feet 2 inches).
+  function parseFeet(t) {
+    const m = String(t).trim().match(/^(\d+(?:\.\d+)?)\s*'\s*(\d+(?:\.\d+)?)?\s*"?$/);
+    if (m) return +m[1] + (m[2] ? +m[2] / 12 : 0);
+    const v = parseFloat(t); return isFinite(v) ? v : NaN;
+  }
+  function setScaleFromPoints() {
+    const v = parseFeet($("scale-len").value);
+    if (!(v >= 0.5 && v <= 2000)) { $("scale-msg").textContent = "Type a length from 0.5 to 2000 feet."; return; }
+    const [a, b] = S.scalePts, dist = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(dist > 0)) { $("scale-msg").textContent = "Tap two different corners first."; return; }
+    mark();
+    S.perFt = dist / v; S.measured = true; S.scaleMode = false; S.scalePts = [];
+    $("scale-msg").textContent = "Scale set. Sizes are set from your real length.";
+    save(); refresh();
+  }
   function mapPointer() {
     const svg = $("plan");
     let down = null, drag = null;
@@ -291,6 +318,12 @@
         S.walls.forEach((w, i) => { const d = distToSeg(p, w); if (d < bd) { bd = d; best = i; } });
         if (best >= 0) { mark(); S.walls.splice(best, 1); S.wallsOk = false; save(); refresh(); }
         return;
+      }
+      if (S.scaleMode && moved < 10) {
+        S.scalePts = S.scalePts.concat([{ x: p.x, y: p.y }]).slice(-2);
+        if (S.scalePts.length === 2) $("scale-msg").textContent = "Now type the real length of this wall in feet, then press Set scale.";
+        else $("scale-msg").textContent = "Tap the second corner of the same wall.";
+        save(); refresh(); return;
       }
       if (S.step === 3 && S.sub !== "3c" && moved < 6) { tapRoom(p); return; }
       if ((S.step === 3 && S.sub === "3c") && moved > 6) { addRect("stairs", start, p); return; }
@@ -395,8 +428,27 @@
     if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd"); drawElementRing(svg, g, A.c, S.rot.c16); }
     if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#d08a1e");
     if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
+    // Centre marker: small dot, 44 px hit area, drag to set a manual centre (Vastu Draw centre is moved by hand too)
+    const hit = document.createElementNS(NS, "circle");
+    hit.setAttribute("cx", A.c.x); hit.setAttribute("cy", A.c.y); hit.setAttribute("r", 22); hit.setAttribute("fill", "transparent");
+    hit.style.pointerEvents = "auto"; hit.style.touchAction = "none"; hit.setAttribute("data-testid", "centre-marker");
+    hit.addEventListener("pointerdown", e => {
+      hit.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const r = svg.getBoundingClientRect();
+        const q = { x: ((ev.clientX - r.left) / r.width) * 400, y: ((ev.clientY - r.top) / r.height) * 400 };
+        S.manualCentre = q; S.centreOk = false;
+        const g = gravityCentre();
+        S.centreNote = `Centre moved by ${unitsLabel(Math.hypot(q.x - g.x, q.y - g.y))} from the centre of gravity. Tick 'Centre is right' to confirm.`;
+        refresh();
+      };
+      const up = () => { hit.removeEventListener("pointermove", move); hit.removeEventListener("pointerup", up); save(); };
+      hit.addEventListener("pointermove", move); hit.addEventListener("pointerup", up);
+    });
+    g.appendChild(hit);
     const m = document.createElementNS(NS, "circle");
     m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 5); m.setAttribute("fill", "#000");
+    m.setAttribute("pointer-events", "none");
     g.appendChild(m);
   }
   function drawWedges(g, c, zones, rot, col) {
@@ -557,7 +609,8 @@
     const fs = faces();
     const counted = fs.filter(f => !skipFace(f)).reduce((t, f) => t + f.area, 0);
     const left = [...new Set(fs.filter(f => skipFace(f) && !f.room).map(f => f.name))];
-    return `Counted area: ${Math.round(counted)} sq units (no scale in this build); not counted: ${left.length ? left.join(", ") : "none"}.`;
+    const hint = S.measured ? "" : " Set the scale to see sq ft.";
+    return `Counted area: ${sqLabel(counted)}${hint}; not counted: ${left.length ? left.join(", ") : "none"}.`;
   }
   // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
   function centreSignature() {
@@ -569,9 +622,9 @@
     const c = centreOf(), sig = centreSignature();
     if (sig !== S.centreSig) {
       const was = S.lastCentre;
-      if (was && SUMV_AREA.centreMoved(was, c, 0.05)) {
+      if (was && SUMV_AREA.centreMoved(was, c, centreTol())) {
         const d = Math.hypot(c.x - was.x, c.y - was.y);
-        S.centreNote = `Centre moved by ${d.toFixed(1)} units. Please check it and tick 'Centre is right'.`;
+        S.centreNote = `Centre moved, re-confirm? Moved by ${unitsLabel(d)}.`;
       }
       S.centreOk = false; S.centreSig = sig; S.lastCentre = c;
     }
@@ -608,6 +661,8 @@
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
     $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
+    $("scale-status").textContent = S.measured ? "Sizes are set from your real length." : "approximate: set the scale to see sq ft";
+    $("scale-box").hidden = !S.scaleMode;
     // zone-area choices and centre (step 4 and 5)
     renderCountList(); $("counted-line").textContent = S.img ? countedLine() : "";
     const cc = updateCentreState();
@@ -659,6 +714,9 @@
   $$('input[name="bm"]').forEach(r => r.addEventListener("change", e => setRoomField("bathMode", e.target.value)));
   $("spiral").addEventListener("change", () => {});
   $("centre-ok").addEventListener("change", e => { S.centreOk = e.target.checked; save(); refresh(); });
+  $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
+  $("scale-ok").addEventListener("click", setScaleFromPoints);
+  $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });
   $("covered").addEventListener("change", () => {});
   $("outdoor-ok") && $("outdoor-ok").addEventListener("change", () => {});
   $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));

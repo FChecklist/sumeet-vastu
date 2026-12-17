@@ -52,7 +52,14 @@
     return Math.hypot(a.x - b.x, a.y - b.y) > tol;
   }
 
-  const api = { COUNTABLE, DEFAULT_LEAVE_OUT, leftOut, weight, gravity, centreMoved };
+  // Centre tolerance in plan units. With the scale set: Vastu Draw's perFt * 0.05 (0.05 ft).
+  // Without the scale: 0.25 percent of the plan's diagonal.
+  function centreTolerance(perFt, diagonal) {
+    if (perFt) return perFt * 0.05;
+    return 0.0025 * diagonal;
+  }
+
+  const api = { COUNTABLE, DEFAULT_LEAVE_OUT, leftOut, weight, gravity, centreMoved, centreTolerance };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_AREA = api;
 })(typeof window !== "undefined" ? window : globalThis);
