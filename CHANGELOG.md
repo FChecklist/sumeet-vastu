@@ -1,3 +1,8 @@
+## 0.2.10 (17 Dec 2026): audit A6 round (the class: what a change removes)
+- A6 MJ-A6-1 (fixed, and the class): one source of truth for user-made state and for what each trigger removes (invalidate.js: ITEMS, TRIGGERS). A new picture or a PDF page change asks before it removes anything the user drew (stairs, outdoor areas, room types, walls), even when there are no walls. The question lists exactly the removed items, generated from the table; if nothing user-made exists, there is no question. The message after a restart says 'Removed: ...'.
+- Tests: a generic test runs every trigger on a state where every item exists, and asserts that the cleared items equal the listed items, the kept items are unchanged, and every item is covered by the table. e2e audit-a6 (fails on 0.2.9).
+- Limits: the zone-area and what-counts choices are kept by a picture change; scale is kept (a changed picture size may need a new scale: not warned).
+
 ## 0.2.9 (17 Dec 2026): audit B5 round
 - B5 MJ-B5-1 (fixed): a PDF page change with walls asks 'Keep my walls' or 'Start the walls again', the same question as a new picture. Test: e2e audit-b5 (fails on 0.2.8).
 - Sweep of other inputs that can replace traced walls: a new picture (asks since 0.2.8), a PDF page (fixed now), the remove-picture choices (explicit), start over (explicit). Rotation, scale and the zone choices do not change walls.

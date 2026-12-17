@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.9. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.10. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -196,13 +196,21 @@
   const BIG_CHARS = 4e6;
   let pendingBig = null;
   let pendingReplace = null;
+  // The question lists exactly what the chosen answer removes (A6 MJ-A6-1): the text comes from invalidate.js.
+  function showReplaceQuestion(trigger) {
+    const d = SUMV_INVALIDATE.describeTrigger(S, trigger);
+    $("replace-what").textContent = SUMV_INVALIDATE.removalText(S, trigger);
+    $("replace-keep-text").textContent = "Keep everything I drew" + (d.keeps.length ? " (" + d.keeps.join(", ") + ")" : "");
+    $("replace-restart-text").textContent = "Start again: remove what is listed above";
+    $("replace-choice").hidden = false;
+  }
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
     pendingBig = null; $("big-choice").hidden = true;                 // a newer file replaces an old pending choice (m-B3-5)
     $("pdf-picker").hidden = file.type !== "application/pdf";        // the page picker is for PDFs only (also when we ask first)
-    if (S.walls.length > 0) {                                           // ask before any walls are changed (MJ-B4-1)
-      pendingReplace = file; $("replace-choice").hidden = false;
-      $("intake-msg").textContent = "You already have walls. Choose what to keep.";
+    if (SUMV_INVALIDATE.describeTrigger(S, "new-picture").asks) {        // ask before anything the user drew is removed (A6)
+      pendingReplace = file; showReplaceQuestion("new-picture");
+      $("intake-msg").textContent = "Choose what to keep.";
       return;
     }
     lastFile = file;
@@ -266,9 +274,11 @@
     let shapeNote = "";
     if (oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
     const hadWalls = S.walls.length > 0;
+    const goneBefore = SUMV_INVALIDATE.describeTrigger(S, "new-picture").removes;
     if (opts.keepWalls) SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-keep");
     else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
     opts.hadWalls = hadWalls && !opts.keepWalls;
+    opts.gone = opts.keepWalls ? [] : goneBefore;
     S.img = { href, w, h, name, f };
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
@@ -282,7 +292,8 @@
     if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
     else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
     else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
-    sayAfterSave($("intake-msg"), text + note);
+    const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
+    sayAfterSave($("intake-msg"), text + removedNote + note);
     refresh();
   }
   // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
@@ -860,9 +871,9 @@
     if (!lastFile) return;
     const page = +e.target.value;
     // a page change replaces the picture just like a new file does, so it asks first when walls exist (MJ-B5-1)
-    if (S.walls.length > 0) {
-      pendingReplace = { page }; $("replace-choice").hidden = false;
-      $("intake-msg").textContent = "You already have walls. Choose what to keep.";
+    if (SUMV_INVALIDATE.describeTrigger(S, "pdf-page").asks) {
+      pendingReplace = { page }; showReplaceQuestion("pdf-page");
+      $("intake-msg").textContent = "Choose what to keep.";
       return;
     }
     await showPage(page, false);

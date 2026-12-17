@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.9. Message consistency (audit B2 MJ2): docs/MESSAGES.md and the code say the
+// Project SUMV, version 0.2.10. Message consistency (audit B2 MJ2): docs/MESSAGES.md and the code say the
 // same things. Every message in the document appears in the code, and every user message in the code is in
 // the document. Run: node --test messages.test.js
 const test = require("node:test");

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.9. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.2.10. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.9</title>
+<title>Sumeet Vastu Project (SUMV) v0.2.10</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -59,9 +59,10 @@
           <button id="big-ok" class="btn primary">Continue</button>
         </fieldset>
         <fieldset id="replace-choice" class="choice" hidden>
-          <legend>You already have walls. What should happen?</legend>
-          <label class="radio"><input type="radio" name="replace" value="keep" checked><span>Keep my walls and rooms (check them again)</span></label>
-          <label class="radio"><input type="radio" name="replace" value="restart"><span>Start the walls again</span></label>
+          <legend>What should happen to what you drew?</legend>
+          <p id="replace-what" class="msg"></p>
+          <label class="radio"><input type="radio" name="replace" value="keep" checked><span id="replace-keep-text">Keep everything I drew</span></label>
+          <label class="radio"><input type="radio" name="replace" value="restart"><span id="replace-restart-text">Start again</span></label>
           <div class="row"><button id="replace-cancel" class="btn">Cancel</button><button id="replace-ok" class="btn primary">Continue</button></div>
         </fieldset>
         <div id="pdf-picker" class="row" hidden><label class="field">PDF page <select id="pdf-page"></select></label></div>

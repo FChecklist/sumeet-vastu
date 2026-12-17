@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.9. Browser tests for audit A2 items: centre after a map turn (M4), open walls (M2),
+// Project SUMV, version 0.2.10. Browser tests for audit A2 items: centre after a map turn (M4), open walls (M2),
 // the visit-only notice (minor), and square feet in the bar summaries once the scale is set (minor).
 const { test, expect } = require("@playwright/test");
 const path = require("path");

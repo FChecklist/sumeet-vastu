@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.9)
+# Messages after a state change (SUMV 0.2.10)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
@@ -36,7 +36,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept." | hydrateImage (next visit) | none (the visit-only picture is gone) | - |
 | "These walls do not close a room: close the gap or tick 'These open walls are intended'." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
 | "No closed room yet. Draw the walls so that they close." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
-| "You already have walls. Choose what to keep." | intake (replace) | none (asks the radio question: keep the walls, or start again) | - |
+| "Choose what to keep." | intake and PDF page (replace question) | none (asks the radio question: keep the walls, or start again) | - |
 | "The new picture has a different size or shape, so the walls may not line up. Check them in step 2." | setImage (shape changed by more than 5%) | picture replaced (added to the success text) | yes |
 | "Your traced walls are kept; the new picture is added under them. Check them in step 2." | setImage (keep) | picture added, walls kept | yes: sayAfterSave |
 | "Your earlier walls were replaced by the walls read from the new picture." | setImage (start again or a new PDF page, walls existed) | walls replaced | yes: sayAfterSave |
@@ -49,3 +49,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Add a plan picture, or keep walls, before you confirm this step." | confirmWhy (step 1) | none | - |
 | "Check the room count against your plan." | step 3 (static help) | none | - |
 | "A gap between two junctions may not be detected, and the app does not check this automatically." | step 3 (static help) | none | - |
+| "Keep everything I drew" | replace question (keep choice; the kept list follows in brackets) | none | - |
+| "Start again: remove what is listed above" | replace question (restart choice) | none | - |
+| "Removed:" (followed by the removed items) | setImage after a restart | items removed as listed by the table | yes: sayAfterSave |
+| This will remove: (followed by the counted items, generated from invalidate.js) | replace question | none (the question itself) | generated from the table |

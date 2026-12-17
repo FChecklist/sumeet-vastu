@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.9. Browser tests for audit B4 MJ-B4-1 and the confirm reason (m-B4-6).
+// Project SUMV, version 0.2.10. Browser tests for audit B4 MJ-B4-1 and the confirm reason (m-B4-6).
 // Each fails on 0.2.7. Runs against the built dist/ (playwright.config.js).
 const { test, expect } = require("@playwright/test");
 const path = require("path");
