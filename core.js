@@ -1,51 +1,37 @@
-/* Project SUMV, version 0.1.0. Change ID: SUMV-0.1.0-core. Date 2026-12-17.
-   Purpose: pure logic (no screen code): averages, above/below levels, red/green status,
-   the common red/green area of two chakras, and the angle of a point. Kept separate so the
-   unit tests can check the maths without a phone. */
+/* Project SUMV, version 0.1.1. Change ID: SUMV-0.1.1-core. Date 2026-12-17.
+   Purpose: the owner's rules, as plain functions (tested in core.test.js).
+   AVG = total / count; UPPER = (AVG + MAX) / 2; LOWER = (AVG + MIN) / 2.
+   GREEN = area > UPPER; RED = area < LOWER; otherwise NEUTRAL.
+   BORDERLINE = within 1 percent of either threshold (still shown with its colour). */
 (function (root) {
-  // Plain-English: the "average" of the zone values is the usual mean.
-  function average(values) {
-    if (!values.length) return 0;
-    return values.reduce((s, v) => s + v, 0) / values.length;
+  function summary(areas) {
+    const total = areas.reduce((s, v) => s + v, 0);
+    const n = areas.length || 1;
+    const avg = total / n;
+    const max = Math.max(...areas), min = Math.min(...areas);
+    return { total, avg, max, min, upper: (avg + max) / 2, lower: (avg + min) / 2 };
   }
-  // Owner formulas: above = (average + highest) / 2 ; below = (average + lowest) / 2
-  function aboveLevel(values) {
-    return (average(values) + Math.max(...values)) / 2;
+  // Colour of one zone. Strict comparisons. Borderline if within 1% of a threshold.
+  function classify(area, s) {
+    let colour = "neutral";
+    if (area > s.upper) colour = "green";
+    else if (area < s.lower) colour = "red";
+    const near = t => Math.abs(area - t) <= 0.01 * Math.abs(t);
+    const borderline = near(s.upper) || near(s.lower);
+    return { colour, borderline };
   }
-  function belowLevel(values) {
-    return (average(values) + Math.min(...values)) / 2;
+  function shares(areas, total) {
+    return areas.map(a => (total > 0 ? (a / total) * 100 : 0));
   }
-  // A zone is GREEN when its value is above the average, RED when below (equal = "even").
-  function statusOf(values) {
-    const avg = average(values);
-    return values.map(v => (v > avg ? "green" : v < avg ? "red" : "even"));
+  // Common area categories (requirement 15). ASSUMPTION confirmed by owner spec: the three
+  // results are green-in-both, red-in-both, and conflict (green in one chakra, red in the other).
+  function commonCategory(c16, c12) {
+    if (c16 === "green" && c12 === "green") return "green-both";
+    if (c16 === "red" && c12 === "red") return "red-both";
+    if ((c16 === "green" && c12 === "red") || (c16 === "red" && c12 === "green")) return "conflict";
+    return null;
   }
-  // Angle in degrees clockwise from north (0 = up), for a point relative to a centre.
-  function angleDeg(dx, dy) {
-    const a = (Math.atan2(dx, -dy) * 180) / Math.PI; // screen y grows downward
-    return (a + 360) % 360;
-  }
-  // Which zone index (0-based) a given angle falls in, for a list of zones {start,end}.
-  function zoneIndexOf(zones, angle) {
-    for (let i = 0; i < zones.length; i++) {
-      if (angle >= zones[i].start && angle < zones[i].end) return i;
-    }
-    return zones.length - 1;
-  }
-  // Common area: angles (sampled every 1 degree) where the 16-zone status is green and the
-  // 12-zone status is red, and the reverse. Returns the two sample lists so the screen can
-  // shade them. ASSUMPTION for owner: "common area of red and green" read as this pairing.
-  function commonRedGreen(zones16, status16, zones12, status12) {
-    const greenRed = [], redGreen = [];
-    for (let a = 0; a < 360; a += 1) {
-      const s16 = status16[zoneIndexOf(zones16, a)];
-      const s12 = status12[zoneIndexOf(zones12, a)];
-      if (s16 === "green" && s12 === "red") greenRed.push(a);
-      if (s16 === "red" && s12 === "green") redGreen.push(a);
-    }
-    return { greenRed, redGreen };
-  }
-  const api = { average, aboveLevel, belowLevel, statusOf, angleDeg, zoneIndexOf, commonRedGreen };
+  const api = { summary, classify, shares, commonCategory };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_CORE = api;
 })(typeof window !== "undefined" ? window : globalThis);

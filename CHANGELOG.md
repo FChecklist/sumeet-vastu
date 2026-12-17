@@ -1,9 +1,17 @@
+## 0.1.2 (17 Dec 2026): 12-zone offsets confirmed by owner; inferred marker removed
+
 # Changelog: Sumeet Vastu Project (SUMV)
 
-## 0.1.0 (17 Dec 2026), preview only, not live for the owner yet
-- Stage 1 build: intake (image; PDF not yet), basic outline read, editable walls and objects by finger, "Plan is correct" step.
-- 16-zone Mahavastu chakra (standard 22.5 degree zones), PLACEHOLDER 12-zone chakra (30 degree, names TBD).
-- Bar charts for both chakras, green above average / red below, above and below levels, common red/green area.
-- Layer rotation for map and both chakras. North is up.
-- Unit tests (node --test) for averages, formulas, status, angles, zone tables and common area.
-- Not built yet: PDF reading, room and bathroom detection (req 5 and 6 partial), 12-zone real definition (owner).
+## 0.1.1 (17 Dec 2026), owner spec for requirements 10 to 17
+- 16-zone table from the owner's sheet (NE..NNE, 22.5 degrees, each centred on its direction).
+- 12-zone table (30 degrees, centred on N, N-NE, ..., N-NW). Owner confirmed 17 Dec 2026.
+- Area per zone by exact polygon-wedge clipping (not pixel counting).
+- Rules: AVG = total/n, UPPER = (AVG+MAX)/2, LOWER = (AVG+MIN)/2. GREEN > UPPER, RED < LOWER, strict. Borderline within 1%.
+- Bar charts per chakra with UPPER and LOWER lines, % share, borderline marker.
+- Centre marker movable; default is plan centroid (brahmasthan rule to confirm).
+- Map and layer rotation recompute the areas live. North fixed up.
+- Common area (req 15): green-in-both, red-in-both, conflict; each toggleable.
+- Unit tests include the owner sample (total 272629, AVG 17039.3, UPPER 28282.2, LOWER 9077.2).
+
+## 0.1.0 (17 Dec 2026)
+- Stage 1 build; 12-zone placeholder (replaced in 0.1.1).
