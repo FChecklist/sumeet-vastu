@@ -40,7 +40,10 @@
     const b = s.kind ? s : level(a, s);
     return { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } };
   }
-  const api = { END_R, WALL_R, ANGLE, snap, level, onWall, newWall };
+  // A wall this short is a slip of the finger, not a wall.
+  const MIN_LEN = 6;
+  const tooShort = w => dist(w.a, w.b) < MIN_LEN;
+  const api = { END_R, WALL_R, ANGLE, MIN_LEN, snap, level, onWall, newWall, tooShort };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_SNAP = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -56,7 +56,15 @@
     }
     return d;
   }
-  const api = { orderCorners, outputSize, homography, apply, warp };
+  // Four ordered corners make a usable box only when every turn goes the same way (no dent, no straight line).
+  function isBox(c) {
+    const turns = c.map((p, i) => {
+      const q = c[(i + 1) % 4], r = c[(i + 2) % 4];
+      return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
+    });
+    return turns.every(t => t > 1e-6) || turns.every(t => t < -1e-6);
+  }
+  const api = { isBox, orderCorners, outputSize, homography, apply, warp };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_STRAIGHTEN = api;
 })(typeof window !== "undefined" ? window : globalThis);

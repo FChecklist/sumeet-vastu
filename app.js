@@ -127,15 +127,27 @@
     history.push(JSON.stringify(snap));
     if (history.length > 60) history.shift();
   }
-  function undo() {
+  // Photos as they were before 'Make straight', kept for this visit (as long as Undo itself).
+  const beforeStraight = {};
+  async function undo() {
     if (!history.length) return;
     const prev = JSON.parse(history.pop());
-    const pictureChanged = (prev.imgId || null) !== (S.img ? S.img.id || null : null);
+    let pictureChanged = (prev.imgId || null) !== (S.img ? S.img.id || null : null);
     SNAP_KEYS.forEach(k => { S[k] = prev[k]; });
-    $("intake-msg").textContent = pictureChanged
+    let warning = "";
+    const old = pictureChanged ? beforeStraight[prev.imgId] : null;
+    if (old) {
+      S.img = old.img; S.imgVisitOnly = old.visitOnly; pictureChanged = false;
+      if (!old.visitOnly) {
+        try { await idbPut(old.img.href); }
+        catch (e) { S.imgVisitOnly = true; warning = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only."; }
+      }
+    }
+    const text = pictureChanged
       ? "Undone. The picture cannot be undone: the plan shows the picture as it is now."
-      : "Undone.";
-    save(); refresh();
+      : "Undone." + warning;
+    refresh();
+    sayAfterSave($("intake-msg"), text);
   }
 
   // ---------- geometry helpers ----------
@@ -261,6 +273,11 @@
     const det = SUMV_DETECT.detectWalls(small.getContext("2d").getImageData(0, 0, dw, dh).data, dw, dh);
     const f = fit(w, h), sx = (w / dw) * f.s;
     const pt = (x, y) => ({ x: f.ox + x * sx, y: f.oy + y * sx });
+    // straightening keeps the old photo, so Undo can bring back photo and work together
+    if (opts.straight && S.img) {
+      if (!S.img.id) S.img.id = "before-" + Date.now().toString(36);
+      beforeStraight[S.img.id] = { img: S.img, visitOnly: S.imgVisitOnly };
+    }
     mark();
     let shrunkFallback = false;
     let href = mime ? canvas.toDataURL(mime, quality) : canvas.toDataURL("image/png");
@@ -277,13 +294,19 @@
     // A new picture: what it clears is the table's job (invalidate.js). Size or shape change: warn (MJ-B3-2).
     const oldImg = S.img;
     let shapeNote = "";
-    if (oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
+    if (!opts.straight && oldImg && Math.abs(oldImg.w / oldImg.h - w / h) / (oldImg.w / oldImg.h) > 0.05) shapeNote = " The new picture has a different size or shape, so the walls may not line up. Check them in step 2.";
     const hadWalls = S.walls.length > 0;
     const goneBefore = SUMV_INVALIDATE.describeTrigger(S, "new-picture").removes;
     if (opts.keepWalls) SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-keep");
     else SUMV_INVALIDATE.applyInvalidation(S, "picture-replace-restart");
     opts.hadWalls = hadWalls && !opts.keepWalls;
     opts.gone = opts.keepWalls ? [] : goneBefore;
+    if (opts.straight) {
+      // the list the user agreed to; the scale belongs to the old photo, so it goes too
+      opts.gone = opts.straight.gone; opts.hadWalls = false;
+      S.measured = false; S.perFt = null; S.scaleMode = false; S.scalePts = [];
+      S.centreNote = ""; S.lastCentre = null;
+    }
     S.img = { href, w, h, name, f, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36) };   // id: undo can tell pictures apart
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
@@ -294,7 +317,8 @@
     if (opts.visitOnly) note = " Kept for this visit only. It will not be there after a refresh.";
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
     let text;
-    if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
+    if (opts.straight) text = "Photo made straight. Now check the walls." + (S.walls.length ? "" : " No walls found.");
+    else if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
     else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
     else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
     const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
@@ -346,10 +370,21 @@
     img.src = S.img.href;
   }
   function closeStraighten() { straight = null; $("straight").hidden = true; }
+  function madeByUser() {
+    const own = S.walls.filter(w => S.wallsOk || w.src !== "suggested").length;
+    const gone = SUMV_INVALIDATE.describeTrigger(S, "new-picture").removes
+      .filter(r => r.key !== "walls").map(r => ({ label: r.text }));
+    if (own) gone.unshift({ label: own + " walls you kept or drew" });
+    if (S.measured) gone.push({ label: "the scale" });
+    return gone;
+  }
   async function makeStraight() {
+    if (!straight) return;
     const c = SUMV_STRAIGHTEN.orderCorners(straight.pts), img = straight.img;
-    // walls the user drew would be lost: ask first
-    if (S.walls.some(w => w.src !== "suggested") && !confirm("Make the photo straight? The walls you drew will be removed. You can undo.")) return;
+    if (!SUMV_STRAIGHTEN.isBox(c)) { $("straight-msg").textContent = "Those corners do not make a box. Tap Again."; return; }
+    // anything the user confirmed or made would be lost: ask first, and name it
+    const gone = madeByUser();
+    if (gone.length && !confirm("Make the photo straight? This will remove: " + gone.map(r => r.label).join(", ") + ". You can get it back with Undo.")) return;
     const src = document.createElement("canvas"); src.width = img.width; src.height = img.height;
     const sg = src.getContext("2d"); sg.drawImage(img, 0, 0);
     const size = SUMV_STRAIGHTEN.outputSize(c, 2000);
@@ -358,8 +393,8 @@
     const out = document.createElement("canvas"); out.width = size.w; out.height = size.h;
     out.getContext("2d").putImageData(new ImageData(px, size.w, size.h), 0, 0);
     closeStraighten();
-    await setImage(out, S.img.name, "image/jpeg", 0.9, { visitOnly: S.imgVisitOnly });
-    $("intake-msg").textContent = "Photo made straight. Now check the walls.";
+    // setImage writes the message itself, with the removed list and any save or storage warning
+    await setImage(out, S.img.name, "image/jpeg", 0.9, { visitOnly: S.imgVisitOnly, straight: { gone } });
   }
   $("straight-canvas").addEventListener("pointerdown", e => {
     if (!straight || straight.pts.length >= 4) return;
@@ -572,6 +607,12 @@
       const s = SUMV_SNAP.snap(S.walls[q.i][q.k], S.walls, ids);
       if (s.kind) S.walls[q.i][q.k] = { x: s.x, y: s.y };
     });
+    // a drag that would squash a wall to nothing is put back
+    if (Array.from(ids).some(i => SUMV_SNAP.tooShort(S.walls[i]))) {
+      drag.points.forEach(q => { S.walls[q.i][q.k] = q.o; });
+      history.pop();
+      return false;
+    }
     ids.forEach(i => { S.walls[i].src = "traced"; });
     return true;
   }
@@ -635,7 +676,9 @@
       }
       if (S.step === 2 && currentTool() === "trace" && moved > 10) {
         mark();
-        S.walls.push(Object.assign(SUMV_SNAP.newWall(start, p, S.walls), { src: "traced" }));
+        const made = SUMV_SNAP.newWall(start, p, S.walls);
+        if (SUMV_SNAP.tooShort(made)) { history.pop(); refresh(); return; }
+        S.walls.push(Object.assign(made, { src: "traced" }));
         SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return;
       }
       if (S.step === 2 && currentTool() === "erase" && moved < 10) {
@@ -1243,7 +1286,7 @@
   $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
   $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
   $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
-  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
+  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; wantStraight = false; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
   $("replace-ok").addEventListener("click", async () => {
     const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
     if (!f) return;

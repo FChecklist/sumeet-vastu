@@ -18,3 +18,7 @@ test("a nearly level or upright new wall is made exact; a slanted one is kept", 
   assert.deepEqual(P.newWall({ x: 20, y: 200 }, { x: 28, y: 380 }, []).b, { x: 20, y: 380 });
   assert.deepEqual(P.newWall({ x: 20, y: 200 }, { x: 120, y: 280 }, []).b, { x: 120, y: 280 });
 });
+test("a wall that snaps onto one point is too short to keep", () => {
+  assert.equal(P.tooShort(P.newWall({ x: 95, y: 100 }, { x: 108, y: 103 }, walls)), true);
+  assert.equal(P.tooShort(P.newWall({ x: 100, y: 100 }, { x: 100, y: 200 }, walls)), false);
+});

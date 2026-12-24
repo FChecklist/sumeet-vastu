@@ -30,3 +30,9 @@ test("the output is never longer than the limit", () => {
   const s = T.outputSize([{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 2000 }, { x: 0, y: 2000 }], 2000);
   assert.deepEqual(s, { w: 2000, h: 1000 });
 });
+test("a dented or flat set of corners is refused; a tilted box is accepted", () => {
+  assert.equal(T.isBox(T.orderCorners(quad)), true);
+  const dent = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 40, y: 30 }, { x: 0, y: 100 }];
+  assert.equal(T.isBox(T.orderCorners(dent)), false);
+  assert.equal(T.isBox([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]), false);
+});

@@ -4,6 +4,7 @@
 - Walls: suggestions are dashed until kept. Add, move (end or whole wall) and remove by finger, with a magnifier and snapping. A finger now lands where it touches when the plan area is not square.
 - New chakra screen after the walls: 16-zone watermark under 12-zone under the walls, both ticked by default; photo hidden unless 'Show photo' is ticked, then faint.
 - North: pick from a list or turn with big buttons. The drawing turns; the chakras stay. The rotation slider and chakra rotation are removed. Calculations are unchanged.
+- After the audit of PR 7: 'Make photo straight' asks before removing anything confirmed or made and names it, clears the scale, keeps the removed list and save warnings, and Undo brings back the work and the old photo (until a reload). Dented corner taps and zero-length walls are refused. CI uploads phone screenshots.
 - Older saved plans open. Equal chakra turns become a drawing turn (same areas); unequal ones are kept until the user presses 'Put chakras straight'.
 
 ## 0.2.14 (24 Dec 2026). Not deployed.
