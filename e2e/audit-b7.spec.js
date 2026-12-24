@@ -5,6 +5,8 @@ const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
 
+// closed room, so step 3 stays confirmed
+const CLOSED = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
 async function openWithPlan(page, state) {
   await page.goto(URL);
   await page.evaluate(() => { localStorage.clear(); });
@@ -56,7 +58,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
     });
 
     test("MJ-B7-1: every area control applies to the drawn area; Covered too", async ({ page }) => {
-      await openWithPlan(page, { step: 4, done: { 1: true, 2: true, 3: true, 4: false, 5: false }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoor: [], stairs: [] });
+      await openWithPlan(page, { step: 4, done: { 1: true, 2: true, 3: true, 4: false, 5: false }, wallsOk: true, walls: CLOSED, roomsOk: true, bathsOk: true, stairsOk: true, outdoor: [], stairs: [] });
       await dragOnPlan(page, 0.05, 0.6, 0.2, 0.8);
       let st = await saved(page);
       expect(st.outdoor.length).toBe(1);
@@ -72,7 +74,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
     });
 
     test("with nothing selected, the controls set the next area drawn, and the label says so", async ({ page }) => {
-      await openWithPlan(page, { step: 4, done: { 1: true, 2: true, 3: true, 4: false, 5: false }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoor: [], stairs: [] });
+      await openWithPlan(page, { step: 4, done: { 1: true, 2: true, 3: true, 4: false, 5: false }, wallsOk: true, walls: CLOSED, roomsOk: true, bathsOk: true, stairsOk: true, outdoor: [], stairs: [] });
       await expect(page.locator("#struct-target")).toContainText("set the next stair or area");
       await page.locator('input[name="ot"][value="Shaft"]').check({ force: true });
       await dragOnPlan(page, 0.05, 0.6, 0.2, 0.8);
