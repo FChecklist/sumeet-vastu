@@ -145,3 +145,23 @@ test("a small closed box beside loose walls covers little of the plan; a whole h
   assert.ok(M.coverage(house, M.roomFaces(house)) > 0.99);
   assert.ok(M.coverage(loose, M.roomFaces(loose)) < M.MIN_COVER);
 });
+
+const J = require("./rooms.js");
+const wall = (x1, y1, x2, y2) => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+const fourSides = (x0, y0, x1, y1) => [wall(x0, y0, x1, y0), wall(x1, y0, x1, y1), wall(x1, y1, x0, y1), wall(x0, y1, x0, y0)];
+test("a detached toilet and an open compound wall give a small covered share", () => {
+  const toilet = fourSides(20, 20, 180, 140).concat(fourSides(320, 320, 370, 370));
+  const compound = fourSides(100, 100, 220, 200).concat([wall(20, 20, 380, 20), wall(380, 20, 380, 380), wall(380, 380, 20, 380)]);
+  for (const plan of [toilet, compound]) {
+    const c = J.coverage(plan, J.roomFaces(plan));
+    assert.ok(c > 0 && c < J.MIN_COVER, String(c));
+  }
+});
+// joining must close small misses only, never bridge a real opening or merge two walls
+test("joining leaves real openings and separate walls alone", () => {
+  const same = list => assert.deepEqual(J.joinEnds(list, 12), list);
+  same([wall(0, 0, 100, 0), wall(130, 0, 250, 0)]);        // a doorway in one straight wall
+  same([wall(0, 0, 200, 0), wall(0, 10, 200, 10)]);        // two walls of a narrow passage
+  same([wall(0, 0, 200, 0), wall(100, 30, 100, 150)]);     // a wall that stops well short of another
+  same([wall(0, 0, 100, 0), wall(160, 40, 160, 150)]);     // corners that are far apart
+});

@@ -18,7 +18,7 @@
   const blank = () => ({
     step: 1, done: { 1: false, 2: false, 3: false, 4: false, 5: false },
     img: null, imgNote: "", walls: [], wallsOk: false,
-    rooms: {}, roomsOk: false, bathsOk: false, stairs: [], stairsOk: false,
+    rooms: {}, roomsOk: false, smallOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
     perFt: null, measured: false, imgVisitOnly: false, selArea: null, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
@@ -119,7 +119,7 @@
   // never in a snapshot (it is stored once, in IndexedDB, A1 M6); its identity is, so undo can say when the picture
   // now shown is not the one the snapshot was made with (A7 3).
   const SNAP_KEYS = ["walls", "rooms", "holes", "stairs", "outdoor", "leaveOut", "measured", "perFt", "rot", "manualCentre",
-    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "selArea", "selCtx", "sel", "centreSig"];
+    "done", "wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "smallOk", "selArea", "selCtx", "sel", "centreSig"];
   function mark() {
     const snap = {};
     SNAP_KEYS.forEach(k => { snap[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); });
@@ -534,7 +534,7 @@
     // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
     // A leak (a missing piece of wall) is drawn as the red dashed segment itself; a wall end as a red dot (audit A3 M2).
     const drawnDots = new Set();
-    if ((S.step === 3 || S.step === 2) && !chakraScreen()) gapsNow().forEach(gp => {
+    if ((S.step === 3 || S.step === 2) && !chakraScreen()) (S.step === 2 ? SUMV_ROOMS.gaps(S.walls) : gapsNow()).forEach(gp => {
       if (gp.kind === "leak") {
         const l = document.createElementNS(NS, "line");
         Object.entries({ x1: gp.a.x, y1: gp.a.y, x2: gp.b.x, y2: gp.b.y, stroke: "#c2332d", "stroke-width": 2.5, "stroke-dasharray": "5 4" }).forEach(([k, v]) => l.setAttribute(k, v));
@@ -863,13 +863,14 @@
   function roomGate() {
     const n = rooms().length, gaps = gapsNow().length;
     const small = n > 0 && SUMV_ROOMS.coverage(wallsForRooms(), rooms()) < SUMV_ROOMS.MIN_COVER;
-    const blocked = n === 0 || small || (gaps > 0 && !S.openIntended);
+    // a small closed part is a warning the user can accept: a detached toilet or a compound wall is a real plan
+    const blocked = n === 0 || (small && !S.smallOk) || (gaps > 0 && !S.openIntended);
     // no closed room is the real reason and takes priority; the intended tick only applies once a room exists (MJ-B6-1)
     let msg = "";
     if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
-    else if (small) msg = "The outer wall of the house is not closed: only a small part is inside a room. Go back to step 2 and join the outer walls.";
+    else if (small && !S.smallOk) msg = "Only a small part of your walls is inside a closed room. Check the outer wall of the house. Results count only the closed rooms.";
     else if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
-    return { n, gaps, blocked, msg, intendedOffered: n > 0 && gaps > 0 && !small };
+    return { n, gaps, small, blocked, msg, intendedOffered: n > 0 && gaps > 0 };
   }
   // What the walls on screen make, dashed ones included, so a problem is seen before the walls are ticked.
   function wallsFound() {
@@ -877,7 +878,7 @@
     const found = SUMV_ROOMS.roomFaces(S.walls), ends = SUMV_ROOMS.openEnds(S.walls).length;
     if (!found.length) return "No closed room yet. Join the walls with Add or Move.";
     let text = "Rooms closed: " + found.length + ". Is that right?";
-    if (SUMV_ROOMS.coverage(S.walls, found) < SUMV_ROOMS.MIN_COVER) text += " The outer wall is not closed.";
+    if (SUMV_ROOMS.coverage(S.walls, found) < SUMV_ROOMS.MIN_COVER) text += " Only a small part of the walls is inside a room.";
     if (ends) text += " Red dots show " + ends + " wall ends that do not join.";
     return text;
   }
@@ -892,6 +893,8 @@
     $("open-msg").hidden = !g.msg; $("open-msg").textContent = g.msg;
     $("open-intended-row").hidden = !g.intendedOffered;
     $("open-ok").checked = S.openIntended;
+    $("small-row").hidden = !g.small;
+    $("small-ok").checked = S.smallOk;
     $("rooms-ok").disabled = g.blocked;
     if (g.blocked && S.roomsOk) { S.roomsOk = false; }
     const sel = selectedRoom();
@@ -1311,8 +1314,9 @@
     // without a picture the results cannot be drawn: say so, and disable the chips that would show them (MJ-B6-2)
     const noPic = !S.img && S.step === 5;
     const noWalls = !noPic && S.step === 5 && S.walls.length === 0;
-    $("results-why").hidden = !(noPic || noWalls);
-    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : (noWalls ? "No walls drawn. Results are not meaningful yet." : "");
+    const part = !noPic && !noWalls && S.step === 5 && roomGate().small;
+    $("results-why").hidden = !(noPic || noWalls || part);
+    $("results-why").textContent = noPic ? "Results need a plan picture. Add one in step 1." : (noWalls ? "No walls drawn. Results are not meaningful yet." : (part ? "Only a small part of your walls is inside a closed room. Check the outer wall of the house. Results count only the closed rooms." : ""));
     if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
 
     ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
@@ -1419,6 +1423,7 @@
   $$(".sub").forEach(b => b.addEventListener("click", () => { S.sub = b.dataset.sub; save(); refresh(); }));
   $("rooms-ok").addEventListener("change", e => { S.roomsOk = e.target.checked; save(); refresh(); });
   $("open-ok").addEventListener("change", e => { S.openIntended = e.target.checked; save(); refresh(); });
+  $("small-ok").addEventListener("change", e => { S.smallOk = e.target.checked; save(); refresh(); });
   NEST_RADIOS().forEach(i => i.addEventListener("change", e => {
     const sel = S.sel; if (!sel) return;
     mark(); S.holes[sel] = e.target.value; save(); refresh();

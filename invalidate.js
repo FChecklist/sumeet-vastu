@@ -44,7 +44,7 @@
   };
 
   // Confirmations that a change makes false (the done steps and the gate flags). Kept separate from the items.
-  const WALL_FLAGS = ["wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended"];
+  const WALL_FLAGS = ["wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "smallOk"];
   const CONFIRM = {
     "wall-edit": { done: [2, 3, 4, 5], flags: WALL_FLAGS, clear: ["sel", "centreSig"] },
     "map-turn": { done: [], flags: ["centreOk"], clear: [] },

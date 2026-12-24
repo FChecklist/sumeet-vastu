@@ -33,6 +33,8 @@
   function upgrade(S, saved) {
     S.show = Object.assign({ c16: true, c12: true, common: false, padas: false, photo: false, tracePhoto: true }, S.show);
     if (!saved.ui) { S.show.c16 = true; S.show.c12 = true; migrate(S); }
+    // a plan whose rooms were confirmed before the small-part warning existed stays confirmed
+    if (saved.roomsOk && saved.smallOk === undefined) S.smallOk = true;
     S.ui = 3;
     return S;
   }

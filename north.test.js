@@ -37,3 +37,9 @@ test("upgrade: an old plan shows both chakras; a new plan keeps the user's choic
   const now = N.upgrade({ rot: { map: 0, c16: 0, c12: 0 }, show: { c16: false, c12: true } }, { ui: 3 });
   assert.equal(now.show.c16, false);
 });
+test("a plan confirmed before the small-part warning stays accepted; a new one does not", () => {
+  const rot = () => ({ map: 0, c16: 0, c12: 0 });
+  assert.equal(N.upgrade({ rot: rot(), smallOk: false }, { ui: 3, roomsOk: true }).smallOk, true);
+  assert.equal(N.upgrade({ rot: rot(), smallOk: false }, { ui: 3, roomsOk: false }).smallOk, false);
+  assert.equal(N.upgrade({ rot: rot(), smallOk: false }, { ui: 3, roomsOk: true, smallOk: false }).smallOk, false);
+});

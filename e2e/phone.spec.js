@@ -44,7 +44,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect(st.walls.filter(x => x.src === "suggested")).toEqual([]);
     });
 
-    test("a tiny box cannot stand for the house", async ({ page }) => {
+    test("a tiny box does not stand for the house without the user saying so", async ({ page }) => {
       await fresh(page);
       await page.evaluate(k => {
         const seg = (x1, y1, x2, y2) => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 }, src: "traced" });
@@ -52,9 +52,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
           walls: [seg(40, 40, 360, 40), seg(360, 40, 360, 360), seg(60, 60, 100, 60), seg(100, 60, 100, 100), seg(100, 100, 60, 100), seg(60, 100, 60, 60)] }));
       }, KEY);
       await page.reload();
-      await expect(page.locator("#open-msg")).toContainText("outer wall of the house is not closed");
+      await expect(page.locator("#open-msg")).toContainText("Only a small part of your walls");
       await expect(page.locator("#rooms-ok")).toBeDisabled();
-      await expect(page.locator("#open-intended-row")).toBeHidden();
+      await expect(page.locator("#small-row")).toBeVisible();
     });
 
     test("no pull-to-refresh, a bigger panel on request, and the menu closes", async ({ page }) => {
