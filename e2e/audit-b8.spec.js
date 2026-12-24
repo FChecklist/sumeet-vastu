@@ -386,7 +386,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.evaluate(([k, s]) => { const cur = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(Object.assign(cur, s))); },
-        [KEY, { step: 1, done: { 1: true, 2: true, 3: true, 4: true, 5: true }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoorOk: true }]);
+        [KEY, { step: 1, walls: WALLS, done: { 1: true, 2: true, 3: true, 4: true, 5: true }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoorOk: true }]);
       await page.reload();
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
       await page.locator("#remove-img").click();
