@@ -8,6 +8,7 @@ const KEY = "sumv.state.v020";
 const saved = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
 
 async function tapCorners(page, list) {
+  await expect(page.locator("#straight-canvas")).toBeVisible();   // the photo loads first
   const cv = await page.locator("#straight-canvas").boundingBox();
   for (const [x, y] of list) await page.mouse.click(cv.x + cv.width * x, cv.y + cv.height * y);
 }
