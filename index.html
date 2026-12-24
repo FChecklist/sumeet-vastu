@@ -38,7 +38,6 @@
       <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra (north up)"></svg>
       <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan: walls and rooms"></svg>
       <svg id="loupe" class="loupe" viewBox="0 0 70 70" aria-hidden="true" hidden></svg>
-      <label id="photo-row" class="photo-row" hidden><input type="checkbox" id="show-photo"> Show photo</label>
       <p id="plan-empty" class="empty">No plan yet. Add a photo, image or PDF in step 1.</p>
     </div>
   </section>
@@ -46,6 +45,7 @@
   <!-- SHEET: one step at a time -->
   <section id="sheet" aria-live="polite">
     <div id="sheet-body">
+      <label id="photo-row" class="check" hidden><input type="checkbox" id="show-photo"> Show photo</label>
 
       <!-- STEP 1 -->
       <div class="step" data-for="1">

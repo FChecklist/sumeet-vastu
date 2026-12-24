@@ -596,6 +596,7 @@
       svg.setPointerCapture(e.pointerId);
       const p = toPlan(svg, e);
       if (chakraScreen()) return;
+      e.preventDefault();                 // no text selection or native drag while drawing
       down = { p, t: Date.now() };
       if (S.step === 2 && currentTool() === "move") {
         drag = grab(p);
