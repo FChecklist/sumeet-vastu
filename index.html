@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.2.14. Change ID: SUMV-0.2.0-ui. Date 2026-12-17.
+<!-- Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-screens. Date 2026-12-24.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.2.14</title>
+<title>Sumeet Vastu Project (SUMV) v0.3.0</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -17,6 +17,7 @@
     <nav id="dots" aria-label="Steps">
       <button class="dot" data-step="1" aria-label="Step 1: Add plan">1</button>
       <button class="dot" data-step="2" aria-label="Step 2: Trace walls">2</button>
+      <button id="look-dot" class="dot-look" aria-label="Your chakra">&#10042;</button>
       <button class="dot" data-step="3" aria-label="Step 3: Rooms, bathrooms, stairs">3</button>
       <button class="dot" data-step="4" aria-label="Step 4: Balcony and verandah">4</button>
       <button class="dot" data-step="5" aria-label="Step 5: Chakras and results">5</button>
@@ -33,8 +34,11 @@
   <!-- MAP: always pinned -->
   <section id="plan-pane" aria-label="Plan">
     <div class="stage-wrap">
-      <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan: map image, walls, rooms"></svg>
-      <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra overlay (north up)"></svg>
+      <svg id="under" class="stage" viewBox="0 0 400 400" aria-label="Plan photo"></svg>
+      <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra (north up)"></svg>
+      <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan: walls and rooms"></svg>
+      <svg id="loupe" class="loupe" viewBox="0 0 70 70" aria-hidden="true" hidden></svg>
+      <label id="photo-row" class="photo-row" hidden><input type="checkbox" id="show-photo"> Show photo</label>
       <p id="plan-empty" class="empty">No plan yet. Add a photo, image or PDF in step 1.</p>
     </div>
   </section>
@@ -45,12 +49,14 @@
 
       <!-- STEP 1 -->
       <div class="step" data-for="1">
-        <p>Take a photo, or upload an image or PDF of the plan.</p>
-        <div class="btnrow">
-          <label class="btn" for="file">Choose image or PDF</label>
-          <label class="btn" for="photo">Take a photo</label>
+        <p>Add the house plan.</p>
+        <div class="startbtns">
+          <label class="btn big one" for="photo"><span aria-hidden="true">&#128247;</span> Take a photo</label>
+          <label class="btn big two" for="pdf"><span aria-hidden="true">&#128196;</span> Upload PDF</label>
+          <label class="btn big three" for="file"><span aria-hidden="true">&#128444;</span> Upload image</label>
         </div>
-        <input id="file" type="file" accept="image/*,application/pdf" hidden>
+        <input id="pdf" type="file" accept="application/pdf" hidden>
+        <input id="file" type="file" accept="image/*" hidden>
         <input id="photo" type="file" accept="image/*" capture="environment" hidden>
         <fieldset id="big-choice" class="choice" hidden>
           <legend>This picture is large. How should it be kept?</legend>
@@ -73,6 +79,7 @@
           <span id="caption" class="msg"></span>
         </div>
         <p id="intake-msg" class="msg" role="status"></p>
+        <button id="straighten-btn" class="btn" hidden>Make photo straight</button>
         <button id="remove-img" class="btn" hidden>Remove plan image</button>
         <fieldset id="remove-choice" class="choice" hidden>
           <legend>When you remove the image:</legend>
@@ -84,11 +91,11 @@
 
       <!-- STEP 2 -->
       <div class="step" data-for="2" hidden>
-        <p>Trace the walls with one finger. Dashed lines are <b>Suggested</b> from the image until you confirm them.</p>
+        <p>Dashed lines are my guess. Fix them with your finger. In <b>Move</b>, tap a dashed line to keep it.</p>
         <div class="chips" role="radiogroup" aria-label="Wall tool">
-          <label class="chip"><input type="radio" name="tool" value="trace" checked><span>Trace</span></label>
-          <label class="chip"><input type="radio" name="tool" value="move"><span>Move end</span></label>
-          <label class="chip"><input type="radio" name="tool" value="erase"><span>Erase</span></label>
+          <label class="chip"><input type="radio" name="tool" value="trace" checked><span>+ Add wall</span></label>
+          <label class="chip"><input type="radio" name="tool" value="move"><span>&#8596; Move</span></label>
+          <label class="chip"><input type="radio" name="tool" value="erase"><span>&#10005; Remove</span></label>
           <button id="undo" class="chip-btn">Undo</button>
         </div>
         <div class="scale">
@@ -102,6 +109,33 @@
           </div>
         </div>
         <label class="check"><input type="checkbox" id="walls-ok"> Walls match my plan</label>
+      </div>
+
+      <!-- CHAKRA SCREEN: after the walls, before the rooms -->
+      <div class="step" data-for="look" hidden>
+        <p>Here is the house on the chakra. Where is North?</p>
+      </div>
+
+      <!-- Shared by the chakra screen and the results -->
+      <div id="chakra-tools" hidden>
+        <label class="field">North on your plan is at <select id="north"></select></label>
+        <div class="turns">
+          <button class="btn" data-turn="-5">&#8634; Turn left</button>
+          <button class="btn" data-turn="5">Turn right &#8635;</button>
+          <button class="btn" data-turn="-1">A little left</button>
+          <button class="btn" data-turn="1">A little right</button>
+        </div>
+        <p class="msg">Drawing turned <span id="turn-v">0&deg;</span>. North is always at the top.</p>
+        <div id="legacy-rot" class="choice" hidden>
+          <p class="msg">This saved plan has turned chakras. Its results are kept as they were.</p>
+          <button id="legacy-ok" class="btn">Put chakras straight</button>
+        </div>
+        <div class="chips">
+          <label class="chip"><input type="checkbox" id="chk16"><span>16-zone</span></label>
+          <label class="chip"><input type="checkbox" id="chk12"><span>12-zone</span></label>
+        </div>
+        <p class="msg">Drag the black dot to move the centre.</p>
+        <button id="centre-back" class="btn">Back to centre of gravity</button>
       </div>
 
       <!-- STEP 3 (3a rooms, 3b bathrooms, 3c stairs) -->
@@ -187,21 +221,9 @@
         <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth. NE, S, WSW, W, WNW and NW have no element on the owner's sheet (NE to confirm).</p>
         <label class="check"><input type="checkbox" id="centre-ok"> Centre is right</label>
         <p id="centre-line" class="msg"></p>
-        <button id="centre-back" class="btn">Back to centre of gravity</button>
         <div class="chips">
-          <label class="chip"><input type="checkbox" id="chk16"><span>16-zone</span></label>
-          <label class="chip"><input type="checkbox" id="chk12"><span>12-zone</span></label>
           <label class="chip"><input type="checkbox" id="chkCommon"><span>Common</span></label>
           <label class="chip"><input type="checkbox" id="chkPadas"><span>Padas</span></label>
-        </div>
-        <div class="rotate-row">
-          <div class="seg" role="radiogroup" aria-label="Layer to turn">
-            <label><input type="radio" name="layer" value="map" checked><span>Map</span></label>
-            <label><input type="radio" name="layer" value="c16"><span>16</span></label>
-            <label><input type="radio" name="layer" value="c12"><span>12</span></label>
-          </div>
-          <input id="rot" type="range" min="0" max="359" value="0" aria-label="Rotation of the chosen layer">
-          <span id="rot-v" class="rot-v">0&deg;</span>
         </div>
         <details id="charts-sheet" open>
           <summary>Bar charts</summary>
@@ -223,7 +245,16 @@
     </footer>
   </section>
 </div>
+<div id="straight" class="straight" role="dialog" aria-label="Make the photo straight" hidden>
+  <p><b>Tap the 4 corners of the plan.</b></p>
+  <canvas id="straight-canvas"></canvas>
+  <p id="straight-msg" class="msg" role="status"></p>
+  <div class="row3"><button id="straight-skip" class="btn">Skip</button><button id="straight-again" class="btn">Again</button><button id="straight-ok" class="btn primary" disabled>Make straight</button></div>
+</div>
 <script src="zones.js"></script>
+<script src="north.js"></script>
+<script src="snap.js"></script>
+<script src="straighten.js"></script>
 <script src="detect.js"></script>
 <script src="rooms.js"></script>
 <script src="area.js"></script>

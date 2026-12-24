@@ -31,9 +31,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.locator("#centre-line")).toContainText("Centre of gravity");
       await page.locator("#centre-ok").check({ force: true });
       await expect(page.locator("#centre-line")).toContainText("(confirmed)");
-      // turn the MAP (the radio 'Map' is the default layer)
-      await page.locator('input[name="layer"][value="map"]').check({ force: true });
-      await page.locator("#rot").fill("90");
+      // turn the drawing to North
+      await page.locator("#north").selectOption("270");
       await expect(page.locator("#centre-ok")).not.toBeChecked();
       await expect(page.locator("#centre-line")).toContainText("(not confirmed)");
     });

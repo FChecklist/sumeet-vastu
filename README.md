@@ -1,6 +1,6 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.2.14. Preview: preview.sumeet-vastu.pages.dev (sumeet-vastu.pages.dev is production and is not deployed). Go-live plan: docs/GO-LIVE.md.
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.3.0. Preview: preview.sumeet-vastu.pages.dev (sumeet-vastu.pages.dev is production and is not deployed). Go-live plan: docs/GO-LIVE.md.
 
 ## Files
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.
@@ -35,7 +35,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` copies the 16 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` copies the 19 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 

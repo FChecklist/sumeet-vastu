@@ -1,3 +1,11 @@
+## 0.3.0 (24 Dec 2026): new screens. Not deployed.
+- First screen: three large buttons (Take a photo, Upload PDF, Upload image).
+- A photo can be made straight by tapping its four corners (offered after the camera; can be skipped).
+- Walls: suggestions are dashed until kept. Add, move (end or whole wall) and remove by finger, with a magnifier and snapping. A finger now lands where it touches when the plan area is not square.
+- New chakra screen after the walls: 16-zone watermark under 12-zone under the walls, both ticked by default; photo hidden unless 'Show photo' is ticked, then faint.
+- North: pick from a list or turn with big buttons. The drawing turns; the chakras stay. The rotation slider and chakra rotation are removed. Calculations are unchanged.
+- Older saved plans open. Equal chakra turns become a drawing turn (same areas); unequal ones are kept until the user presses 'Put chakras straight'.
+
 ## 0.2.14 (24 Dec 2026). Not deployed.
 - Minor left from the PR 5 audit: when step 1 or step 2 is not confirmed, or 'Walls match my plan' is unticked, no later step stays done.
 - Requirement 8: the selected stair, lift, balcony or other area can now be moved by dragging inside it (before, a drag there drew a second one).

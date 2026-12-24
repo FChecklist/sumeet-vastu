@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.14. Change ID: SUMV-0.2.14-journey. Date 2026-12-24.
+// Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-journey. Date 2026-12-24.
 // Purpose: the whole user journey through the real buttons, from adding a plan to the results and Start over,
 // at both phone sizes. No saved state is injected: every step is done the way a user does it.
 const { test, expect } = require("@playwright/test");
@@ -61,6 +61,23 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await tick(page, "#walls-ok");
       await page.locator("#confirm").click();
 
+      // chakra screen: both chakras on, photo hidden, North picked and turned
+      await atStep(page, "Your chakra");
+      await expect(page.locator("#chk16")).toBeChecked();
+      await expect(page.locator("#chk12")).toBeChecked();
+      await expect(page.getByTestId("map-image")).toHaveAttribute("display", "none");
+      await expect(page.getByTestId("centre-marker")).toHaveCount(1);
+      await tick(page, "#show-photo");
+      await expect(page.getByTestId("map-image")).not.toHaveAttribute("display", "none");
+      await untick(page, "#show-photo");
+      await page.locator("#north").selectOption("90");
+      expect((await saved(page)).rot.map).toBe(270);
+      await page.locator('[data-turn="5"]').click();
+      expect((await saved(page)).rot.map).toBe(275);
+      await page.locator("#north").selectOption("0");
+      expect((await saved(page)).rot).toEqual({ map: 0, c16: 0, c12: 0 });
+      await page.locator("#confirm").click();
+
       // step 3: a room type, a bathroom, a stair that is then moved
       await atStep(page, "3 Rooms, bathrooms, stairs");
       const room = page.locator('[data-testid="room-label"]').first();
@@ -97,7 +114,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       // step 5: centre, both chakras, bar charts, common area, rotation
       await atStep(page, "5 Chakras and results");
       await tick(page, "#centre-ok");
-      await tick(page, "#chk16");
+      await untick(page, "#chk12");
       await tick(page, "#chkCommon");
       await expect(page.locator("#common")).toContainText("Tick 16-zone and 12-zone");
       await tick(page, "#chk12");
@@ -111,11 +128,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(shapes).toHaveCount(0);
       for (let i = 0; i < 3; i++) await page.locator("#common input").nth(i).check({ force: true });
       expect(await shapes.count()).toBeGreaterThan(0);
-      for (const layer of ["map", "c16", "c12"]) {
-        await tick(page, `input[name="layer"][value="${layer}"]`);
-        await page.locator("#rot").fill("15");
-        expect((await saved(page)).rot[layer]).toBe(15);
-      }
+      await page.locator('[data-turn="5"]').click();
+      expect((await saved(page)).rot).toEqual({ map: 5, c16: 0, c12: 0 });
       // turning the map moves the centre, so it is confirmed again
       await tick(page, "#centre-ok");
       await page.locator("#confirm").click();
@@ -134,6 +148,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect([st.done[1], st.done[2], st.done[3], st.done[4], st.done[5]]).toEqual([true, false, false, false, false]);
       await expect(page.locator('.dot[data-step="5"]')).toBeDisabled();
       await tick(page, "#walls-ok");
+      await page.locator("#confirm").click();
       await page.locator("#confirm").click();
       await page.locator('.sub[data-sub="3a"]').click();
       if (await page.locator("#open-intended-row").isVisible()) await tick(page, "#open-ok");
@@ -156,10 +171,22 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await start(page);
       await page.setInputFiles("#photo", fix("plan-inner-walls.png"));
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
+      // a camera photo offers to be straightened: four taps, then the walls are read again
+      await expect(page.locator("#straight")).toBeVisible();
+      const cv = await page.locator("#straight-canvas").boundingBox();
+      for (const [x, y] of [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]]) await page.mouse.click(cv.x + cv.width * x, cv.y + cv.height * y);
+      await page.locator("#straight-ok").click();
+      await expect(page.locator("#intake-msg")).toContainText("Photo made straight", { timeout: 20000 });
+      expect((await saved(page)).walls.length).toBeGreaterThan(4);
+      await start(page);
+      await page.setInputFiles("#photo", fix("plan-inner-walls.png"));
+      await expect(page.locator("#straight")).toBeVisible({ timeout: 20000 });
+      await page.locator("#straight-skip").click();
+      await expect(page.locator("#straight")).toBeHidden();
       await start(page);
       await page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase("sumv"); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
       await page.reload();
-      await page.setInputFiles("#file", fix("two-page.pdf"));
+      await page.setInputFiles("#pdf", fix("two-page.pdf"));
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 30000 });
       await expect(page.locator("#pdf-page option")).toHaveCount(2);
     });

@@ -1,10 +1,12 @@
-/* Project SUMV, version 0.2.14. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-screens. Date 2026-12-24.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
    3 Rooms (cells from the walls, types), bathrooms, stairs.
    4 Balcony and verandah (optional; count in zone area is OFF by default).
    5 Chakras and results: 16-zone, 12-zone, common area, element ring, bar charts.
+   0.3.0: three start buttons, straighten a photo, finger wall editing with magnifier, a chakra screen after
+   the walls (chakras fixed, North up, the drawing turns), photo hidden unless 'Show photo' is ticked.
    Everything auto-saves to localStorage. North is fixed UP. Objects are a later release. */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
@@ -20,8 +22,8 @@
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
     perFt: null, measured: false, imgVisitOnly: false, selArea: null, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
-    sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null,
-    show: { c16: false, c12: false, common: false, padas: false }
+    sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null, ui: 3, look: false,
+    show: { c16: true, c12: true, common: false, padas: false, photo: false, tracePhoto: true }
   });
   let S = blank();
   let history = [];          // undo stack of JSON snapshots (per session, not saved: it is lost on reload, F3)
@@ -37,7 +39,6 @@
   // A visit-only image is kept in memory and left out of storage on purpose; that still counts as saved.
   const SAVE_FAIL = "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use.";
   let saveOk = true;
-  let saveTimer = null;
   function save() {
     // The picture is kept out of the payload: only its size and name go in (audit A2 M5).
     const { img, ...rest } = S;
@@ -61,7 +62,7 @@
   function load() {
     try {
       const t = localStorage.getItem(KEY);
-      if (t) { S = Object.assign(blank(), JSON.parse(t)); reloadedUndo = SUMV_INVALIDATE.describeTrigger(S, "start-over").asks; }   // undo is not saved (F3)
+      if (t) { const old = JSON.parse(t); S = SUMV_NORTH.upgrade(Object.assign(blank(), old), old); reloadedUndo = SUMV_INVALIDATE.describeTrigger(S, "start-over").asks; }   // undo is not saved (F3)
     } catch (e) { S = blank(); }
   }
   // IndexedDB keeps the picture (a 3 to 8 MB photo does not fit in localStorage). Walls and progress stay in localStorage.
@@ -113,12 +114,6 @@
     } catch (e) { S.img = null; $("intake-msg").textContent = "The plan picture could not be read after the refresh. Your walls and steps are kept."; }
     refresh();
   }
-  // Slider moves save after 200 ms of rest, not on every tick (audit A2 M5).
-  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(); }, 200); }
-  // A slider move that is still waiting to be saved is saved when the page is left (audit A3).
-  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); } }
-  window.addEventListener("pagehide", flushSave);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
   // Snapshot before a change so Undo can restore it.
   // Undo snapshots every item the user made (invalidate.js ITEMS) and the confirmations. The picture itself is
   // never in a snapshot (it is stored once, in IndexedDB, A1 M6); its identity is, so undo can say when the picture
@@ -144,12 +139,12 @@
   }
 
   // ---------- geometry helpers ----------
-  function toPlan(svg, ev) {
-    const r = svg.getBoundingClientRect();
-    const x = ((ev.clientX - r.left) / r.width) * 400, y = ((ev.clientY - r.top) / r.height) * 400;
-    const a = (-S.rot.map * Math.PI) / 180, dx = x - 200, dy = y - 200;
-    return { x: 200 + dx * Math.cos(a) - dy * Math.sin(a), y: 200 + dx * Math.sin(a) + dy * Math.cos(a) };
+  // The svg's own matrix is used, so a finger lands where it touches also when the pane is not square.
+  function toScreen(svg, ev) {
+    const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    return { x: q.x, y: q.y };
   }
+  function toPlan(svg, ev) { return SUMV_NORTH.turnPoint(toScreen(svg, ev), -S.rot.map); }
   function fit(w, h) {
     const s = Math.min(360 / w, 360 / h);
     return { s, ox: 20 + (360 - w * s) / 2, oy: 20 + (360 - h * s) / 2 };
@@ -160,11 +155,6 @@
       ["a", "b"].forEach(k => { const d = Math.hypot(w[k].x - p.x, w[k].y - p.y); if (d < bd) { bd = d; best = { i, k }; } });
     });
     return best;
-  }
-  function snapPoint(p) {
-    const e = nearestEnd(p, 8);
-    if (e) return { x: S.walls[e.i][e.k].x, y: S.walls[e.i][e.k].y };
-    return { x: Math.round(p.x), y: Math.round(p.y) };
   }
   function distToSeg(p, w) {
     const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = dx * dx + dy * dy || 1;
@@ -310,6 +300,8 @@
     const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
     sayAfterSave($("intake-msg"), text + removedNote + note);
     refresh();
+    // a camera photo offers to be straightened once it is in place
+    if (wantStraight) { wantStraight = false; openStraighten(); }
   }
   // Remove the picture (and, when asked, everything drawn). The picture record is deleted first and checked (MJ1).
   async function removeImage(keepWalls) {
@@ -327,6 +319,58 @@
     sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
     refresh();
   }
+  // ---------- straighten a photo: tap its four corners, or skip ----------
+  let wantStraight = false, straight = null;
+  function drawStraight() {
+    const cv = $("straight-canvas"), g = cv.getContext("2d"), k = straight.k;
+    g.drawImage(straight.img, 0, 0, cv.width, cv.height);
+    straight.pts.forEach((p, i) => {
+      g.beginPath(); g.arc(p.x * k, p.y * k, 12, 0, 2 * Math.PI);
+      g.fillStyle = "#3b4cca"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+      g.fillStyle = "#fff"; g.font = "bold 14px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(i + 1, p.x * k, p.y * k);
+    });
+    $("straight-ok").disabled = straight.pts.length !== 4;
+    $("straight-msg").textContent = straight.pts.length < 4 ? "Tap corner " + (straight.pts.length + 1) + " of 4." : "Good. Now press Make straight.";
+  }
+  function openStraighten() {
+    if (!S.img || !S.img.href) return;
+    const img = new Image();
+    img.onload = () => {
+      const cv = $("straight-canvas");
+      $("straight").hidden = false;
+      const k = Math.min((Math.min(window.innerWidth, 480) - 16) / img.width, (window.innerHeight - 220) / img.height);
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      straight = { img, k: cv.width / img.width, pts: [] };
+      drawStraight();
+    };
+    img.src = S.img.href;
+  }
+  function closeStraighten() { straight = null; $("straight").hidden = true; }
+  async function makeStraight() {
+    const c = SUMV_STRAIGHTEN.orderCorners(straight.pts), img = straight.img;
+    // walls the user drew would be lost: ask first
+    if (S.walls.some(w => w.src !== "suggested") && !confirm("Make the photo straight? The walls you drew will be removed. You can undo.")) return;
+    const src = document.createElement("canvas"); src.width = img.width; src.height = img.height;
+    const sg = src.getContext("2d"); sg.drawImage(img, 0, 0);
+    const size = SUMV_STRAIGHTEN.outputSize(c, 2000);
+    const px = SUMV_STRAIGHTEN.warp(sg.getImageData(0, 0, src.width, src.height), c, size);
+    if (!px) { $("straight-msg").textContent = "Those corners are in one line. Tap Again."; return; }
+    const out = document.createElement("canvas"); out.width = size.w; out.height = size.h;
+    out.getContext("2d").putImageData(new ImageData(px, size.w, size.h), 0, 0);
+    closeStraighten();
+    await setImage(out, S.img.name, "image/jpeg", 0.9, { visitOnly: S.imgVisitOnly });
+    $("intake-msg").textContent = "Photo made straight. Now check the walls.";
+  }
+  $("straight-canvas").addEventListener("pointerdown", e => {
+    if (!straight || straight.pts.length >= 4) return;
+    const r = e.target.getBoundingClientRect();
+    straight.pts.push({ x: (e.clientX - r.left) / r.width * straight.img.width, y: (e.clientY - r.top) / r.height * straight.img.height });
+    drawStraight();
+  });
+  $("straight-skip").addEventListener("click", closeStraighten);
+  $("straight-again").addEventListener("click", () => { straight.pts = []; drawStraight(); });
+  $("straight-ok").addEventListener("click", makeStraight);
+
   // ---------- rooms (from walls): exact polygons from the wall graph (rooms.js, audit A1 M3) ----------
   function wallsForRooms() { return S.walls.filter(w => w.src !== "suggested" || S.wallsOk); }
   function roomKey(r) { return SUMV_ROOMS.roomKeyOf(r.poly); }     // per polygon: concentric loops get their own answers (audit A3 M3)
@@ -357,7 +401,12 @@
   }
   // Centre = centre of gravity of the COUNTED faces (Vastu Draw gravity, see area.js). Fallback 200,200.
   function gravityCentre() {
-    const g = SUMV_AREA.gravity(faces(), skipFace);
+    let g = SUMV_AREA.gravity(faces(), skipFace);
+    // on the chakra screen the rooms are not confirmed yet: use the closed rooms of the walls
+    if (!g && chakraScreen()) {
+      const closed = rooms().map(r => ({ poly: r.poly, area: r.area, cx: r.cx, cy: r.cy, name: "" }));
+      g = SUMV_AREA.gravity(SUMV_ZA.buildFaces(closed, [], S.rot.map), () => false);
+    }
     return g ? { x: g.x, y: g.y } : { x: 200, y: 200 };
   }
   // The centre used for the chakra: a manual centre (dragged by the user) or the centre of gravity.
@@ -372,31 +421,57 @@
   }
 
   // ---------- drawing: map ----------
-  function drawMap() {
-    const svg = $("plan"); svg.innerHTML = "";
-    $("plan-empty").hidden = !!S.img || S.walls.length > 0;
+  // Layers, bottom to top: #under (white sheet and photo), #chakra (16-zone, then 12-zone), #plan (walls).
+  const chakraScreen = () => S.look && S.step === 3;
+  const photoKey = () => (S.step <= 2 ? "tracePhoto" : "photo");
+  function turnedGroup(id) {
     const g = document.createElementNS(NS, "g");
-    // a white sheet when there is no picture, so walls can still be seen and edited (MJ-B3-1)
+    g.setAttribute("id", id); g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
+    return g;
+  }
+  // A turned plan can reach past the square: widen all three layers together so nothing is cut off.
+  function fitView() {
+    let ext = 200;
+    S.walls.forEach(w => [w.a, w.b].forEach(p => {
+      const q = SUMV_NORTH.turnPoint(p, S.rot.map);
+      ext = Math.max(ext, Math.abs(q.x - 200) + 10, Math.abs(q.y - 200) + 10);
+    }));
+    const box = `${200 - ext} ${200 - ext} ${2 * ext} ${2 * ext}`;
+    ["under", "chakra", "plan"].forEach(id => $(id).setAttribute("viewBox", box));
+  }
+  function drawUnder() {
+    const svg = $("under"); svg.innerHTML = "";
+    const g = turnedGroup("under-g");
+    // a white sheet, so walls can be seen and edited with or without a picture (MJ-B3-1)
     const sheet = document.createElementNS(NS, "rect");
-    sheet.setAttribute("x", 0); sheet.setAttribute("y", 0); sheet.setAttribute("width", 400); sheet.setAttribute("height", 400);
-    sheet.setAttribute("fill", "#ffffff"); svg.appendChild(sheet);
-    g.setAttribute("transform", `rotate(${S.rot.map} 200 200)`);
-    svg.appendChild(g);
+    Object.entries({ x: -200, y: -200, width: 800, height: 800, fill: "#ffffff" }).forEach(([k, v]) => sheet.setAttribute(k, v));
+    svg.appendChild(sheet); svg.appendChild(g);
     if (S.img && S.img.href) {
       const im = document.createElementNS(NS, "image");
       im.setAttribute("href", S.img.href); im.setAttribute("x", S.img.f.ox); im.setAttribute("y", S.img.f.oy);
       im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
       im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
+      // hidden unless 'Show photo' is ticked; faint under the chakras
+      if (!S.show[photoKey()]) im.setAttribute("display", "none");
+      im.setAttribute("opacity", S.step === 1 ? "1" : S.step === 2 ? "0.6" : "0.3");
       g.appendChild(im);
     }
+  }
+  function drawMap() {
+    const svg = $("plan"); svg.innerHTML = "";
+    $("plan-empty").hidden = !!S.img || S.walls.length > 0;
+    fitView(); drawUnder();
+    const g = turnedGroup("plan-g");
+    svg.appendChild(g);
     // rooms: numbered cells (step 3 and later)
-    if (S.step >= 3 || S.done[2]) {
+    if ((S.step >= 3 || S.done[2]) && !chakraScreen()) {
       const rl = roomList();
       rl.forEach((r, i) => {
         const t = document.createElementNS(NS, "text");
         t.setAttribute("x", r.cx); t.setAttribute("y", r.cy + 4); t.setAttribute("text-anchor", "middle");
         t.setAttribute("font-size", "11"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
         t.setAttribute("data-room", r.key); t.setAttribute("data-testid", "room-label");
+        t.setAttribute("transform", `rotate(${-S.rot.map} ${r.cx} ${r.cy})`);   // words stay upright
         t.textContent = (i + 1) + (r.data.type ? " " + r.data.type.slice(0, 4) : "") + (r.data.bath ? " WC" : "");
         if (S.sel === r.key) t.setAttribute("font-weight", "700");
         g.appendChild(t);
@@ -425,9 +500,11 @@
     // walls: traced solid, suggested dashed
     S.walls.forEach(w => {
       const l = document.createElementNS(NS, "line");
-      Object.entries({ x1: w.a.x, y1: w.a.y, x2: w.b.x, y2: w.b.y, stroke: w.src === "suggested" ? "#d00" : "#b00000", "stroke-width": 2.2 })
+      // dashed = a suggestion the user has not kept yet
+      const dashed = w.src === "suggested" && !S.wallsOk;
+      Object.entries({ x1: w.a.x, y1: w.a.y, x2: w.b.x, y2: w.b.y, stroke: dashed ? "#e8590c" : "#7a0c0c", "stroke-width": dashed ? 2.5 : 3.5, "stroke-linecap": "round" })
         .forEach(([k, v]) => l.setAttribute(k, v));
-      if (w.src === "suggested") l.setAttribute("stroke-dasharray", "4 3");
+      if (dashed) l.setAttribute("stroke-dasharray", "6 4");
       g.appendChild(l);
     });
     // wall ends for step 2 'Move end'
@@ -450,6 +527,55 @@
   }
   function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
 
+  // ---------- magnifier: what is under the finger, bigger ----------
+  function showLoupe(p) {
+    const box = $("loupe"), s = SUMV_NORTH.turnPoint(p, S.rot.map);
+    box.setAttribute("viewBox", `${s.x - 35} ${s.y - 35} 70 70`);
+    box.innerHTML = '<use href="#under-g"/><use href="#plan-g"/>' +
+      `<circle cx="${s.x}" cy="${s.y}" r="4" fill="none" stroke="#3b4cca" stroke-width="1"/>`;
+    box.classList.toggle("left", s.x > 200);        // stay on the side away from the finger
+    box.removeAttribute("hidden");
+  }
+  const hideLoupe = () => $("loupe").setAttribute("hidden", "");
+  // Which wall (or wall end) a finger in 'Move' is on. Ends that touch move together, so corners stay joined.
+  function grab(p) {
+    const end = nearestEnd(p, 22);
+    let points = [], wall = -1;
+    if (end) {
+      const at = S.walls[end.i][end.k];
+      S.walls.forEach((w, i) => ["a", "b"].forEach(k => { if (Math.hypot(w[k].x - at.x, w[k].y - at.y) < 0.5) points.push({ i, k }); }));
+      wall = end.i;
+    } else {
+      let bd = 14;
+      S.walls.forEach((w, i) => { const d = distToSeg(p, w); if (d < bd) { bd = d; wall = i; } });
+      if (wall >= 0) points = [{ i: wall, k: "a" }, { i: wall, k: "b" }];
+    }
+    if (wall < 0) return null;
+    return { wall, points: points.map(q => Object.assign({ o: Object.assign({}, S.walls[q.i][q.k]) }, q)) };
+  }
+  function dragTo(drag, start, p) {
+    drag.points.forEach(q => { S.walls[q.i][q.k] = { x: q.o.x + p.x - start.x, y: q.o.y + p.y - start.y }; });
+  }
+  // Let go: a tap keeps a dashed wall; a drag snaps the moved ends and keeps the walls it touched.
+  // Returns true when a wall changed.
+  function dropWalls(drag, start, p, moved) {
+    const ids = new Set(drag.points.map(q => q.i));
+    if (moved < 6) {
+      drag.points.forEach(q => { S.walls[q.i][q.k] = q.o; });
+      history.pop();
+      const w = S.walls[drag.wall];
+      if (w.src !== "suggested" || S.wallsOk) return false;
+      mark(); w.src = "traced"; return true;
+    }
+    dragTo(drag, start, p);
+    drag.points.forEach(q => {
+      const s = SUMV_SNAP.snap(S.walls[q.i][q.k], S.walls, ids);
+      if (s.kind) S.walls[q.i][q.k] = { x: s.x, y: s.y };
+    });
+    ids.forEach(i => { S.walls[i].src = "traced"; });
+    return true;
+  }
+
   // ---------- pointer handling on the map ----------
   // Feet are read by area.js parseFeet (audit A2: feet-inches, fractions, or a refusal).
   function parseFeet(t) { return SUMV_AREA.parseFeet(t); }
@@ -469,11 +595,13 @@
     svg.addEventListener("pointerdown", e => {
       svg.setPointerCapture(e.pointerId);
       const p = toPlan(svg, e);
+      if (chakraScreen()) return;
       down = { p, t: Date.now() };
       if (S.step === 2 && currentTool() === "move") {
-        const end = nearestEnd(p, 22);
-        if (end) { mark(); drag = { i: end.i, k: end.k }; }
+        drag = grab(p);
+        if (drag) mark();
       }
+      if (S.step === 2 && !S.scaleMode && currentTool() !== "erase") showLoupe(p);
       // a press inside the SELECTED stair or area moves it; a press anywhere else draws a new one, as before
       const sel = (S.step === 4 || (S.step === 3 && S.sub === "3c")) ? selectedStruct() : null;
       if (sel && inRect(p, sel.item)) { mark(); move = { item: sel.item, kind: sel.kind, orig: Object.assign({}, sel.item) }; }
@@ -481,16 +609,22 @@
     svg.addEventListener("pointermove", e => {
       if (!down) return;
       const p = toPlan(svg, e);
-      if (drag) { S.walls[drag.i][drag.k] = { x: p.x, y: p.y }; drawMap(); }
+      if (drag) { dragTo(drag, down.p, p); drawMap(); }
       else if (move) { shiftRect(move, p.x - down.p.x, p.y - down.p.y); drawMap(); }
-      else if (S.step === 2 && currentTool() === "trace") previewLine(down.p, p);
+      else if (S.step === 2 && currentTool() === "trace") { const w = SUMV_SNAP.newWall(down.p, p, S.walls); previewLine(w.a, w.b); }
       else if (S.step === 3 || S.step === 4 || (S.step === 3 && S.sub === "3c")) previewRect(down.p, p);
+      if (!$("loupe").hasAttribute("hidden")) showLoupe(p);
     });
     svg.addEventListener("pointerup", e => {
+      hideLoupe();
       if (!down) return;
       const p = toPlan(svg, e), moved = Math.hypot(p.x - down.p.x, p.y - down.p.y);
       const start = down.p; down = null;
-      if (drag) { drag = null; mark(); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return; }
+      if (drag) {
+        const d = drag; drag = null;
+        if (dropWalls(d, start, p, moved)) SUMV_INVALIDATE.applyInvalidation(S, "wall-edit");
+        save(); refresh(); return;
+      }
       if (move) {
         const m = move; move = null;
         // a tap, not a drag: put it back exactly, drop the undo entry and treat it as a selection tap
@@ -500,7 +634,7 @@
       }
       if (S.step === 2 && currentTool() === "trace" && moved > 10) {
         mark();
-        S.walls.push({ a: snapPoint(start), b: snapPoint(p), src: "traced" });
+        S.walls.push(Object.assign(SUMV_SNAP.newWall(start, p, S.walls), { src: "traced" }));
         SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return;
       }
       if (S.step === 2 && currentTool() === "erase" && moved < 10) {
@@ -521,6 +655,8 @@
       if (S.step === 4 && moved > 6) { addRect("outdoor", start, p); return; }
     });
     svg.addEventListener("pointercancel", () => {
+      hideLoupe();
+      if (drag) { drag.points.forEach(q => { S.walls[q.i][q.k] = q.o; }); history.pop(); }
       if (move) { Object.assign(move.item, move.orig); history.pop(); move = null; }
       down = null; drag = null; drawMap();
     });
@@ -715,7 +851,7 @@
   const TITLES = { 1: "1 Add plan", 2: "2 Trace walls", 3: "3 Rooms, bathrooms, stairs", 4: "4 Balcony and verandah", 5: "5 Chakras and results" };
   // The reason the Confirm button is off, in words (m-B3-13, m-B4-6). Empty when Confirm is on.
   function confirmWhy() {
-    if (canConfirm()) return "";
+    if (chakraScreen() || canConfirm()) return "";
     if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
     if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
     if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
@@ -732,8 +868,9 @@
     return true;
   }
   function confirmStep() {
+    if (chakraScreen()) { S.look = false; save(); refresh(); return; }   // chakra screen to rooms
     if (!canConfirm()) return;
-    if (S.step === 2) S.wallsOk = true;
+    if (S.step === 2) { S.wallsOk = true; S.look = true; }
     if (S.step === 4) S.outdoorOk = true;
     S.done[S.step] = true;
     if (S.step < 5) S.step += 1;
@@ -741,8 +878,19 @@
     if (S.step === 5 && S.done[5] && S.img) $("results-ok").textContent = "Results confirmed.";
   }
   function gotoStep(n) {
-    if (n === S.step) return;
-    S.step = n; save(); refresh();
+    if (n === S.step && !S.look) return;
+    S.step = n; S.look = false; save(); refresh();
+  }
+  function showChakraScreen() { S.step = 3; S.look = true; save(); refresh(); }
+  function goBack() {
+    if (chakraScreen()) { S.look = false; S.step = 2; }
+    else if (S.step > 1) { S.step -= 1; }
+    save(); refresh();
+  }
+  // ---------- North: the drawing turns, the chakras stay ----------
+  function turnTo(deg) {
+    if (SUMV_NORTH.norm(deg) === S.rot.map) return;
+    mark(); SUMV_NORTH.setMap(S, deg); save(); refresh();
   }
 
   // ---------- chakras and bar charts (step 5) ----------
@@ -755,44 +903,50 @@
   function drawChakras(A) {
     const svg = $("chakra"); svg.innerHTML = "";
     if (!S.show.c16 && !S.show.c12) return;
-    const g = document.createElementNS(NS, "g"); svg.appendChild(g);
-    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd"); drawElementRing(svg, g, A.c, S.rot.c16); }
-    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#d08a1e");
+    const g = document.createElementNS(NS, "g"); g.setAttribute("id", "chakra-g"); svg.appendChild(g);
+    // 16-zone first (bottom), then 12-zone. The stored turns are 0 except in some older saved plans.
+    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd", 178, true); drawElementRing(svg, g, A.c, S.rot.c16); }
+    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#c25e00", 132, false);
     if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
-    // Centre marker: small dot, 44 px hit area, drag to set a manual centre (Vastu Draw centre is moved by hand too)
+    drawCentre(A.c);
+  }
+  // Centre marker on the top layer: small dot, large hit area, drag it to move the centre.
+  function drawCentre(c) {
+    const top = $("plan");
     const hit = document.createElementNS(NS, "circle");
-    hit.setAttribute("cx", A.c.x); hit.setAttribute("cy", A.c.y); hit.setAttribute("r", 22); hit.setAttribute("fill", "transparent");
-    hit.style.pointerEvents = "auto"; hit.style.touchAction = "none"; hit.setAttribute("data-testid", "centre-marker");
+    hit.setAttribute("cx", c.x); hit.setAttribute("cy", c.y); hit.setAttribute("r", 22); hit.setAttribute("fill", "transparent");
+    hit.setAttribute("data-testid", "centre-marker");
     hit.addEventListener("pointerdown", e => {
-      hit.setPointerCapture(e.pointerId);
+      e.stopPropagation();                               // not a wall or a room tap
       const move = ev => {
-        const r = svg.getBoundingClientRect();
-        const q = { x: ((ev.clientX - r.left) / r.width) * 400, y: ((ev.clientY - r.top) / r.height) * 400 };
+        const q = toScreen(top, ev);
         S.manualCentre = q; S.centreOk = false;
         const g = gravityCentre();
         S.centreNote = `Centre moved by ${unitsLabel(Math.hypot(q.x - g.x, q.y - g.y))} from the centre of gravity. Tick 'Centre is right' to confirm.`;
         refresh();
       };
-      const up = () => { hit.removeEventListener("pointermove", move); hit.removeEventListener("pointerup", up); save(); };
-      hit.addEventListener("pointermove", move); hit.addEventListener("pointerup", up);
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); save(); };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
     });
-    g.appendChild(hit);
+    top.appendChild(hit);
     const m = document.createElementNS(NS, "circle");
-    m.setAttribute("cx", A.c.x); m.setAttribute("cy", A.c.y); m.setAttribute("r", 5); m.setAttribute("fill", "#000");
-    m.setAttribute("pointer-events", "none");
-    g.appendChild(m);
+    m.setAttribute("cx", c.x); m.setAttribute("cy", c.y); m.setAttribute("r", 6); m.setAttribute("fill", "#000");
+    m.setAttribute("stroke", "#fff"); m.setAttribute("stroke-width", "2"); m.setAttribute("pointer-events", "none");
+    top.appendChild(m);
   }
-  function drawWedges(g, c, zones, rot, col) {
-    zones.forEach(z => {
+  // Soft coloured slices (a watermark) with the zone names.
+  function drawWedges(g, c, zones, rot, col, R, fill) {
+    zones.forEach((z, i) => {
       const half = z.width / 2;
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", "M" + SUMV_GEO.wedge(c, z.centre + rot - half, z.centre + rot + half, 180).map(q => `${q.x},${q.y}`).join(" L") + " Z");
-      p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.55"); p.setAttribute("stroke-width", "0.8"); p.setAttribute("fill", "none");
+      p.setAttribute("stroke", col); p.setAttribute("stroke-opacity", "0.6"); p.setAttribute("stroke-width", "1");
+      p.setAttribute("fill", fill ? col : "none"); p.setAttribute("fill-opacity", i % 2 ? "0.06" : "0.13");
       g.appendChild(p);
-      const a = (z.centre + rot) * Math.PI / 180, R = 178;
+      const a = (z.centre + rot) * Math.PI / 180;
       const t = document.createElementNS(NS, "text");
       t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
-      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", "13"); t.setAttribute("fill", col);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", fill ? "13" : "11"); t.setAttribute("font-weight", "600"); t.setAttribute("fill", col);
       t.textContent = z.name; g.appendChild(t);
     });
   }
@@ -976,6 +1130,8 @@
     renderRoomPanels();                        // may take off 'All rooms confirmed' when the walls no longer allow it
     SUMV_INVALIDATE.reconcileDone(S);
     SUMV_INVALIDATE.stepBack(S);
+    if (S.step !== 3) S.look = false;          // the chakra screen sits between the walls and the rooms
+    const look = chakraScreen();
     // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
     if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
     // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)
@@ -988,8 +1144,22 @@
       b.className = "dot " + (n === S.step ? "current" : S.done[n] ? "done" : "locked");
       b.disabled = !(n <= S.step || S.done[n - 1]);
     });
-    $("step-name").textContent = TITLES[S.step];
-    $$(".step").forEach(p => { p.hidden = +p.dataset.for !== S.step; });
+    $("step-name").textContent = look ? "Your chakra" : TITLES[S.step];
+    $$(".step").forEach(p => { p.hidden = p.dataset.for !== (look ? "look" : String(S.step)); });
+    $("look-dot").disabled = !S.done[2];
+    $("look-dot").classList.toggle("on", look);
+    if (look) $$(".dot.current").forEach(b => { b.className = "dot locked"; });
+    $("app").classList.toggle("look", look);
+    $("app").classList.toggle("start", S.step === 1 && !S.img && !S.walls.length);
+    $("chakra-tools").hidden = !(look || S.step === 5);
+    $("straighten-btn").hidden = !S.img;
+    // North: the list shows the named side, or 'Other' after small turns
+    const north = SUMV_NORTH.northFromMap(S.rot.map);
+    $("north").value = SUMV_NORTH.DIRS.some(d => d[1] === north) ? String(north) : "other";
+    $("turn-v").textContent = S.rot.map + "°";
+    $("legacy-rot").hidden = !(S.rot.c16 || S.rot.c12);
+    $("photo-row").hidden = !S.img;
+    $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
     // step 1 controls
     $("thumb").hidden = !S.img; $("thumb-x").hidden = !S.img; $("remove-img").hidden = !S.img;
@@ -1004,17 +1174,15 @@
     $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
     // footer
     $("back").disabled = S.step === 1;
-    $("confirm").disabled = !canConfirm();
+    $("confirm").disabled = !look && !canConfirm();
     $("confirm-why").textContent = confirmWhy();
-    $("confirm").textContent = S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
+    $("confirm").textContent = look ? "Next: rooms" : S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
     $("undo2").disabled = !history.length;
     // where Undo is offered, say how long it lasts; after a reload it is gone and the user is told (F3)
     $("undo-note").textContent = history.length ? "Undo works until you reload this page."
       : reloadedUndo ? "Undo was cleared by the reload: changes made before it cannot be undone." : "";
     // step 5 controls
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
-    $$('input[name="layer"]').forEach(r => { r.checked = r.value === S.layer; });
-    $("rot").value = S.rot[S.layer] || 0; $("rot-v").textContent = (S.rot[S.layer] || 0) + "°";
     if (S.selArea && !selectedStruct()) S.selArea = null;
     $("struct-box").hidden = !(S.step === 4 || (S.step === 3 && S.sub === "3c"));
     syncStructControls();
@@ -1023,12 +1191,12 @@
     $("scale-box").hidden = !S.scaleMode;
     // zone-area choices and centre (step 4 and 5)
     renderCountList(); $("counted-line").textContent = S.img ? countedLine() : "";
-    const cc = updateCentreState();
+    if (!look) updateCentreState();
     $("centre-ok").checked = S.centreOk;
     $("centre-line").textContent = S.img ? `Centre of gravity ${S.centreOk ? "(confirmed)" : "(not confirmed)"}. ${S.centreNote || ""}` : "";
     // map and charts
     drawMap();
-    const A = (S.img && (S.step === 5 || S.show.c16 || S.show.c12)) ? analysis() : null;
+    const A = ((S.step === 5 && S.img) || (look && (S.img || S.walls.length))) ? analysis() : null;
     // without a picture the results cannot be drawn: say so, and disable the chips that would show them (MJ-B6-2)
     const noPic = !S.img && S.step === 5;
     const noWalls = !noPic && S.step === 5 && S.walls.length === 0;
@@ -1037,16 +1205,19 @@
     if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
 
     ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
-    if (A) { drawChakras(A); drawCommon(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
+    $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true;
+    if (A) drawChakras(A);
+    if (A && S.step === 5) { drawCommon(A); drawCharts(A); }
   }
 
   // ---------- wiring ----------
   // Clear the input after reading, so choosing the same photo again still fires 'change'.
-  // Two inputs: 'Choose image or PDF' (no capture) and 'Take a photo' (camera). Both read the same way.
-  ["file", "photo"].forEach(id => $(id).addEventListener("change", e => {
+  // Three inputs: 'Take a photo' (camera), 'Upload PDF' and 'Upload image'. All read the same way.
+  // A camera photo then offers to be straightened.
+  ["photo", "pdf", "file"].forEach(id => $(id).addEventListener("change", e => {
     const f = e.target.files[0];
     e.target.value = "";               // so choosing the same file again still fires 'change'
-    if (f) intake(f);
+    if (f) { wantStraight = id === "photo"; intake(f); }
   }));
   $("pdf-page").addEventListener("change", async e => {
     if (!lastFile) return;
@@ -1103,7 +1274,15 @@
     })();
   });
   $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));
-  $("back").addEventListener("click", () => { if (S.step > 1) { S.step -= 1; save(); refresh(); } });
+  $("back").addEventListener("click", goBack);
+  $("look-dot").addEventListener("click", showChakraScreen);
+  SUMV_NORTH.DIRS.forEach(([label, deg]) => { const o = document.createElement("option"); o.value = deg; o.textContent = label; $("north").appendChild(o); });
+  const other = document.createElement("option"); other.value = "other"; other.textContent = "Other (turned with buttons)"; other.disabled = true; $("north").appendChild(other);
+  $("north").addEventListener("change", e => turnTo(SUMV_NORTH.mapFromNorth(+e.target.value)));
+  $$("[data-turn]").forEach(b => b.addEventListener("click", () => turnTo(S.rot.map + +b.dataset.turn)));
+  $("legacy-ok").addEventListener("click", () => { mark(); S.rot.c16 = 0; S.rot.c12 = 0; S.centreOk = false; save(); refresh(); });
+  $("show-photo").addEventListener("change", e => { S.show[photoKey()] = e.target.checked; save(); refresh(); });
+  $("straighten-btn").addEventListener("click", openStraighten);
   $("undo2").addEventListener("click", undo);
   $("undo").addEventListener("click", undo);
   $("confirm").addEventListener("click", confirmStep);
@@ -1138,9 +1317,6 @@
   $("chk12").addEventListener("change", e => { S.show.c12 = e.target.checked; save(); refresh(); });
   $("chkCommon").addEventListener("change", e => { S.show.common = e.target.checked; save(); refresh(); });
   $("chkPadas").addEventListener("change", e => { S.show.padas = e.target.checked; save(); refresh(); });
-  $$('input[name="layer"]').forEach(r => r.addEventListener("change", e => { S.layer = e.target.value; refresh(); }));
-  $("rot").addEventListener("input", e => { S.rot[S.layer] = +e.target.value; $("rot-v").textContent = e.target.value + "°"; saveSoon(); refreshView(); });
-  $("rot").addEventListener("change", () => { clearTimeout(saveTimer); save(); refresh(); });
   $$('input[name="rt"]').forEach(() => {});
   $$('input[name="sd"]').forEach(() => {});
 

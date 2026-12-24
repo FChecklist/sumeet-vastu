@@ -6,6 +6,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 
 | Message | Where | State change | Checked |
 |---|---|---|---|
+| "Photo made straight. Now check the walls." | intake | picture replaced by the straightened one; walls read again | yes |
 | "Reading the plan..." | intake | none (progress) | - |
 | "Could not read this file: " (plus the error text) | intake | none | - |
 | "That file is over 25 MB. Please choose a smaller photo or PDF." | intake | none (input rejected) | - |
