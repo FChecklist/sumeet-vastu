@@ -18,6 +18,8 @@ test("screens: start, straighten, walls, chakra, rooms, balcony, results", async
   await shot(page, "02-straighten");
   await page.locator("#straight-skip").click();
   await shot(page, "03-add-plan");
+  // once a plan is in, step 1 says so
+  await expect(page.locator("#start-text")).toContainText("Your plan is added");
   await page.locator("#confirm").click();
   await shot(page, "04-walls");
   await page.locator("#walls-ok").check({ force: true });
@@ -28,6 +30,8 @@ test("screens: start, straighten, walls, chakra, rooms, balcony, results", async
   await shot(page, "06-chakra-with-photo");
   await page.locator("#confirm").click();
   await shot(page, "07-rooms");
+  // part of the panel is out of sight, and the page says so
+  await expect(page.locator("#more")).toBeVisible();
   if (await page.locator("#open-intended-row").isVisible()) await page.locator("#open-ok").check({ force: true });
   await page.locator("#rooms-ok").check({ force: true });
   await page.locator('.sub[data-sub="3b"]').click();
@@ -38,4 +42,9 @@ test("screens: start, straighten, walls, chakra, rooms, balcony, results", async
   await shot(page, "08-balcony");
   await page.locator("#skip4").click();
   await shot(page, "09-results");
+  await page.locator("#charts .bar-chart").first().scrollIntoViewIfNeeded();
+  await shot(page, "10-chart");
+  // every zone is named on the chart, and no made-up units are shown
+  await expect(page.locator("#charts .bar-chart svg").first()).toContainText("NNW");
+  expect(await page.locator("body").innerText()).not.toContain("plan units");
 });

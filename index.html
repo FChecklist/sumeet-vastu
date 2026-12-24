@@ -24,6 +24,7 @@
     </nav>
     <div class="titlerow">
       <span id="step-name">1 Add plan</span>
+      <label id="photo-row" class="photo-row" hidden><input type="checkbox" id="show-photo"> Show photo</label>
       <button id="menu-btn" class="iconbtn" aria-label="Menu">&#8943;</button>
     </div>
     <div id="menu" class="menu" hidden>
@@ -45,11 +46,14 @@
   <!-- SHEET: one step at a time -->
   <section id="sheet" aria-live="polite">
     <div id="sheet-body">
-      <label id="photo-row" class="check" hidden><input type="checkbox" id="show-photo"> Show photo</label>
+      <div id="struct-box" class="msg-box" hidden>
+        <p id="struct-msg" class="msg" role="status"></p>
+        <p id="struct-target" class="msg"></p>
+      </div>
 
       <!-- STEP 1 -->
       <div class="step" data-for="1">
-        <p>Add the house plan.</p>
+        <p id="start-text">Add the house plan.</p>
         <div class="startbtns">
           <label class="btn big one" for="photo"><span aria-hidden="true">&#128247;</span> Take a photo</label>
           <label class="btn big two" for="pdf"><span aria-hidden="true">&#128196;</span> Upload PDF</label>
@@ -96,7 +100,6 @@
           <label class="chip"><input type="radio" name="tool" value="trace" checked><span>+ Add wall</span></label>
           <label class="chip"><input type="radio" name="tool" value="move"><span>&#8596; Move</span></label>
           <label class="chip"><input type="radio" name="tool" value="erase"><span>&#10005; Remove</span></label>
-          <button id="undo" class="chip-btn">Undo</button>
         </div>
         <div class="scale">
           <p id="scale-status" class="msg">approximate: set the scale to see sq ft</p>
@@ -231,13 +234,10 @@
           <div id="common" class="common" hidden></div>
         </details>
       </div>
+      <p id="undo-note" class="msg" role="status"></p>
     </div>
-    <div id="struct-box" class="msg-box" hidden>
-      <p id="struct-target" class="msg"></p>
-      <p id="struct-msg" class="msg" role="status"></p>
-    </div>
+    <button id="more" type="button" hidden>&#9660; More below</button>
     <p id="confirm-why" class="msg" role="status"></p>
-    <p id="undo-note" class="msg" role="status"></p>
     <footer id="actions">
       <button id="back" class="btn">Back</button>
       <button id="undo2" class="btn">Undo</button>

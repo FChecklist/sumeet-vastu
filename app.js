@@ -447,8 +447,10 @@
   // The centre used for the chakra: a manual centre (dragged by the user) or the centre of gravity.
   function centreOf() { return S.manualCentre ? { x: S.manualCentre.x, y: S.manualCentre.y } : gravityCentre(); }
   // Units: plan units until the scale is set; feet when it is (Vastu Draw perFt = plan units per foot).
-  function unitsLabel(v) { return S.measured && S.perFt ? (v / S.perFt).toFixed(1) + " ft" : Math.round(v) + " plan units"; }
-  function sqLabel(a) { return S.measured && S.perFt ? Math.round(a / S.perFt / S.perFt) + " sq ft" : Math.round(a) + " plan units"; }
+  // Without a scale there are no feet: distances are a share of the drawing width, and areas are not shown.
+  const scaled = () => !!(S.measured && S.perFt);
+  function unitsLabel(v) { return scaled() ? (v / S.perFt).toFixed(1) + " ft" : Math.round(v / 4) + "% of the drawing width"; }
+  function sqLabel(a) { return scaled() ? Math.round(a / S.perFt / S.perFt) + " sq ft" : ""; }
   // Centre tolerance: Vastu Draw uses perFt * 0.05 (0.05 ft) when the scale is set; otherwise 0.25% of the plan diagonal.
   function centreTol() {
     const b = S.box || { x0: 0, y0: 0, x1: 400, y1: 400 };
@@ -487,9 +489,16 @@
       im.setAttribute("width", S.img.w * S.img.f.s); im.setAttribute("height", S.img.h * S.img.f.s);
       im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("data-testid", "map-image");
       // hidden unless 'Show photo' is ticked; faint under the chakras
-      if (!S.show[photoKey()]) im.setAttribute("display", "none");
-      im.setAttribute("opacity", S.step === 1 ? "1" : S.step === 2 ? "0.6" : "0.3");
+      if (S.step !== 1 && !S.show[photoKey()]) im.setAttribute("display", "none");
+      im.setAttribute("opacity", S.step <= 2 ? "1" : "0.5");
       g.appendChild(im);
+      if (S.step >= 3 && S.show.photo) {
+        const tint = document.createElementNS(NS, "rect");
+        Object.entries({ x: S.img.f.ox, y: S.img.f.oy, width: S.img.w * S.img.f.s, height: S.img.h * S.img.f.s,
+          fill: "#8a6d1d", "fill-opacity": 0.16, stroke: "#8a6d1d", "stroke-width": 2, "stroke-dasharray": "8 5", "data-testid": "photo-tint" })
+          .forEach(([k, v]) => tint.setAttribute(k, v));
+        g.appendChild(tint);
+      }
     }
   }
   function drawMap() {
@@ -504,7 +513,8 @@
       rl.forEach((r, i) => {
         const t = document.createElementNS(NS, "text");
         t.setAttribute("x", r.cx); t.setAttribute("y", r.cy + 4); t.setAttribute("text-anchor", "middle");
-        t.setAttribute("font-size", "11"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
+        t.setAttribute("font-size", "20"); t.setAttribute("font-weight", "600");
+        t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "4"); t.setAttribute("paint-order", "stroke"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
         t.setAttribute("data-room", r.key); t.setAttribute("data-testid", "room-label");
         t.setAttribute("transform", `rotate(${-S.rot.map} ${r.cx} ${r.cy})`);   // words stay upright
         t.textContent = (i + 1) + (r.data.type ? " " + r.data.type.slice(0, 4) : "") + (r.data.bath ? " WC" : "");
@@ -515,7 +525,7 @@
     // Open wall ends (audit A2 M2): red markers, so the user sees where a room does not close.
     // A leak (a missing piece of wall) is drawn as the red dashed segment itself; a wall end as a red dot (audit A3 M2).
     const drawnDots = new Set();
-    if (S.step === 3 || S.step === 2) gapsNow().forEach(gp => {
+    if ((S.step === 3 || S.step === 2) && !chakraScreen()) gapsNow().forEach(gp => {
       if (gp.kind === "leak") {
         const l = document.createElementNS(NS, "line");
         Object.entries({ x1: gp.a.x, y1: gp.a.y, x2: gp.b.x, y2: gp.b.y, stroke: "#c2332d", "stroke-width": 2.5, "stroke-dasharray": "5 4" }).forEach(([k, v]) => l.setAttribute(k, v));
@@ -557,7 +567,7 @@
     p.setAttribute("fill", col + "22"); p.setAttribute("stroke", col); p.setAttribute("stroke-width", 1.5);
     g.appendChild(p);
     const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", r.x0 + 3); t.setAttribute("y", r.y0 + 10); t.setAttribute("font-size", "9"); t.setAttribute("fill", col);
+    t.setAttribute("x", r.x0 + 3); t.setAttribute("y", r.y0 + 10); t.setAttribute("font-size", "14"); t.setAttribute("font-weight", "600"); t.setAttribute("fill", col);
     t.textContent = label; g.appendChild(t);
   }
   function currentTool() { const r = document.querySelector('input[name="tool"]:checked'); return r ? r.value : "trace"; }
@@ -864,7 +874,7 @@
     $("rooms-ok").disabled = g.blocked;
     if (g.blocked && S.roomsOk) { S.roomsOk = false; }
     const sel = selectedRoom();
-    $("room-sel").textContent = sel ? `Room ${sel.id} selected (${sqLabel(sel.area)}).` : "No room selected. Tap a room on the plan.";
+    $("room-sel").textContent = sel ? `Room ${sel.id} selected${scaled() ? " (" + sqLabel(sel.area) + ")" : ""}.` : "No room selected. Tap a room on the plan.";
     $("bath-sel").textContent = sel ? `Room ${sel.id} selected.` : "No room selected. Tap a room on the plan.";
     const box = $("room-type-radios");
     if (!box.children.length) {
@@ -949,8 +959,8 @@
     if (!S.show.c16 && !S.show.c12) return;
     const g = document.createElementNS(NS, "g"); g.setAttribute("id", "chakra-g"); svg.appendChild(g);
     // 16-zone first (bottom), then 12-zone. The stored turns are 0 except in some older saved plans.
-    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#6a5acd", 178, true); drawElementRing(svg, g, A.c, S.rot.c16); }
-    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#c25e00", 132, false);
+    if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#4b3bb0", 171, true); drawElementRing(svg, g, A.c, S.rot.c16); }
+    if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#a04d00", 141, false);
     if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
     drawCentre(A.c);
   }
@@ -990,7 +1000,8 @@
       const a = (z.centre + rot) * Math.PI / 180;
       const t = document.createElementNS(NS, "text");
       t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
-      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", fill ? "13" : "11"); t.setAttribute("font-weight", "600"); t.setAttribute("fill", col);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", fill ? "12" : "10"); t.setAttribute("font-weight", "700"); t.setAttribute("fill", col);
+      t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "3"); t.setAttribute("paint-order", "stroke");
       t.textContent = z.name; g.appendChild(t);
     });
   }
@@ -1046,20 +1057,40 @@
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
     const h = document.createElement("p");
-    h.textContent = `${title}. Average ${sqLabel(s.avg)}. Upper ${sqLabel(s.upper)}. Lower ${sqLabel(s.lower)}.`;   // sq ft once the scale is set (audit A2)
-    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 110");
-    const bw = 300 / regions.length, H = 80, base = 95, max = Math.max(s.max, 1);
+    // sq ft once the scale is set (audit A2); before that, each value is a share of the whole house
+    const show = v => scaled() ? sqLabel(v) : (s.total > 0 ? v / s.total * 100 : 0).toFixed(1) + "%";
+    h.textContent = `${title}. Average ${show(s.avg)}. Upper ${show(s.upper)}. Lower ${show(s.lower)}.`;
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 320 156");
+    const bw = 272 / regions.length, H = 90, base = 108, max = Math.max(s.max, 1);
+    const add = (tag, attrs, words) => {
+      const el = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      if (words !== undefined) el.textContent = words;
+      svg.appendChild(el);
+    };
+    add("text", { x: 4, y: 9, "font-size": 9, fill: "#1d2330" }, scaled() ? "Area (sq ft)" : "Share of house (%)");
+    add("line", { x1: 40, y1: base - H, x2: 40, y2: base, stroke: "#1d2330" });
+    add("line", { x1: 40, y1: base, x2: 314, y2: base, stroke: "#1d2330" });
+    [0, max / 2, max].forEach(v => {
+      const yy = base - (v / max) * H;
+      add("line", { x1: 37, y1: yy, x2: 40, y2: yy, stroke: "#1d2330" });
+      add("text", { x: 35, y: yy + 3, "font-size": 9, "text-anchor": "end", fill: "#1d2330" }, show(v).replace(" sq ft", ""));
+    });
+    regions.forEach((r, i) => {
+      const x = 42 + i * bw + bw / 2;
+      add("text", { x, y: base + 5, "font-size": 9, "text-anchor": "end", fill: "#1d2330", transform: `rotate(-90 ${x} ${base + 5})`, "dominant-baseline": "middle" }, r.name);
+    });
     const shs = SUMV_CORE.shares(regions.map(r => r.area), s.total);
     regions.forEach((r, i) => {
       const cl = SUMV_CORE.classify(r.area, s), bh = (r.area / max) * H;
       const rect = document.createElementNS(NS, "rect");
-      rect.setAttribute("x", 10 + i * bw); rect.setAttribute("y", base - bh); rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
+      rect.setAttribute("x", 42 + i * bw); rect.setAttribute("y", base - bh); rect.setAttribute("width", bw - 2); rect.setAttribute("height", bh);
       rect.setAttribute("fill", cl.colour === "green" ? "#1f8a4c" : cl.colour === "red" ? "#c2332d" : "#8a93a3");
       svg.appendChild(rect);
     });
     [s.upper, s.lower].forEach(v => {
       const yy = base - (v / max) * H, l = document.createElementNS(NS, "line");
-      l.setAttribute("x1", 5); l.setAttribute("x2", 315); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
+      l.setAttribute("x1", 40); l.setAttribute("x2", 314); l.setAttribute("y1", yy); l.setAttribute("y2", yy);
       l.setAttribute("stroke", "#1d2330"); l.setAttribute("stroke-dasharray", "4 3"); svg.appendChild(l);
     });
     wrap.appendChild(h); wrap.appendChild(svg);
@@ -1111,7 +1142,8 @@
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = S.show[key] !== false;
       cb.addEventListener("change", () => { S.show[key] = cb.checked; save(); refresh(); });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(` ${label}: ${sqLabel(cat[k])} (${(cat[k] / total * 100).toFixed(1)}%)`));
+      const pct = (cat[k] / total * 100).toFixed(1) + "%";
+      lab.appendChild(document.createTextNode(` ${label}: ${scaled() ? sqLabel(cat[k]) + " (" + pct + ")" : pct + " of the house"}`));
       el.appendChild(lab);
     });
   }
@@ -1144,8 +1176,8 @@
     const fs = faces();
     const counted = SUMV_ZA.countedArea(pieces());
     const left = [...new Set(fs.filter(f => skipFace(f) && !f.room).map(f => f.name))];
-    const hint = S.measured ? "" : " Set the scale to see sq ft.";
-    return `Counted area: ${sqLabel(counted)}${hint}; not counted: ${left.length ? left.join(", ") : "none"}.`;
+    const size = scaled() ? sqLabel(counted) : "set the scale to see sq ft";
+    return `Counted area: ${size}; not counted: ${left.length ? left.join(", ") : "none"}.`;
   }
   // The centre must be confirmed again whenever the walls or the counted set change (Vastu Draw D.confirmed).
   function centreSignature() {
@@ -1168,7 +1200,13 @@
 
   // ---------- render ----------
   // Redraw everything and save. Sliders use refreshView() and a debounced save (audit A2 M5).
-  function refresh() { refreshView(); save(); }
+  function refresh() {
+    refreshView(); save();
+    // a new screen starts at the top of its panel
+    const screen = S.step + "/" + S.sub + "/" + chakraScreen();
+    if (screen !== shownScreen) { shownScreen = screen; $("sheet-body").scrollTop = 0; }
+    moreCue();
+  }
   function refreshView() {
     // the "done" marks must agree with the ticks before the dots and results are drawn (SUM-01)
     renderRoomPanels();                        // may take off 'All rooms confirmed' when the walls no longer allow it
@@ -1202,7 +1240,11 @@
     $("north").value = SUMV_NORTH.DIRS.some(d => d[1] === north) ? String(north) : "other";
     $("turn-v").textContent = S.rot.map + "°";
     $("legacy-rot").hidden = !(S.rot.c16 || S.rot.c12);
-    $("photo-row").hidden = !S.img;
+    $("photo-row").hidden = !S.img || S.step === 1;
+    const hasPlan = !!S.img || S.walls.length > 0;
+    $("app").classList.toggle("hasplan", S.step === 1 && hasPlan);
+    $("app").classList.toggle("busy", S.step === 3 && !look || S.step === 4);
+    $("start-text").textContent = hasPlan ? "Your plan is added. Press Confirm below. To change it:" : "Add the house plan.";
     $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
     // step 1 controls
@@ -1229,6 +1271,10 @@
     $("chk16").checked = S.show.c16; $("chk12").checked = S.show.c12; $("chkCommon").checked = S.show.common; $("chkPadas").checked = S.show.padas;
     if (S.selArea && !selectedStruct()) S.selArea = null;
     $("struct-box").hidden = !(S.step === 4 || (S.step === 3 && S.sub === "3c"));
+    // the hint about what the controls change sits under the instruction, not above it
+    const how = document.querySelector(S.step === 4 ? '.step[data-for="4"] > p' : '[data-sub-panel="3c"] > p');
+    how.after($("struct-target"));
+    $("struct-target").hidden = $("struct-box").hidden;
     syncStructControls();
     $("pdf-restore").hidden = !(S.img && /\.pdf/i.test(S.img.name || "") && !lastFile);
     $("scale-status").textContent = S.measured ? "Sizes are set from your real length." : "approximate: set the scale to see sq ft";
@@ -1253,6 +1299,17 @@
     if (A) drawChakras(A);
     if (A && S.step === 5) { drawCommon(A); drawCharts(A); }
   }
+
+  // ---------- 'More below': shown while part of the panel is out of sight ----------
+  let shownScreen = "";
+  function moreCue() {
+    const b = $("sheet-body");
+    $("more").hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 12;
+  }
+  $("sheet-body").addEventListener("scroll", moreCue);
+  window.addEventListener("resize", moreCue);
+  $("charts-sheet").addEventListener("toggle", moreCue);
+  $("more").addEventListener("click", () => { const b = $("sheet-body"); b.scrollBy(0, b.clientHeight * 0.8); });
 
   // ---------- wiring ----------
   // Clear the input after reading, so choosing the same photo again still fires 'change'.
@@ -1328,7 +1385,6 @@
   $("show-photo").addEventListener("change", e => { S.show[photoKey()] = e.target.checked; save(); refresh(); });
   $("straighten-btn").addEventListener("click", openStraighten);
   $("undo2").addEventListener("click", undo);
-  $("undo").addEventListener("click", undo);
   $("confirm").addEventListener("click", confirmStep);
   $("walls-ok").addEventListener("change", e => { S.wallsOk = e.target.checked; save(); refresh(); });
   $$('input[name="tool"]').forEach(r => r.addEventListener("change", refresh));

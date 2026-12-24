@@ -83,7 +83,15 @@ label.btn.big.one { background: #c2440e; }
 label.btn.big.two { background: #0b7285; }
 label.btn.big.three { background: #5f3dc4; }
 #app.start #plan-pane { display: none; }
-#app.look #plan-pane { height: 52%; }
+#app.look #plan-pane { height: 46%; }
+#app.busy #plan-pane { height: 36%; }
+.photo-row { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 0.4rem; font-size: 14px; }
+.photo-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+#confirm-why { flex: 0 0 auto; margin: 0; padding: 0.3rem 0.8rem; }
+#confirm-why:empty { display: none; }
+#more { flex: 0 0 auto; min-height: 36px; border: 0; border-top: 2px solid var(--accent); background: #e9ecfb; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; }
+#app.hasplan .startbtns { grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+#app.hasplan label.btn.big { min-height: 56px; font-size: 14px; flex-direction: column; gap: 0; border-radius: 12px; padding: 0.3rem; }
 #dots { align-items: center; }
 .dot-look { width: 44px; height: 44px; border-radius: 22px; border: 2px solid #c25e00; background: #fff4e6; color: #c25e00; font: inherit; font-size: 20px; }
 .dot-look.on { background: #c25e00; color: #fff; }
@@ -97,3 +105,6 @@ select { font: inherit; min-height: 44px; max-width: 100%; border-radius: 10px; 
 .straight { position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 8px; overflow-y: auto; }
 .straight canvas { touch-action: none; max-width: 100%; }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.5rem; width: 100%; max-width: 480px; }
+#step-name { font-size: 15px; white-space: nowrap; }
+.titlerow { gap: 0.3rem; }
+.photo-row { font-size: 13px; white-space: nowrap; padding: 0; }
