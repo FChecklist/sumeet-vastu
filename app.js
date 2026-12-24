@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.13. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.14. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -465,7 +465,7 @@
   }
   function mapPointer() {
     const svg = $("plan");
-    let down = null, drag = null;
+    let down = null, drag = null, move = null;
     svg.addEventListener("pointerdown", e => {
       svg.setPointerCapture(e.pointerId);
       const p = toPlan(svg, e);
@@ -474,11 +474,15 @@
         const end = nearestEnd(p, 22);
         if (end) { mark(); drag = { i: end.i, k: end.k }; }
       }
+      // a press inside the SELECTED stair or area moves it; a press anywhere else draws a new one, as before
+      const sel = (S.step === 4 || (S.step === 3 && S.sub === "3c")) ? selectedStruct() : null;
+      if (sel && inRect(p, sel.item)) { mark(); move = { item: sel.item, kind: sel.kind, orig: Object.assign({}, sel.item) }; }
     });
     svg.addEventListener("pointermove", e => {
       if (!down) return;
       const p = toPlan(svg, e);
       if (drag) { S.walls[drag.i][drag.k] = { x: p.x, y: p.y }; drawMap(); }
+      else if (move) { shiftRect(move, p.x - down.p.x, p.y - down.p.y); drawMap(); }
       else if (S.step === 2 && currentTool() === "trace") previewLine(down.p, p);
       else if (S.step === 3 || S.step === 4 || (S.step === 3 && S.sub === "3c")) previewRect(down.p, p);
     });
@@ -487,6 +491,13 @@
       const p = toPlan(svg, e), moved = Math.hypot(p.x - down.p.x, p.y - down.p.y);
       const start = down.p; down = null;
       if (drag) { drag = null; mark(); SUMV_INVALIDATE.applyInvalidation(S, "wall-edit"); save(); refresh(); return; }
+      if (move) {
+        const m = move; move = null;
+        // a tap, not a drag: put it back exactly, drop the undo entry and treat it as a selection tap
+        if (moved < 6) { Object.assign(m.item, m.orig); history.pop(); tapStruct(p); return; }
+        shiftRect(m, p.x - start.x, p.y - start.y);
+        finishMove(m.kind); return;
+      }
       if (S.step === 2 && currentTool() === "trace" && moved > 10) {
         mark();
         S.walls.push({ a: snapPoint(start), b: snapPoint(p), src: "traced" });
@@ -509,7 +520,23 @@
       if ((S.step === 3 && S.sub === "3c") && moved > 6) { addRect("stairs", start, p); return; }
       if (S.step === 4 && moved > 6) { addRect("outdoor", start, p); return; }
     });
-    svg.addEventListener("pointercancel", () => { down = null; drag = null; drawMap(); });
+    svg.addEventListener("pointercancel", () => {
+      if (move) { Object.assign(move.item, move.orig); history.pop(); move = null; }
+      down = null; drag = null; drawMap();
+    });
+  }
+  const inRect = (p, r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
+  // Place the item at its starting position plus the finger's travel; its size does not change.
+  function shiftRect(m, dx, dy) {
+    Object.assign(m.item, { x0: m.orig.x0 + dx, y0: m.orig.y0 + dy, x1: m.orig.x1 + dx, y1: m.orig.y1 + dy });
+  }
+  // A moved item is a changed item: its tick comes off and the step is confirmed again.
+  function finishMove(kind) {
+    const isStair = kind === "stairs";
+    const wasOk = isStair ? S.stairsOk : S.outdoorOk;
+    if (isStair) S.stairsOk = false; else S.outdoorOk = false;
+    $("struct-msg").textContent = "Moved the selected " + (isStair ? "stair." : "area.") + (wasOk ? " Confirm step " + (isStair ? "3" : "4") + " again." : "");
+    save(); refresh();
   }
   function previewLine(a, b) {
     drawMap();
@@ -550,12 +577,12 @@
       $$('input[name="sk"]').forEach(i => { i.checked = i.value === (it.kind || "Stairs"); });
       $$('input[name="sd"]').forEach(i => { i.checked = i.value === (it.dir || "up"); });
       $("spiral").checked = !!it.spiral;
-      line.textContent = "The stair controls change the selected stair. Tap empty space to draw the next one with these settings.";
+      line.textContent = "The stair controls change the selected stair. Tap empty space to draw the next one with these settings. Drag inside it to move it.";
     } else if (sel) {
       const it = sel.item;
       $$('input[name="ot"]').forEach(i => { i.checked = i.value === (it.type || "Verandah"); });
       $("covered").checked = !!it.covered;
-      line.textContent = "The area controls change the selected area. Tap empty space to draw the next one with these settings.";
+      line.textContent = "The area controls change the selected area. Tap empty space to draw the next one with these settings. Drag inside it to move it.";
     } else {
       line.textContent = "No area selected: these controls set the next stair or area you draw. Tap a drawn stair or area to change it.";
     }
@@ -814,7 +841,9 @@
     if (S.show.c16) box.appendChild(chart("16-zone", A.reg16, A.s16));
     if (S.show.c12) box.appendChild(chart("12-zone (Sumeet Vastu)", A.reg12, A.s12));
     const el = $("common"); el.innerHTML = ""; el.hidden = !S.show.common;
-    if (S.show.common && S.show.c16 && S.show.c12) commonList(A, el);
+    if (!S.show.common) return;
+    if (S.show.c16 && S.show.c12) commonList(A, el);
+    else el.textContent = "Tick 16-zone and 12-zone to see the common area.";
   }
   function chart(title, regions, s) {
     const wrap = document.createElement("div"); wrap.className = "bar-chart";
@@ -851,10 +880,30 @@
   }
   // Common area (requirement 15): for each included polygon, clip by each 16-zone wedge and each
   // 12-zone wedge; sum the pieces by category (green-both, red-both, conflict).
-  function commonTotals(A) {
+  function commonArgs(A) {
     const st16 = A.reg16.map(r => SUMV_CORE.classify(r.area, A.s16).colour);
     const st12 = A.reg12.map(r => SUMV_CORE.classify(r.area, A.s12).colour);
-    return SUMV_ZA.commonTotals(pieces(), st16, st12, SUMV_ZONES.ZONES_16, SUMV_ZONES.ZONES_12, A.c, S.rot.c16, S.rot.c12, SUMV_CORE.commonCategory);
+    return [pieces(), st16, st12, SUMV_ZONES.ZONES_16, SUMV_ZONES.ZONES_12, A.c, S.rot.c16, S.rot.c12, SUMV_CORE.commonCategory];
+  }
+  function commonTotals(A) { return SUMV_ZA.commonTotals(...commonArgs(A)); }
+  // The three common categories: the name of each on/off switch and its colour on the plan (requirement 15).
+  const COMMON_LOOK = { "green-both": { show: "green", fill: "#1f8a4c" }, "red-both": { show: "red", fill: "#c2332d" }, conflict: { show: "conflict", fill: "#e0a100" } };
+  // Shade the common area on the plan while 'Common' is ticked and both chakras are on.
+  function drawCommon(A) {
+    if (!(S.show.common && S.show.c16 && S.show.c12)) return;
+    const grp = document.createElementNS(NS, "g");
+    grp.setAttribute("data-testid", "common-shapes"); grp.setAttribute("pointer-events", "none");
+    const list = SUMV_ZA.commonRegions(...commonArgs(A)).filter(r => S.show[COMMON_LOOK[r.key].show] !== false);
+    // counted pieces first; then the left-out parts are whitened over them (their weight is negative)
+    list.sort((a, b) => b.w - a.w).forEach(r => {
+      const p = document.createElementNS(NS, "polygon");
+      p.setAttribute("points", r.poly.map(q => `${q.x},${q.y}`).join(" "));
+      p.setAttribute("fill", r.w > 0 ? COMMON_LOOK[r.key].fill : "#ffffff");
+      p.setAttribute("fill-opacity", r.w > 0 ? "0.45" : "0.85");
+      p.setAttribute("data-common", r.key);
+      grp.appendChild(p);
+    });
+    $("chakra").insertBefore(grp, $("chakra").firstChild);
   }
   function commonList(A, el) {
     const cat = commonTotals(A), total = A.s16.total || 1;
@@ -988,7 +1037,7 @@
     if (S.step !== 5 || !S.done[5]) $("results-ok").textContent = "";
 
     ["chk16", "chk12", "chkCommon", "chkPadas"].forEach(id => { $(id).disabled = noPic; });
-    if (A) { drawChakras(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
+    if (A) { drawChakras(A); drawCommon(A); drawCharts(A); } else { $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true; }
   }
 
   // ---------- wiring ----------

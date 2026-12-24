@@ -1,3 +1,10 @@
+## 0.2.14 (24 Dec 2026). Not deployed.
+- Minor left from the PR 5 audit: when step 1 or step 2 is not confirmed, or 'Walls match my plan' is unticked, no later step stays done.
+- Requirement 8: the selected stair, lift, balcony or other area can now be moved by dragging inside it (before, a drag there drew a second one).
+- Requirement 15: the common area (green in both, red in both, conflict) is now shaded on the plan, and its three switches change what is shaded (before, they changed nothing). 'Common' without both chakras now says what to tick.
+- Tests: invalidate.test.js, zonearea.test.js, e2e/journey.spec.js (the whole user journey).
+- Docs: docs/GO-LIVE.md (plan only); README preview address corrected.
+
 ## 0.2.13 (23 Dec 2026): 21 Dec audit finding SUM-01 (point AUD-SUM-01, owner decision D-02). Not deployed.
 - A new or changed stair or outdoor area, or a removed 'All rooms', 'Bathrooms' or 'Stairs' tick, now takes the done mark off that step and every later step. Before, step 5 still drew charts and said 'Results confirmed.' while the unconfirmed rooms, stairs or areas were left out. Drawing a new stair or area now also says 'Confirm step N again.' Saved states with a stale done mark are corrected when opened.
 - After its audit: when an earlier step is not done, no later step stays done, and the page goes back to the first unconfirmed step (also after Undo). With nothing drawn, step 5 stays, 'Done' is off and the reason is shown.

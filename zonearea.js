@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.13. Change ID: SUMV-0.2.11-zonearea. Date 2026-12-17.
+/* Project SUMV, version 0.2.14. Change ID: SUMV-0.2.11-zonearea. Date 2026-12-17.
    Purpose: PURE zone-area logic (no screen code), so it can be unit tested: faces with the Vastu Draw
    "inside a room" rule, weighted pieces, zone areas for a map rotation, and the common-area totals.
    The map rotation turns the polygons before they are clipped by the fixed chakra wedges (audit A1 M1).
@@ -48,9 +48,10 @@
     pcs.forEach(pc => GEO.zoneRegions(pc.poly, c, zones, rot, R_BIG).forEach((r, i) => { out[i] += pc.w * r.area; }));
     return out;
   }
-  // Common totals: each weighted piece clipped by each 16-zone wedge and each 12-zone wedge; by category.
-  function commonTotals(pcs, st16, st12, z16, z12, c, rot16, rot12, commonCategory) {
-    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
+  // Common regions: each weighted piece clipped by each 16-zone wedge and each 12-zone wedge, with its category.
+  // The same list is used for the numbers (commonTotals) and for the shapes drawn on the plan, so they always agree.
+  function commonRegions(pcs, st16, st12, z16, z12, c, rot16, rot12, commonCategory) {
+    const out = [];
     pcs.forEach(pc => {
       z16.forEach((z, i) => {
         if (!st16[i] || st16[i] === "neutral") return;
@@ -60,16 +61,23 @@
           const k = commonCategory(st16[i], st12[j]);
           if (!k) return;
           const w12 = GEO.wedge(c, y.centre + rot12 - y.width / 2, y.centre + rot12 + y.width / 2, R_BIG);
-          cat[k] += pc.w * GEO.area(GEO.clipByConvex(p16, w12));
+          const poly = GEO.clipByConvex(p16, w12);
+          if (poly.length >= 3) out.push({ key: k, w: pc.w, poly });
         });
       });
     });
+    return out;
+  }
+  // Common totals by category (plan units).
+  function commonTotals(pcs, st16, st12, z16, z12, c, rot16, rot12, commonCategory) {
+    const cat = { "green-both": 0, "red-both": 0, conflict: 0 };
+    commonRegions(pcs, st16, st12, z16, z12, c, rot16, rot12, commonCategory).forEach(r => { cat[r.key] += r.w * GEO.area(r.poly); });
     return cat;
   }
   // Counted area (weights applied): plan units.
   function countedArea(pcs) { return pcs.reduce((t, pc) => t + pc.w * GEO.area(pc.poly), 0); }
 
-  const api = { rotPt, buildFaces, pieces, zoneAreas, commonTotals, countedArea };
+  const api = { rotPt, buildFaces, pieces, zoneAreas, commonRegions, commonTotals, countedArea };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ZA = api;
 })(typeof window !== "undefined" ? window : globalThis);

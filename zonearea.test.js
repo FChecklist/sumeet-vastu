@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.13. Unit tests for zonearea.js: the inside-room rule (Vastu Draw fixture from
+// Project SUMV, version 0.2.14. Unit tests for zonearea.js: the inside-room rule (Vastu Draw fixture from
 // engine.test.js at 3b91503: 'a courtyard standing inside the house can be left out'), and map rotation.
 // Run: node --test zonearea.test.js
 const test = require("node:test");
@@ -95,4 +95,17 @@ test("a structure belongs to the room with its first corner, not its centre", ()
   const st = { x0: 190, y0: 10, x1: 230, y1: 110, name: "Stairs" };
   const faces = ZA.buildFaces(rooms, [st], 0);
   assert.equal(faces[2].within, faces[0]);
+});
+// Requirement 15: the shapes drawn on the plan and the numbers listed under it come from the same list.
+test("common regions add up to the common totals, category by category", () => {
+  const faces = ZA.buildFaces(house(), [], 0);
+  const pcs = ZA.pieces(faces, skipWith({}));
+  const c = { x: 200, y: 200 };
+  const st16 = Z.ZONES_16.map((z, i) => (i % 2 ? "green" : "red"));
+  const st12 = Z.ZONES_12.map((z, i) => (i % 2 ? "green" : "red"));
+  const G = require("./geometry.js"), C = require("./core.js");
+  const args = [pcs, st16, st12, Z.ZONES_16, Z.ZONES_12, c, 0, 0, C.commonCategory];
+  const list = ZA.commonRegions(...args), totals = ZA.commonTotals(...args);
+  assert.ok(list.length > 0);
+  for (const k of ["green-both", "red-both", "conflict"]) near(list.filter(r => r.key === k).reduce((t, r) => t + r.w * G.area(r.poly), 0), totals[k], 1e-6);
 });
