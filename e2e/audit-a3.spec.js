@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Browser tests for audit A3: the nested-loop answer (M3 and the radio),
+// Project SUMV, version 0.2.13. Browser tests for audit A3: the nested-loop answer (M3 and the radio),
 // a layer turn keeps the centre (minor), and a pending slider save is flushed when the page is left (minor).
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -48,6 +48,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.evaluate(() => {
         const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        // closed room, so steps 3 and 4 stay confirmed
+        st.walls = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
         st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false };
         st.wallsOk = true; st.roomsOk = true; st.bathsOk = true; st.stairsOk = true; st.outdoorOk = true;
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));

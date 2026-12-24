@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Browser tests for audit A2 items: centre after a map turn (M4), open walls (M2),
+// Project SUMV, version 0.2.13. Browser tests for audit A2 items: centre after a map turn (M4), open walls (M2),
 // the visit-only notice (minor), and square feet in the bar summaries once the scale is set (minor).
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -21,6 +21,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.evaluate(() => {
         const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        // closed room, so steps 3 and 4 stay confirmed
+        st.walls = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
         st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false };
         st.wallsOk = true; st.roomsOk = true; st.bathsOk = true; st.stairsOk = true; st.outdoorOk = true;
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));
@@ -83,6 +85,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
       await page.evaluate(() => {
         const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        // closed room, so steps 3 and 4 stay confirmed
+        st.walls = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
         st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false };
         st.roomsOk = true; st.bathsOk = true; st.stairsOk = true; st.outdoorOk = true;
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));

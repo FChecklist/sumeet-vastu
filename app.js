@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.12. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
+/* Project SUMV, version 0.2.13. Change ID: SUMV-0.2.0-app. Date 2026-12-17.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -596,6 +596,7 @@
   }
   function addRect(kind, a, b) {
     mark();
+    const wasOk = kind === "stairs" ? S.stairsOk : S.outdoorOk;
     const r = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
     const c = structControls();
     if (kind === "stairs") {
@@ -607,7 +608,7 @@
       S.outdoor.push(r); S.outdoorOk = false;
       setSel({ kind: "outdoor", i: S.outdoor.length - 1 });
     }
-    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it.";
+    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it." + (wasOk ? " Confirm step " + (kind === "stairs" ? "3" : "4") + " again." : "");
     save(); refresh();
   }
   // A tap on a drawn stair or area selects it; a tap on empty space clears the selection (step 3c and step 4).
@@ -691,12 +692,13 @@
     if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
     if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
     if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
-    if (S.step === 5) return "Results need a plan picture. Add one in step 1.";
+    if (S.step === 5) return S.img ? "No walls drawn. Results are not meaningful yet." : "Results need a plan picture. Add one in step 1.";
     return "";
   }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
-    if (S.step === 5) return !!S.img;             // results need a picture (B6 MJ-B6-2, B7 m-B7-1)
+    // results need a picture (B6 MJ-B6-2, B7 m-B7-1) and steps 1 to 4 confirmed, or "Done" would do nothing
+    if (S.step === 5) return !!S.img && [1, 2, 3, 4].every(n => S.done[n]);
     if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
     if (S.step === 3) return S.roomsOk && S.bathsOk && S.stairsOk;
     if (S.step === 4) return true;               // Skip is allowed
@@ -921,6 +923,10 @@
   // Redraw everything and save. Sliders use refreshView() and a debounced save (audit A2 M5).
   function refresh() { refreshView(); save(); }
   function refreshView() {
+    // the "done" marks must agree with the ticks before the dots and results are drawn (SUM-01)
+    renderRoomPanels();                        // may take off 'All rooms confirmed' when the walls no longer allow it
+    SUMV_INVALIDATE.reconcileDone(S);
+    SUMV_INVALIDATE.stepBack(S);
     // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
     if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
     // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)
@@ -947,7 +953,6 @@
     $("covered").checked = $("covered").checked;
     $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
     $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
-    renderRoomPanels();
     // footer
     $("back").disabled = S.step === 1;
     $("confirm").disabled = !canConfirm();

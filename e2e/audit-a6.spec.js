@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Browser tests for audit A6 MJ-A6-1: a new picture or PDF page change asks before it
+// Project SUMV, version 0.2.13. Browser tests for audit A6 MJ-A6-1: a new picture or PDF page change asks before it
 // removes anything the user drew (stairs, outdoor areas, room types) even when there are no walls. Fails on 0.2.9.
 const { test, expect } = require("@playwright/test");
 const path = require("path");

@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.12. Change ID: SUMV-0.2.12-invalidate. Date 2026-12-17.
+/* Project SUMV, version 0.2.13. Change ID: SUMV-0.2.13-invalidate. Date 2026-12-17.
    Purpose: ONE source of truth for what the user has made, and for what each trigger removes (audit B3 MJ-B3-2,
    A6 MJ-A6-1). Every question, message and clear comes from these two tables:
      ITEMS    : every kind of user-made state, how to count it, and how to empty it.
@@ -94,7 +94,32 @@
     return cleared;
   }
 
-  const api = { DEFAULT_LEAVE, ITEMS, TRIGGERS, CONFIRM, ORDER, GEOMETRY, WALL_FLAGS, describeTrigger, removalText, applyInvalidation };
+  // A step stays "done" only while what was ticked for it is still ticked (audit 21 Dec, SUM-01). A new or changed
+  // stair or area, or a removed tick, takes a tick off, and the results would silently leave that item out. So that
+  // step and every later step must be confirmed again. Returns the step numbers that were un-done.
+  function reconcileDone(S) {
+    const step3 = S.roomsOk && S.bathsOk && S.stairsOk;
+    let from = 0;
+    // a later step never stays done when an earlier one is not (audit of PR 5, finding 2)
+    if (!S.done[3] || !step3) from = 3;
+    else if (!S.done[4] || !S.outdoorOk) from = 4;
+    const undone = [];
+    if (from) for (let n = from; n <= 5; n++) if (S.done[n]) { S.done[n] = false; undone.push(n); }
+    return undone;
+  }
+
+  // The current step is never past the first unconfirmed step, so results are not drawn without unconfirmed items
+  // and "Done" is never a dead button (audit of PR 5, finding 1). A plan with nothing drawn has no items to leave
+  // out, so it stays where it is and step 5 says there are no walls. Returns true when the step moved back.
+  function stepBack(S) {
+    if (!(S.walls.length || S.stairs.length || S.outdoor.length)) return false;
+    const first = [1, 2, 3, 4].find(n => !S.done[n]);
+    if (!first || S.step <= first) return false;
+    S.step = first;
+    return true;
+  }
+
+  const api = { DEFAULT_LEAVE, ITEMS, TRIGGERS, CONFIRM, ORDER, GEOMETRY, WALL_FLAGS, describeTrigger, removalText, applyInvalidation, reconcileDone, stepBack };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_INVALIDATE = api;
 })(typeof window !== "undefined" ? window : globalThis);

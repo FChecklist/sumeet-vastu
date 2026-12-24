@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Browser tests for audit A7: every clearing trigger names what it removes; the
+// Project SUMV, version 0.2.13. Browser tests for audit A7: every clearing trigger names what it removes; the
 // removed items equal the listed items; Undo restores what it cleared, or says it cannot (the picture cannot be
 // restored once it is deleted or replaced). Fails on 0.2.10 (start over and remove everything did not list, and
 // undo did not restore holes, scale, rotation or the confirmations).

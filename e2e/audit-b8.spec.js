@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Browser tests for audit B8 (MJ-B8-1, m-B8-1, m-B8-2) and A8 (F1 to F3), and the GENERIC
+// Project SUMV, version 0.2.13. Browser tests for audit B8 (MJ-B8-1, m-B8-1, m-B8-2) and A8 (F1 to F3), and the GENERIC
 // control test: every radio, checkbox and select in the page is set in each selection state (nothing, stair, area,
 // room) in the view it belongs to. After each change the displayed value must equal the saved value, and the message
 // must name the item that actually changed. Run at 360x740 and 390x844: npx playwright test e2e/audit-b8.spec.js
@@ -386,7 +386,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.evaluate(([k, s]) => { const cur = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(Object.assign(cur, s))); },
-        [KEY, { step: 1, done: { 1: true, 2: true, 3: true, 4: true, 5: true }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoorOk: true }]);
+        [KEY, { step: 1, walls: WALLS, done: { 1: true, 2: true, 3: true, 4: true, 5: true }, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoorOk: true }]);
       await page.reload();
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
       await page.locator("#remove-img").click();

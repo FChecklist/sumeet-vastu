@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Provenance (audit B2 MJ6): the built version.json names the commit it was built from.
+// Project SUMV, version 0.2.13. Provenance (audit B2 MJ6): the built version.json names the commit it was built from.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");

@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Tests for audit B2 (MJ1 to MJ4). Each one fails before the fix.
+// Project SUMV, version 0.2.13. Tests for audit B2 (MJ1 to MJ4). Each one fails before the fix.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";

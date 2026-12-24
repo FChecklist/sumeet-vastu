@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Playwright mobile tests for the one-screen flow.
+// Project SUMV, version 0.2.13. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
 const { test, expect } = require("@playwright/test");
 const path = require("path");
@@ -172,6 +172,8 @@ for (const [w, h] of SIZES) {
       // jump to step 5 by saved state (the flow to step 5 is covered by the other tests)
       await page.evaluate(() => {
         const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        // closed room, so steps 3 and 4 stay confirmed
+        st.walls = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
         st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false }; st.wallsOk = true; st.roomsOk = true; st.bathsOk = true; st.stairsOk = true; st.outdoorOk = true;
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));
       });
