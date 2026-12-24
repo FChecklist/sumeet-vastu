@@ -1,4 +1,6 @@
-## 0.3.1 (24 Dec 2026): phone audit of 0.3.0. Not deployed.
+## 0.3.1 (24 Dec 2026): phone audit of 0.3.0. Deployed to production.
+- Production: https://sumeet-vastu.pages.dev, deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9, commit 34c58a9. It carries the earlier 0.2.x and 0.3.0 changes below; their "Not deployed" headings record the state when each was written.
+- The phone viewport test was run on the preview site, not on production. `version.json` on production shows channel "preview".
 - A tilted plan is levelled before the walls are read, and suggested wall ends are joined to the walls they nearly meet, so rooms close.
 - Step 2 says how many rooms the walls make and how many ends do not join.
 - When closed rooms cover less than 60% of the space the walls span, a warning is shown and 'All rooms confirmed' waits for 'Yes, continue anyway'. Saved confirmed plans stay confirmed. Red end dots now also show for dashed walls in step 2.
