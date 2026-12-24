@@ -9,6 +9,7 @@ e2e
 docs
 scripts
 test-results
+screens
 playwright-report
 *.test.js
 package.json

@@ -79,8 +79,7 @@ const CONTROLS = [
   { key: "#chk16", view: "5", kind: "checkbox", cls: "show", field: "c16" },
   { key: "#chk12", view: "5", kind: "checkbox", cls: "show", field: "c12" },
   { key: "#chkCommon", view: "5", kind: "checkbox", cls: "show", field: "common" },
-  { key: "#chkPadas", view: "5", kind: "checkbox", cls: "show", field: "padas" },
-  { key: "name:layer", view: "5", kind: "radio", cls: "layer" }
+  { key: "#chkPadas", view: "5", kind: "checkbox", cls: "show", field: "padas" }
 ];
 // Controls the table does not drive, each with the reason. A new control that is in none of the two lists fails the coverage test.
 const EXCLUDED = {
@@ -89,7 +88,9 @@ const EXCLUDED = {
   "name:rm": "remove-picture choice: needs a picture; covered for the messages by e2e audit-a7, not for the display check",
   "#pdf-page": "PDF page picker: needs a PDF; covered by e2e audit-b5 and audit-a6",
   "name:nest": "nested-loop answer: needs a closed loop inside a room (known gap in the display check)",
-  "#open-ok": "'open walls are intended': needs open walls (known gap in the display check)"
+  "#open-ok": "'open walls are intended': needs open walls (known gap in the display check)",
+  "#north": "North list: driven by e2e journey (it turns the drawing)",
+  "#show-photo": "Show photo box: driven by e2e journey (needs a picture)"
 };
 const COUNTABLE = A.COUNTABLE;
 

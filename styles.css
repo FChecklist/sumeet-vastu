@@ -57,14 +57,6 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: 
 .sub { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; }
 .sub[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.6rem; }
-.rotate-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
-.seg label { position: relative; }
-.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.seg span { display: flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; font-size: 14px; padding: 0 0.5rem; }
-.seg input:checked + span { background: var(--accent); color: #fff; }
-.rotate-row input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); }
-.rot-v { font-size: 14px; min-width: 3.2em; text-align: right; }
 details { margin-top: 0.5rem; }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .bar-chart { margin: 0.4rem 0 0.6rem; }
@@ -83,3 +75,36 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 600
 label.btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-align: center; }
 .save-banner { position: sticky; top: 0; z-index: 10; background: #fff1f0; color: #7a1d18; border-bottom: 2px solid #c2332d; padding: 0.5rem 0.7rem; font-size: 14px; }
 .save-banner[hidden] { display: none; }
+/* 0.3.0: start buttons, chakra screen, magnifier, straighten */
+#under { pointer-events: none; }
+.startbtns { display: grid; gap: 0.7rem; margin: 0.6rem 0; }
+label.btn.big { min-height: 84px; font-size: 22px; font-weight: 700; gap: 0.6rem; border: 0; color: #fff; border-radius: 18px; }
+label.btn.big.one { background: #c2440e; }
+label.btn.big.two { background: #0b7285; }
+label.btn.big.three { background: #5f3dc4; }
+#app.start #plan-pane { display: none; }
+#app.look #plan-pane { height: 46%; }
+.photo-row { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 0.4rem; font-size: 14px; }
+.photo-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+#confirm-why { flex: 0 0 auto; margin: 0; padding: 0.3rem 0.8rem; }
+#confirm-why:empty { display: none; }
+#more.off { visibility: hidden; }
+#more { flex: 0 0 auto; min-height: 32px; border: 0; border-top: 2px solid var(--accent); background: #e9ecfb; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; }
+#app.hasplan .startbtns { grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+#app.hasplan label.btn.big { min-height: 56px; font-size: 14px; flex-direction: column; gap: 0; border-radius: 12px; padding: 0.3rem; }
+#dots { align-items: center; }
+.dot-look { width: 44px; height: 44px; border-radius: 22px; border: 2px solid #c25e00; background: #fff4e6; color: #c25e00; font: inherit; font-size: 20px; }
+.dot-look.on { background: #c25e00; color: #fff; }
+.dot-look:disabled { border-color: var(--lock); color: var(--lock); background: #f7f8fa; }
+.loupe { position: absolute; top: 6px; right: 6px; width: 120px; height: 120px; border-radius: 60px; border: 3px solid var(--accent); background: #fff; pointer-events: none; z-index: 3; }
+.loupe.left { right: auto; left: 6px; }
+.loupe[hidden] { display: none; }
+#plan-pane { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+select { font: inherit; min-height: 44px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.turns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin: 0.5rem 0; }
+.straight { position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 8px; overflow-y: auto; }
+.straight canvas { touch-action: none; max-width: 100%; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.5rem; width: 100%; max-width: 480px; }
+#step-name { font-size: 15px; white-space: nowrap; }
+.titlerow { gap: 0.3rem; }
+.photo-row { font-size: 13px; white-space: nowrap; padding: 0; }

@@ -42,7 +42,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect(Object.values(holes)).toContain("hole");
     });
 
-    test("a layer turn keeps 'Centre is right'; a map turn drops it", async ({ page }) => {
+    test("turning the drawing to North drops 'Centre is right'", async ({ page }) => {
       await openFresh(page);
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
@@ -57,31 +57,25 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.reload();
       await page.locator("#centre-ok").check({ force: true });
       await expect(page.locator("#centre-line")).toContainText("(confirmed)");
-      await page.locator('input[name="layer"][value="c16"]').check({ force: true });
-      await expect(page.locator('input[name="layer"][value="c16"]')).toBeChecked();
-      await page.locator("#rot").fill("90");
-      await expect(page.locator("#centre-ok")).toBeChecked();
-      await expect(page.locator("#centre-line")).toContainText("(confirmed)");
-      await page.evaluate(() => document.querySelector('input[name="layer"][value="map"]').click());
-      await page.locator("#rot").fill("45");
+      await page.locator("#north").selectOption("45");
       await expect(page.locator("#centre-ok")).not.toBeChecked();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).rot)).toEqual({ map: 315, c16: 0, c12: 0 });
     });
 
-    test("a slider move that is still waiting is saved when the page is left", async ({ page }) => {
+    test("a plan saved by an older version opens: equal chakra turns become a drawing turn", async ({ page }) => {
       await openFresh(page);
-      await page.setInputFiles("#file", FIX);
-      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.evaluate(() => {
-        const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
-        st.step = 5; st.done = { 1: true, 2: true, 3: true, 4: true, 5: false };
-        localStorage.setItem("sumv.state.v020", JSON.stringify(st));
+        const walls = [[40,40,360,40],[360,40,360,260],[360,260,40,260],[40,260,40,40]].map(([x1,y1,x2,y2])=>({a:{x:x1,y:y1},b:{x:x2,y:y2},src:"traced"}));
+        localStorage.setItem("sumv.state.v020", JSON.stringify({ step: 2, done: { 1: true }, walls, rot: { map: 0, c16: 30, c12: 30 }, show: { c16: false, c12: false } }));
       });
       await page.reload();
-      await page.locator('input[name="layer"][value="map"]').check({ force: true });
-      // an input event without the change event: the save is still waiting 200 ms
-      await page.evaluate(() => { const r = document.getElementById("rot"); r.value = "77"; r.dispatchEvent(new Event("input")); window.dispatchEvent(new Event("pagehide")); });
-      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).rot.map);
-      expect(saved).toBe(77);
+      await expect(page.locator("#step-name")).toHaveText("2 Trace walls");
+      await page.locator("#walls-ok").check({ force: true });
+      await page.locator("#confirm").click();
+      await expect(page.locator("#step-name")).toHaveText("Your chakra");
+      await expect(page.locator("#chk16")).toBeChecked();
+      await expect(page.locator("#chk12")).toBeChecked();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).rot)).toEqual({ map: 330, c16: 0, c12: 0 });
     });
   });
 }

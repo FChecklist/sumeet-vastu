@@ -1,6 +1,7 @@
 node_modules/
 test-results/
 playwright-report/
+screens/
 
 # wrangler files (kept from the earlier Cloudflare work; Pages deploy uses npx wrangler)
 .wrangler

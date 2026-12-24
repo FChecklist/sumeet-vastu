@@ -16,7 +16,7 @@ async function openWithPlan(page) {
 async function confirmTo(page, step) {
   // Step 1 -> 2 -> 3 using the real buttons
   if (step >= 2) await page.locator("#confirm").click();
-  if (step >= 3) { await page.locator("#walls-ok").check({ force: true }); await page.locator("#confirm").click(); }
+  if (step >= 3) { await page.locator("#walls-ok").check({ force: true }); await page.locator("#confirm").click(); await page.locator("#confirm").click(); }
 }
 
 
@@ -84,6 +84,8 @@ for (const [w, h] of SIZES) {
       await expect(page.locator("#confirm")).toBeDisabled();       // needs 'Walls match my plan'
       await page.locator("#walls-ok").check({ force: true });
       await expect(page.locator("#confirm")).toBeEnabled();
+      await page.locator("#confirm").click();
+      await expect(page.locator("#step-name")).toHaveText("Your chakra");
       await page.locator("#confirm").click();
       await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
     });
@@ -244,7 +246,8 @@ for (const [w, h] of SIZES) {
       await page.goto(URL);
       expect(await page.locator("#file").getAttribute("capture")).toBeNull();
       expect(await page.locator("#photo").getAttribute("capture")).toBe("environment");
-      await expect(page.locator('label[for="file"]')).toContainText("Choose image or PDF");
+      await expect(page.locator('label[for="file"]')).toContainText("Upload image");
+      await expect(page.locator('label[for="pdf"]')).toContainText("Upload PDF");
       await expect(page.locator('label[for="photo"]')).toContainText("Take a photo");
     });
 
