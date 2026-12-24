@@ -692,12 +692,13 @@
     if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
     if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
     if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
-    if (S.step === 5) return "Results need a plan picture. Add one in step 1.";
+    if (S.step === 5) return S.img ? "No walls drawn. Results are not meaningful yet." : "Results need a plan picture. Add one in step 1.";
     return "";
   }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
-    if (S.step === 5) return !!S.img;             // results need a picture (B6 MJ-B6-2, B7 m-B7-1)
+    // results need a picture (B6 MJ-B6-2, B7 m-B7-1) and steps 1 to 4 confirmed, or "Done" would do nothing
+    if (S.step === 5) return !!S.img && [1, 2, 3, 4].every(n => S.done[n]);
     if (S.step === 2) return S.walls.length > 0 && $("walls-ok").checked;
     if (S.step === 3) return S.roomsOk && S.bathsOk && S.stairsOk;
     if (S.step === 4) return true;               // Skip is allowed
@@ -925,6 +926,7 @@
     // the "done" marks must agree with the ticks before the dots and results are drawn (SUM-01)
     renderRoomPanels();                        // may take off 'All rooms confirmed' when the walls no longer allow it
     SUMV_INVALIDATE.reconcileDone(S);
+    SUMV_INVALIDATE.stepBack(S);
     // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
     if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
     // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)

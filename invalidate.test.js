@@ -147,3 +147,16 @@ test("SUM-01: nothing changes while every tick is on", () => {
   assert.deepEqual(I.reconcileDone(S), []);
   assert.deepEqual(S.done, full().done);
 });
+test("SUM-01: with step 3 not done, steps 4 and 5 do not stay done", () => {
+  const S = full(); S.done[3] = false; S.stairsOk = false;
+  assert.deepEqual(I.reconcileDone(S), [4, 5]);
+});
+test("SUM-01: the current step moves back to the first unconfirmed step, only when something is drawn", () => {
+  const S = full(); S.step = 5; S.done[3] = S.done[4] = S.done[5] = false;
+  assert.equal(I.stepBack(S), true);
+  assert.equal(S.step, 3);
+  assert.equal(I.stepBack(S), false);
+  const E = full(); E.step = 5; E.done[3] = false; E.walls = []; E.stairs = []; E.outdoor = [];
+  assert.equal(I.stepBack(E), false);
+  assert.equal(E.step, 5);
+});

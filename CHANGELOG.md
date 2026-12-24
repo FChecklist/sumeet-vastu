@@ -1,5 +1,6 @@
 ## 0.2.13 (23 Dec 2026): 21 Dec audit finding SUM-01 (point AUD-SUM-01, owner decision D-02). Not deployed.
 - A new or changed stair or outdoor area, or a removed 'All rooms', 'Bathrooms' or 'Stairs' tick, now takes the done mark off that step and every later step. Before, step 5 still drew charts and said 'Results confirmed.' while the unconfirmed rooms, stairs or areas were left out. Drawing a new stair or area now also says 'Confirm step N again.' Saved states with a stale done mark are corrected when opened.
+- After its audit: when an earlier step is not done, no later step stays done, and the page goes back to the first unconfirmed step (also after Undo). With nothing drawn, step 5 stays, 'Done' is off and the reason is shown.
 - Tests: invalidate.test.js (SUM-01), e2e/audit-sum01.spec.js.
 
 ## 0.2.12 (17 Dec 2026): audit B8 and A8 rounds (the class: a control and the item it changes)

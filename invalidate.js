@@ -100,15 +100,26 @@
   function reconcileDone(S) {
     const step3 = S.roomsOk && S.bathsOk && S.stairsOk;
     let from = 0;
-    if (S.done[3] && !step3) from = 3;
-    else if (S.done[4] && !S.outdoorOk) from = 4;
-    else if (S.done[5] && !(step3 && S.outdoorOk)) from = 5;
+    // a later step never stays done when an earlier one is not (audit of PR 5, finding 2)
+    if (!S.done[3] || !step3) from = 3;
+    else if (!S.done[4] || !S.outdoorOk) from = 4;
     const undone = [];
     if (from) for (let n = from; n <= 5; n++) if (S.done[n]) { S.done[n] = false; undone.push(n); }
     return undone;
   }
 
-  const api = { DEFAULT_LEAVE, ITEMS, TRIGGERS, CONFIRM, ORDER, GEOMETRY, WALL_FLAGS, describeTrigger, removalText, applyInvalidation, reconcileDone };
+  // The current step is never past the first unconfirmed step, so results are not drawn without unconfirmed items
+  // and "Done" is never a dead button (audit of PR 5, finding 1). A plan with nothing drawn has no items to leave
+  // out, so it stays where it is and step 5 says there are no walls. Returns true when the step moved back.
+  function stepBack(S) {
+    if (!(S.walls.length || S.stairs.length || S.outdoor.length)) return false;
+    const first = [1, 2, 3, 4].find(n => !S.done[n]);
+    if (!first || S.step <= first) return false;
+    S.step = first;
+    return true;
+  }
+
+  const api = { DEFAULT_LEAVE, ITEMS, TRIGGERS, CONFIRM, ORDER, GEOMETRY, WALL_FLAGS, describeTrigger, removalText, applyInvalidation, reconcileDone, stepBack };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_INVALIDATE = api;
 })(typeof window !== "undefined" ? window : globalThis);
