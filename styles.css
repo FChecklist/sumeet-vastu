@@ -2,7 +2,8 @@
    Touch targets >= 44 px, text >= 14 px. Built for 360 to 480 px side panes; centred column on laptops. */
 :root { --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea; --bg:#f4f6f9; --card:#fff; --accent:#3b4cca; --ok:#1f8a4c; --lock:#9aa2b1; }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+/* no pull-to-refresh: a swipe down in the panel must not reload the page and lose Undo */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
 .desktop-note { display: none; padding: 2rem; text-align: center; color: var(--muted); }
 @media (min-width: 1000px) { .desktop-note { display: block; } #app { display: none; } }
@@ -29,7 +30,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: 
 .empty { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: var(--muted); margin: 0; padding: 0 1rem; font-size: 14px; }
 /* SHEET */
 #sheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--card); }
-#sheet-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0.7rem 0.8rem 1.2rem; -webkit-overflow-scrolling: touch; }
+#sheet-body { overscroll-behavior: contain; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0.7rem 0.8rem 1.2rem; -webkit-overflow-scrolling: touch; }
 #actions { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.5rem; padding: 0.5rem 0.8rem calc(0.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
 .step p { margin: 0.3rem 0 0.6rem; font-size: 16px; }
 .msg { font-size: 14px; color: var(--muted); }
@@ -102,9 +103,23 @@ label.btn.big.three { background: #5f3dc4; }
 #plan-pane { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 select { font: inherit; min-height: 44px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 .turns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin: 0.5rem 0; }
-.straight { position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 8px; overflow-y: auto; }
+.straight { overscroll-behavior: contain; position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 8px; overflow-y: auto; }
 .straight canvas { touch-action: none; max-width: 100%; }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.5rem; width: 100%; max-width: 480px; }
 #step-name { font-size: 15px; white-space: nowrap; }
 .titlerow { gap: 0.3rem; }
 .photo-row { font-size: 13px; white-space: nowrap; padding: 0; }
+/* 0.3.1: more room in the panel */
+#panelbar { flex: 0 0 auto; display: flex; border-top: 2px solid var(--accent); background: #e9ecfb; }
+#panelbar #more { flex: 1; border: 0; }
+#grow { min-height: 32px; border: 0; border-left: 1px solid #fff; background: #e9ecfb; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; padding: 0 0.8rem; }
+#app.panel-big #plan-pane { height: 22%; min-height: 120px; }
+fieldset.cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.6rem; }
+.legend { font-size: 14px; line-height: 1.7; }
+.legend .c16 { color: #4b3bb0; }
+.legend .c12 { color: #a04d00; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 0.3rem; }
+.sw.water { background: #3d7bd9; }
+.sw.air { background: #b6e3a6; }
+.sw.fire { background: #f4a6a0; }
+.sw.earth { background: #f2d45c; }

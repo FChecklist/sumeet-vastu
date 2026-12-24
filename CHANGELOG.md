@@ -1,3 +1,11 @@
+## 0.3.1 (24 Dec 2026): phone audit of 0.3.0. Not deployed.
+- A tilted plan is levelled before the walls are read, and suggested wall ends are joined to the walls they nearly meet, so rooms close.
+- Step 2 says how many rooms the walls make and how many ends do not join.
+- When closed rooms cover less than 60% of the space the walls span, a warning is shown and 'All rooms confirmed' waits for 'Yes, continue anyway'. Saved confirmed plans stay confirmed. Red end dots now also show for dashed walls in step 2.
+- Adding, moving or removing a wall no longer turns accepted walls back into dashed suggestions.
+- A swipe down no longer reloads the page. 'Bigger panel' button; choices in two columns; shorter labels.
+- Start over menu closes; room type shown in full; a colour key for the chakra.
+
 ## 0.3.0 (24 Dec 2026): new screens. Not deployed.
 - First screen: three large buttons (Take a photo, Upload PDF, Upload image).
 - A photo can be made straight by tapping its four corners (offered after the camera; can be skipped).

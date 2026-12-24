@@ -172,3 +172,13 @@ test("SUM-01: the current step moves back to the first unconfirmed step, only wh
   assert.equal(I.stepBack(E), false);
   assert.equal(E.step, 5);
 });
+
+test("a wall edit keeps walls the user had accepted", () => {
+  const I2 = require("./invalidate.js");
+  const S = { walls: [{ src: "suggested" }, { src: "traced" }], wallsOk: true, done: {} };
+  I2.applyInvalidation(S, "wall-edit");
+  assert.deepEqual(S.walls.map(w => w.src), ["traced", "traced"]);
+  const T = { walls: [{ src: "suggested" }], wallsOk: false, done: {} };
+  I2.applyInvalidation(T, "wall-edit");
+  assert.equal(T.walls[0].src, "suggested");
+});

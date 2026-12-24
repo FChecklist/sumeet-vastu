@@ -44,7 +44,7 @@
   };
 
   // Confirmations that a change makes false (the done steps and the gate flags). Kept separate from the items.
-  const WALL_FLAGS = ["wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended"];
+  const WALL_FLAGS = ["wallsOk", "roomsOk", "bathsOk", "stairsOk", "outdoorOk", "centreOk", "openIntended", "smallOk"];
   const CONFIRM = {
     "wall-edit": { done: [2, 3, 4, 5], flags: WALL_FLAGS, clear: ["sel", "centreSig"] },
     "map-turn": { done: [], flags: ["centreOk"], clear: [] },
@@ -85,6 +85,8 @@
     if (!CONFIRM[kind] && kind !== "picture-replace-keep" && !row) throw new Error("unknown change: " + kind);
     if (!row) throw new Error("unknown change: " + kind);
     const cleared = [];
+    // walls the user had accepted stay accepted: without this, one new wall turned them all back into suggestions
+    if (kind === "wall-edit" && S.wallsOk) S.walls.forEach(w => { if (w.src === "suggested") w.src = "traced"; });
     row.done.forEach(n => { S.done[n] = false; cleared.push("done" + n); });
     row.flags.forEach(f => { S[f] = false; cleared.push(f); });
     const blank = { sel: null, centreSig: "", manualCentre: null };

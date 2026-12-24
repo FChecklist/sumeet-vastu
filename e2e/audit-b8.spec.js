@@ -89,6 +89,7 @@ const EXCLUDED = {
   "#pdf-page": "PDF page picker: needs a PDF; covered by e2e audit-b5 and audit-a6",
   "name:nest": "nested-loop answer: needs a closed loop inside a room (known gap in the display check)",
   "#open-ok": "'open walls are intended': needs open walls (known gap in the display check)",
+  "#small-ok": "'continue anyway' on a small closed part: driven by e2e small.spec",
   "#north": "North list: driven by e2e journey (it turns the drawing)",
   "#show-photo": "Show photo box: driven by e2e journey (needs a picture)"
 };

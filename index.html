@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-screens. Date 2026-12-24.
+<!-- Project SUMV, version 0.3.1. Change ID: SUMV-0.3.1-phone. Date 2026-12-24.
      Purpose: ONE SCREEN. Header with 5 step dots; map pinned under it; the current step in a bottom
      sheet (one step at a time). Built for a 360 to 480 px side pane and a centred laptop column. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sumeet Vastu Project (SUMV) v0.3.0</title>
+<title>Sumeet Vastu Project (SUMV) v0.3.1</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -111,6 +111,7 @@
             <button id="scale-cancel" class="btn" hidden>Cancel scale</button>
           </div>
         </div>
+        <p id="walls-found" class="msg" role="status"></p>
         <label class="check"><input type="checkbox" id="walls-ok"> Walls match my plan</label>
       </div>
 
@@ -133,6 +134,8 @@
           <p class="msg">This saved plan has turned chakras. Its results are kept as they were.</p>
           <button id="legacy-ok" class="btn">Put chakras straight</button>
         </div>
+        <p class="legend"><b class="c16">Purple</b>: 16 zones. <b class="c12">Orange</b>: 12 zones.<br>
+          Outer ring: <i class="sw water"></i> water <i class="sw air"></i> air <i class="sw fire"></i> fire <i class="sw earth"></i> earth</p>
         <div class="chips">
           <label class="chip"><input type="checkbox" id="chk16"><span>16-zone</span></label>
           <label class="chip"><input type="checkbox" id="chk12"><span>12-zone</span></label>
@@ -159,6 +162,7 @@
           <p class="msg"><b>Check the room count against your plan.</b> A gap between two junctions may not be detected, and the app does not check this automatically. If two rooms of your plan show as one room, a wall is missing: go back to step 2 and trace it.</p>
           <p id="open-msg" class="msg" role="alert" hidden></p>
           <label class="check" id="open-intended-row" hidden><input type="checkbox" id="open-ok"> These open walls are intended</label>
+          <label class="check" id="small-row" hidden><input type="checkbox" id="small-ok"> Yes, continue anyway</label>
           <fieldset id="nested-choice" class="choice" hidden>
             <legend id="nested-legend">Is the inner loop a separate room (pillar, shaft, bathroom) or a hole (not counted)?</legend>
             <label class="radio"><input type="radio" name="nest" value="separate" checked><span>Separate room</span></label>
@@ -180,13 +184,13 @@
         <div class="sub-panel" data-sub-panel="3c" hidden>
           <p>Drag a rectangle with your finger over the stairs or the lift. Tap a drawn stair to select it.</p>
 
-          <fieldset class="choice">
-            <legend>What is it? (applies to the selected stair; with none selected, to the next one)</legend>
+          <fieldset class="choice cols">
+            <legend>What is it?</legend>
             <label class="radio"><input type="radio" name="sk" value="Stairs" checked><span>Stairs</span></label>
             <label class="radio"><input type="radio" name="sk" value="Lift"><span>Lift</span></label>
           </fieldset>
-          <fieldset class="choice">
-            <legend>Stairs direction (applies to the selected stair; with none selected, to the next one)</legend>
+          <fieldset class="choice cols">
+            <legend>Which way?</legend>
             <label class="radio"><input type="radio" name="sd" value="up" checked><span>Up</span></label>
             <label class="radio"><input type="radio" name="sd" value="down"><span>Down</span></label>
             <label class="radio"><input type="radio" name="sd" value="both"><span>Both</span></label>
@@ -200,8 +204,8 @@
       <div class="step" data-for="4" hidden>
         <p>Balcony or verandah: drag a rectangle <b>outside</b> the walls with your finger. Tap a drawn area to select it. Skip if the plan has none.</p>
 
-        <fieldset class="choice">
-          <legend>What is this area? (applies to the selected area; with none selected, to the next one)</legend>
+        <fieldset class="choice cols">
+          <legend>What is this area?</legend>
           <label class="radio"><input type="radio" name="ot" value="Verandah" checked><span>Verandah</span></label>
           <label class="radio"><input type="radio" name="ot" value="Balcony"><span>Balcony</span></label>
           <label class="radio"><input type="radio" name="ot" value="Terrace"><span>Terrace</span></label>
@@ -236,7 +240,7 @@
       </div>
       <p id="undo-note" class="msg" role="status"></p>
     </div>
-    <button id="more" type="button" class="off">&#9660; More below</button>
+    <div id="panelbar"><button id="more" type="button" class="off">&#9660; More below</button><button id="grow" type="button">&#9651; Bigger panel</button></div>
     <p id="confirm-why" class="msg" role="status"></p>
     <footer id="actions">
       <button id="back" class="btn">Back</button>
