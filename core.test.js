@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Unit tests: owner sample (Bar graph.xlsx), geometry, rules. Run: npm test
+// Project SUMV, version 0.2.13. Unit tests: owner sample (Bar graph.xlsx), geometry, rules. Run: npm test
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("./core.js");

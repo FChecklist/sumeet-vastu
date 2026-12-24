@@ -1,3 +1,7 @@
+## 0.2.13 (23 Dec 2026): 21 Dec audit finding SUM-01 (point AUD-SUM-01, owner decision D-02). Not deployed.
+- A new or changed stair or outdoor area, or a removed 'All rooms', 'Bathrooms' or 'Stairs' tick, now takes the done mark off that step and every later step. Before, step 5 still drew charts and said 'Results confirmed.' while the unconfirmed rooms, stairs or areas were left out. Drawing a new stair or area now also says 'Confirm step N again.' Saved states with a stale done mark are corrected when opened.
+- Tests: invalidate.test.js (SUM-01), e2e/audit-sum01.spec.js.
+
 ## 0.2.12 (17 Dec 2026): audit B8 and A8 rounds (the class: a control and the item it changes)
 - B8 MJ-B8-1 (fixed, the cross-type case): a stair control never touches a selected area, and an area control never touches a selected stair. With the other kind selected, the selection is cleared and the control sets the next item drawn, and the message says so ('Selection cleared: the next stair will be Lift, going up.'). The radio stays as the user chose it (before, it snapped back and the message named the wrong item). Tests: e2e audit-b8 'MJ-B8-1' (both cross-type cases, 360x740 and 390x844).
 - B8 selection: a selection belongs to the step and sub-step it was made in; leaving them clears it (before, a selection made in step 4 could be changed from step 3c).

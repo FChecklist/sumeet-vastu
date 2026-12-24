@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.12. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
+// Project SUMV, version 0.2.13. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
 // the confirmations it makes false, and nothing else. Run: node --test invalidate.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -123,4 +123,27 @@ test("Start over resets the what-counts choices to the defaults (undo is tested 
   I.applyInvalidation(S, "start-over");
   assert.deepEqual(S.leaveOut, I.DEFAULT_LEAVE);
   assert.equal(I.ITEMS.leaveOut.count(S), 0);
+});
+
+// ---- SUM-01 (audit 21 Dec 2026): a step is not "done" once a tick it needs is off ----
+test("SUM-01: a changed or new stair un-confirms steps 3, 4 and 5", () => {
+  const S = full(); S.stairsOk = false;
+  assert.deepEqual(I.reconcileDone(S), [3, 4, 5]);
+  assert.deepEqual(S.done, { 1: true, 2: true, 3: false, 4: false, 5: false });
+});
+test("SUM-01: unticking rooms or bathrooms un-confirms steps 3, 4 and 5", () => {
+  for (const flag of ["roomsOk", "bathsOk"]) {
+    const S = full(); S[flag] = false;
+    assert.deepEqual(I.reconcileDone(S), [3, 4, 5], flag);
+  }
+});
+test("SUM-01: a changed or new outdoor area un-confirms steps 4 and 5 and keeps step 3", () => {
+  const S = full(); S.outdoorOk = false;
+  assert.deepEqual(I.reconcileDone(S), [4, 5]);
+  assert.equal(S.done[3], true);
+});
+test("SUM-01: nothing changes while every tick is on", () => {
+  const S = full();
+  assert.deepEqual(I.reconcileDone(S), []);
+  assert.deepEqual(S.done, full().done);
 });
