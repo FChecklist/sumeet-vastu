@@ -1243,7 +1243,6 @@
     $("photo-row").hidden = !S.img || S.step === 1;
     const hasPlan = !!S.img || S.walls.length > 0;
     $("app").classList.toggle("hasplan", S.step === 1 && hasPlan);
-    $("app").classList.toggle("busy", S.step === 3 && !look || S.step === 4);
     $("start-text").textContent = hasPlan ? "Your plan is added. Press Confirm below. To change it:" : "Add the house plan.";
     $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
@@ -1304,7 +1303,7 @@
   let shownScreen = "";
   function moreCue() {
     const b = $("sheet-body");
-    $("more").hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 12;
+    $("more").classList.toggle("off", b.scrollHeight - b.scrollTop - b.clientHeight < 12);
   }
   $("sheet-body").addEventListener("scroll", moreCue);
   window.addEventListener("resize", moreCue);

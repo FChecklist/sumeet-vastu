@@ -84,12 +84,12 @@ label.btn.big.two { background: #0b7285; }
 label.btn.big.three { background: #5f3dc4; }
 #app.start #plan-pane { display: none; }
 #app.look #plan-pane { height: 46%; }
-#app.busy #plan-pane { height: 36%; }
 .photo-row { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 0.4rem; font-size: 14px; }
 .photo-row input { width: 22px; height: 22px; accent-color: var(--accent); }
 #confirm-why { flex: 0 0 auto; margin: 0; padding: 0.3rem 0.8rem; }
 #confirm-why:empty { display: none; }
-#more { flex: 0 0 auto; min-height: 36px; border: 0; border-top: 2px solid var(--accent); background: #e9ecfb; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; }
+#more.off { visibility: hidden; }
+#more { flex: 0 0 auto; min-height: 32px; border: 0; border-top: 2px solid var(--accent); background: #e9ecfb; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; }
 #app.hasplan .startbtns { grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
 #app.hasplan label.btn.big { min-height: 56px; font-size: 14px; flex-direction: column; gap: 0; border-radius: 12px; padding: 0.3rem; }
 #dots { align-items: center; }
