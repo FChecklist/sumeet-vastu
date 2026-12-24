@@ -136,3 +136,12 @@ test("a gap of 0.002 stays open at every position", () => {
   }
   assert.equal(open, 200);
 });
+
+test("a small closed box beside loose walls covers little of the plan; a whole house covers it all", () => {
+  const M = require("./rooms.js");
+  const seg = (x1, y1, x2, y2) => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+  const house = [seg(0, 0, 300, 0), seg(300, 0, 300, 200), seg(300, 200, 0, 200), seg(0, 200, 0, 0)];
+  const loose = [seg(0, 0, 300, 0), seg(300, 0, 300, 200), seg(10, 10, 40, 10), seg(40, 10, 40, 40), seg(40, 40, 10, 40), seg(10, 40, 10, 10)];
+  assert.ok(M.coverage(house, M.roomFaces(house)) > 0.99);
+  assert.ok(M.coverage(loose, M.roomFaces(loose)) < M.MIN_COVER);
+});

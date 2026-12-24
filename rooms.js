@@ -112,6 +112,74 @@
     }));
     return out;
   }
+  // One wall read as two or three overlapping pieces (usual on a tilted or thick line) leaves loose ends:
+  // pieces that run the same way, lie within 4 of each other and overlap or nearly touch become one.
+  function mergePieces(walls, gap) {
+    const out = walls.slice();
+    const len = w => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const [long, short] = len(out[i]) >= len(out[j]) ? [out[i], out[j]] : [out[j], out[i]];
+      const L = len(long);
+      if (L < EPS) continue;
+      const ux = (long.b.x - long.a.x) / L, uy = (long.b.y - long.a.y) / L;
+      const along = p => (p.x - long.a.x) * ux + (p.y - long.a.y) * uy;
+      const off = p => Math.abs((p.x - long.a.x) * uy - (p.y - long.a.y) * ux);
+      if (off(short.a) > 4 || off(short.b) > 4) continue;
+      const lo = Math.min(along(short.a), along(short.b)), hi = Math.max(along(short.a), along(short.b));
+      if (lo > L + gap || hi < -gap) continue;
+      const at = t => ({ x: long.a.x + t * ux, y: long.a.y + t * uy });
+      out[i] = Object.assign({}, long, { a: at(Math.min(0, lo)), b: at(Math.max(L, hi)) });
+      out.splice(j, 1);
+      j = i;
+    }
+    return out;
+  }
+  // Walls read from a picture stop a little short of, or past, the wall they should meet. Each end is moved
+  // along its own wall to the crossing with a wall that is at most tol away. Used for suggestions only.
+  function joinEnds(walls, tol) {
+    const out = mergePieces(walls, tol).map(w => Object.assign({}, w, { a: { x: w.a.x, y: w.a.y }, b: { x: w.b.x, y: w.b.y } }));
+    for (let pass = 0; pass < 2; pass++) out.forEach((w, i) => ["a", "b"].forEach(k => {
+      const e = w[k], o = w[k === "a" ? "b" : "a"];
+      const dx = e.x - o.x, dy = e.y - o.y, L = Math.hypot(dx, dy);
+      if (L < EPS) return;
+      let best = null, bd = tol;
+      out.forEach((v, j) => {
+        if (i === j) return;
+        const ex = v.b.x - v.a.x, ey = v.b.y - v.a.y, M = Math.hypot(ex, ey), den = dx * ey - dy * ex;
+        if (M < EPS || Math.abs(den) < 0.3 * L * M) return;          // nearly side by side
+        const t = ((v.a.x - o.x) * ey - (v.a.y - o.y) * ex) / den, u = ((v.a.x - o.x) * dy - (v.a.y - o.y) * dx) / den;
+        if (u < -tol / M || u > 1 + tol / M || t <= 0) return;
+        const p = { x: o.x + t * dx, y: o.y + t * dy }, d = Math.hypot(p.x - e.x, p.y - e.y);
+        if (d <= bd) { bd = d; best = p; }
+      });
+      if (best) w[k] = best;
+    }));
+    return out;
+  }
+  // The area of the smallest rubber band around all the wall ends.
+  function hullArea(walls) {
+    const pts = [];
+    walls.forEach(w => pts.push(w.a, w.b));
+    pts.sort((p, q) => p.x - q.x || p.y - q.y);
+    const turn = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const half = list => {
+      const h = [];
+      list.forEach(p => { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); });
+      h.pop();
+      return h;
+    };
+    const hull = half(pts).concat(half(pts.slice().reverse()));
+    return hull.length > 2 ? Math.abs(signedArea(hull)) : 0;
+  }
+  // The share (0 to 1) of the space the walls span that is inside closed rooms. A loop inside a room is not
+  // counted twice. A small closed box beside unjoined walls gives a small share: it is not the house.
+  function coverage(walls, rooms) {
+    const all = hullArea(walls || []);
+    if (!all) return 0;
+    const outer = rooms.filter(r => !rooms.some(o => o !== r && o.area > r.area && isNestedIn(r.poly, o.poly)));
+    return Math.min(1, outer.reduce((s, r) => s + r.area, 0) / all);
+  }
+  const MIN_COVER = 0.6;
   // Open ends: wall ends that do not meet another wall (the gaps that stop a room from closing). Audit A2 M2.
   function openEnds(walls) {
     return gaps(walls).filter(g => g.kind === "end").map(g => g.a);
@@ -227,7 +295,7 @@
     return true;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment };
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, coverage, MIN_COVER };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);

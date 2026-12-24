@@ -47,20 +47,67 @@
       return horizontal ? { x1: s.a, y1: c, x2: s.b, y2: c } : { x1: c, y1: s.a, x2: c, y2: s.b };
     });
   }
+  // How far the drawing is tilted, in degrees. The right angle is the one at which the dark pixels line up
+  // best in rows and columns. Tried within 20 degrees each way; under 1 degree counts as level.
+  function skewAngle(mask, w, h) {
+    const pts = [];
+    let dark = 0;
+    for (let i = 0; i < w * h; i++) if (mask[i]) dark++;
+    const step = Math.max(1, Math.floor(dark / 6000));
+    for (let i = 0, n = 0; i < w * h; i++) if (mask[i] && n++ % step === 0) pts.push(i % w, (i / w) | 0);
+    if (pts.length < 40) return 0;
+    const size = 2 * (w + h);
+    const score = deg => {
+      const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+      const rows = new Float64Array(size), cols = new Float64Array(size);
+      for (let k = 0; k < pts.length; k += 2) {
+        cols[Math.round(pts[k] * c + pts[k + 1] * s) + w + h]++;
+        rows[Math.round(pts[k + 1] * c - pts[k] * s) + w + h]++;
+      }
+      let t = 0;
+      for (let i = 0; i < size; i++) t += rows[i] * rows[i] + cols[i] * cols[i];
+      return t;
+    };
+    let best = 0, top = score(0);
+    for (let d = -20; d <= 20; d += 0.5) { const v = score(d); if (v > top * 1.02) { top = v; best = d; } }
+    return Math.abs(best) < 1 ? 0 : best;
+  }
+  // Turn the mask level (about its middle). A pixel is dark when any neighbour of its source is, so thin
+  // lines do not break up. Returns the new mask and a function that takes a point back to the picture.
+  function level(mask, w, h, deg) {
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+    const W = Math.ceil(w * Math.abs(c) + h * Math.abs(s)), H = Math.ceil(h * Math.abs(c) + w * Math.abs(s));
+    const back = (x, y) => ({ x: w / 2 + (x - W / 2) * c - (y - H / 2) * s, y: h / 2 + (x - W / 2) * s + (y - H / 2) * c });
+    const out = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = back(x, y), x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const sx = x0 + dx, sy = y0 + dy;
+        if (sx >= 0 && sy >= 0 && sx < w && sy < h && mask[sy * w + sx]) out[y * W + x] = 1;
+      }
+    }
+    return { mask: out, w: W, h: H, back };
+  }
   // Main entry. Returns walls in image pixels and the bounding box of all walls.
   function detectWalls(rgba, w, h, opts) {
     const minFrac = (opts && opts.minFrac) || 0.12;
     const mask = darkMask(rgba, w, h, opts && opts.threshold);
     const minH = Math.max(8, Math.round(w * minFrac)), minV = Math.max(8, Math.round(h * minFrac));
-    const hs = merge(runs(mask, w, h, minH, true), true);
-    const vs = merge(runs(mask, w, h, minV, false), false);
-    const walls = hs.concat(vs);
+    const deg = skewAngle(mask, w, h);
+    const flat = deg ? level(mask, w, h, deg) : { mask, w, h, back: null };
+    const hs = merge(runs(flat.mask, flat.w, flat.h, minH, true), true);
+    const vs = merge(runs(flat.mask, flat.w, flat.h, minV, false), false);
+    const walls = hs.concat(vs).map(s => {
+      if (!flat.back) return s;
+      const a = flat.back(s.x1, s.y1), b = flat.back(s.x2, s.y2);
+      return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    });
     if (!walls.length) return { walls: [], box: null };
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    walls.forEach(s => { x0 = Math.min(x0, s.x1); y0 = Math.min(y0, s.y1); x1 = Math.max(x1, s.x2); y1 = Math.max(y1, s.y2); });
+    walls.forEach(s => { x0 = Math.min(x0, s.x1); y0 = Math.min(y0, s.y1); x1 = Math.max(x1, s.x1, s.x2); y1 = Math.max(y1, s.y1, s.y2); x0 = Math.min(x0, s.x2); y0 = Math.min(y0, s.y2); });
     return { walls, box: { x0, y0, x1, y1 } };
   }
-  const api = { darkMask, runs, merge, detectWalls };
+  const api = { darkMask, runs, merge, skewAngle, level, detectWalls };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_DETECT = api;
 })(typeof window !== "undefined" ? window : globalThis);

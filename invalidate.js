@@ -85,6 +85,8 @@
     if (!CONFIRM[kind] && kind !== "picture-replace-keep" && !row) throw new Error("unknown change: " + kind);
     if (!row) throw new Error("unknown change: " + kind);
     const cleared = [];
+    // walls the user had accepted stay accepted: without this, one new wall turned them all back into suggestions
+    if (kind === "wall-edit" && S.wallsOk) S.walls.forEach(w => { if (w.src === "suggested") w.src = "traced"; });
     row.done.forEach(n => { S.done[n] = false; cleared.push("done" + n); });
     row.flags.forEach(f => { S[f] = false; cleared.push(f); });
     const blank = { sel: null, centreSig: "", manualCentre: null };

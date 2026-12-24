@@ -43,3 +43,35 @@ test("bounding box covers the outer walls", () => {
   const b = D.detectWalls(px, w, h).box;
   assert.ok(b.x0 <= 21 && b.x1 >= 179 && b.y0 <= 21 && b.y1 >= 139);
 });
+
+// A four-room plan with thick lines, optionally tilted, whose inner walls stop short of the outer wall.
+function fourRooms(deg, short) {
+  const w = 800, h = 640, px = new Uint8Array(w * h * 4).fill(255);
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), g = short || 0;
+  const boxes = [[100, 100, 700, 110], [100, 530, 700, 540], [100, 100, 110, 540], [690, 100, 700, 540],
+    [395, 110 + g, 405, 530 - g], [110 + g, 315, 690 - g, 325]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = 400 + (x - 400) * c + (y - 320) * s, v = 320 - (x - 400) * s + (y - 320) * c;
+    if (boxes.some(b => u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3])) { const i = (y * w + x) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
+  }
+  return { px, w, h };
+}
+const R = require("./rooms.js");
+// the same steps as the app: read, scale to the drawing, snap ends, join
+function roomsOf(deg, short) {
+  const p = fourRooms(deg, short), det = D.detectWalls(p.px, p.w, p.h), k = 360 / 800;
+  const walls = det.walls.map(q => ({ a: { x: 20 + q.x1 * k, y: 20 + q.y1 * k }, b: { x: 20 + q.x2 * k, y: 20 + q.y2 * k } }));
+  const joined = R.joinEnds(R.snapEnds(walls, 4), 12);
+  return { rooms: R.roomFaces(joined), joined };
+}
+for (const deg of [0, 3, -7, 12]) {
+  test(`four rooms are found on a plan tilted ${deg} degrees`, () => {
+    const r = roomsOf(deg, 0);
+    assert.equal(r.rooms.length, 4);
+    assert.equal(R.openEnds(r.joined).length, 0, "no loose ends");
+    assert.ok(R.coverage(r.joined, r.rooms) > 0.9);
+  });
+}
+test("inner walls that stop just short of the outer wall are joined", () => {
+  assert.equal(roomsOf(0, 14).rooms.length, 4);
+});

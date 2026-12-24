@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-screens. Date 2026-12-24.
+/* Project SUMV, version 0.3.1. Change ID: SUMV-0.3.0-screens. Date 2026-12-24.
    Purpose: ONE SCREEN, five steps in a bottom sheet, map always pinned.
    1 Add plan (image, photo or PDF page) with remove/replace and start over.
    2 Trace walls with a finger (Trace / Move end / Erase, Undo), suggested walls, confirm.
@@ -310,7 +310,10 @@
     S.img = { href, w, h, name, f, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36) };   // id: undo can tell pictures apart
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
-    if (!opts.keepWalls) S.walls = SUMV_ROOMS.snapEnds(det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" })), 4);
+    if (!opts.keepWalls) {
+      const found = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
+      S.walls = SUMV_ROOMS.joinEnds(SUMV_ROOMS.snapEnds(found, 4), 12);
+    }
     let note = shapeNote;
     if (opts.shrunkNote) note += " " + opts.shrunkNote;
     if (shrunkFallback) note += " The picture was shrunk to fit on this phone (the full size was refused).";
@@ -517,7 +520,13 @@
         t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "4"); t.setAttribute("paint-order", "stroke"); t.setAttribute("fill", r.data.type ? "#1d2330" : "#7a2f9a");
         t.setAttribute("data-room", r.key); t.setAttribute("data-testid", "room-label");
         t.setAttribute("transform", `rotate(${-S.rot.map} ${r.cx} ${r.cy})`);   // words stay upright
-        t.textContent = (i + 1) + (r.data.type ? " " + r.data.type.slice(0, 4) : "") + (r.data.bath ? " WC" : "");
+        t.textContent = String(i + 1);
+        const words = [r.data.type, r.data.bath ? "WC" : ""].filter(Boolean).join(" ");
+        if (words) {
+          const sub = document.createElementNS(NS, "tspan");
+          sub.setAttribute("x", r.cx); sub.setAttribute("dy", 15); sub.setAttribute("font-size", "13");
+          sub.textContent = words; t.appendChild(sub);
+        }
         if (S.sel === r.key) t.setAttribute("font-weight", "700");
         g.appendChild(t);
       });
@@ -853,12 +862,24 @@
   // 'All rooms confirmed' is disabled while there are no rooms, or while walls are open and the user has not said they are intended (audit A2 M2).
   function roomGate() {
     const n = rooms().length, gaps = gapsNow().length;
-    const blocked = n === 0 || (gaps > 0 && !S.openIntended);
+    const small = n > 0 && SUMV_ROOMS.coverage(wallsForRooms(), rooms()) < SUMV_ROOMS.MIN_COVER;
+    const blocked = n === 0 || small || (gaps > 0 && !S.openIntended);
     // no closed room is the real reason and takes priority; the intended tick only applies once a room exists (MJ-B6-1)
     let msg = "";
     if (n === 0) msg = "No closed room yet. Draw the walls so that they close.";
+    else if (small) msg = "The outer wall of the house is not closed: only a small part is inside a room. Go back to step 2 and join the outer walls.";
     else if (gaps > 0) msg = "These walls do not close a room: close the gap or tick 'These open walls are intended'.";
-    return { n, gaps, blocked, msg, intendedOffered: n > 0 && gaps > 0 };
+    return { n, gaps, blocked, msg, intendedOffered: n > 0 && gaps > 0 && !small };
+  }
+  // What the walls on screen make, dashed ones included, so a problem is seen before the walls are ticked.
+  function wallsFound() {
+    if (!S.walls.length) return "";
+    const found = SUMV_ROOMS.roomFaces(S.walls), ends = SUMV_ROOMS.openEnds(S.walls).length;
+    if (!found.length) return "No closed room yet. Join the walls with Add or Move.";
+    let text = "Rooms closed: " + found.length + ". Is that right?";
+    if (SUMV_ROOMS.coverage(S.walls, found) < SUMV_ROOMS.MIN_COVER) text += " The outer wall is not closed.";
+    if (ends) text += " Red dots show " + ends + " wall ends that do not join.";
+    return text;
   }
   // A room drawn inside another room (a closed loop): the user says whether it is a separate room or a hole (audit A2 M3).
   function isNested(r) { return rooms().some(o => o !== r && o.area > r.area && SUMV_ROOMS.isNestedIn(r.poly, o.poly)); }
@@ -1252,6 +1273,7 @@
     if (S.img) { $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
     else $("caption").textContent = S.imgNote || "";
     $("walls-ok").checked = S.wallsOk;
+    $("walls-found").textContent = S.step === 2 ? wallsFound() : "";
     $("skip4").disabled = S.outdoor.length > 0;                       // Skip would delete the drawn areas: disabled until they are removed (m-B3-4)
     $("rooms-ok").checked = S.roomsOk; $("baths-ok").checked = S.bathsOk; $("stairs-ok").checked = S.stairsOk;
     $("covered").checked = $("covered").checked;
@@ -1309,6 +1331,11 @@
   window.addEventListener("resize", moreCue);
   $("charts-sheet").addEventListener("toggle", moreCue);
   $("more").addEventListener("click", () => { const b = $("sheet-body"); b.scrollBy(0, b.clientHeight * 0.8); });
+  $("grow").addEventListener("click", () => {
+    const big = $("app").classList.toggle("panel-big");
+    $("grow").textContent = big ? "\u25BD Bigger plan" : "\u25B3 Bigger panel";
+    moreCue();
+  });
 
   // ---------- wiring ----------
   // Clear the input after reading, so choosing the same photo again still fires 'change'.
@@ -1357,7 +1384,9 @@
     $("remove-choice").hidden = true; removeImage(keep);
   });
   $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
+  document.addEventListener("pointerdown", e => { if (!e.target.closest("#menu, #menu-btn")) $("menu").hidden = true; });
   $("start-over").addEventListener("click", () => {
+    $("menu").hidden = true;
     const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.text);   // includes the what-counts choices (F1)
     const ask = "Start over? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
     if (!confirm(ask)) return;
