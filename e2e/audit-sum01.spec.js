@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.13. Browser tests for SUM-01 (audit 21 Dec 2026): a new stair or area, or a removed tick,
+// Project SUMV, version 0.2.14. Browser tests for SUM-01 (audit 21 Dec 2026): a new stair or area, or a removed tick,
 // takes the "done" marks off, so results never silently drop rooms, stairs or areas.
 const { test, expect } = require("@playwright/test");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";

@@ -58,6 +58,8 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Pick the PDF again to change pages." | refresh (PDF restored, no file in memory) | none | - |
 | "Changed the selected stair" (followed by the kind, direction and spiral; " Confirm step" (followed by 3 or 4 and "again.") when a confirmation was reset) | controlChanged (stair controls, a stair is selected) | the selected stair is changed | yes |
 | "Changed the selected area" (followed by the type and covered) | controlChanged (area controls, an area is selected) | the selected area is changed | yes |
+| "Moved the selected" (followed by stair or area, and " Confirm step" (3 or 4) "again." when a confirmation was reset) | drag inside the selected item | the item is moved | yes |
+| "Tick 16-zone and 12-zone to see the common area." | step 5, 'Common' ticked without both chakras | none | - |
 | "Drawn: the new" (followed by stair or area and "is selected") | addRect | the new item is selected | yes |
 | "No area selected: these controls set the next stair or area you draw. Tap a drawn stair or area to change it." | syncStructControls (nothing selected) | none (the label) | - |
 | "The stair controls change the selected stair." / "The area controls change the selected area." | syncStructControls (selected) | none (the label) | - |

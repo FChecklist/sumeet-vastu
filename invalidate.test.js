@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.13. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
+// Project SUMV, version 0.2.14. Table-driven tests for invalidate.js (audit B3 MJ-B3-2): every change clears
 // the confirmations it makes false, and nothing else. Run: node --test invalidate.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -141,6 +141,18 @@ test("SUM-01: a changed or new outdoor area un-confirms steps 4 and 5 and keeps 
   const S = full(); S.outdoorOk = false;
   assert.deepEqual(I.reconcileDone(S), [4, 5]);
   assert.equal(S.done[3], true);
+});
+test("SUM-01: with step 1 not done, no later step stays done", () => {
+  const S = full(); S.done[1] = false;
+  assert.deepEqual(I.reconcileDone(S), [2, 3, 4, 5]);
+  assert.deepEqual(S.done, { 1: false, 2: false, 3: false, 4: false, 5: false });
+});
+test("SUM-01: with step 2 not done, or the walls tick off, steps 2 to 5 do not stay done", () => {
+  const A = full(); A.done[2] = false;
+  assert.deepEqual(I.reconcileDone(A), [3, 4, 5]);
+  const B = full(); B.wallsOk = false;
+  assert.deepEqual(I.reconcileDone(B), [2, 3, 4, 5]);
+  assert.equal(B.done[1], true);
 });
 test("SUM-01: nothing changes while every tick is on", () => {
   const S = full();

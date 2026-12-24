@@ -1,4 +1,4 @@
-// Project SUMV, version 0.2.13. Structural tests: the save rules and the page wiring (M1, M4).
+// Project SUMV, version 0.2.14. Structural tests: the save rules and the page wiring (M1, M4).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");

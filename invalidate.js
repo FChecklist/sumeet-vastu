@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.2.13. Change ID: SUMV-0.2.13-invalidate. Date 2026-12-17.
+/* Project SUMV, version 0.2.14. Change ID: SUMV-0.2.13-invalidate. Date 2026-12-17.
    Purpose: ONE source of truth for what the user has made, and for what each trigger removes (audit B3 MJ-B3-2,
    A6 MJ-A6-1). Every question, message and clear comes from these two tables:
      ITEMS    : every kind of user-made state, how to count it, and how to empty it.
@@ -100,8 +100,11 @@
   function reconcileDone(S) {
     const step3 = S.roomsOk && S.bathsOk && S.stairsOk;
     let from = 0;
-    // a later step never stays done when an earlier one is not (audit of PR 5, finding 2)
-    if (!S.done[3] || !step3) from = 3;
+    // a later step never stays done when an earlier one is not (audit of PR 5, finding 2 and the minor left on steps 1 and 2)
+    if (!S.done[1]) from = 1;
+    // an unticked 'Walls match my plan' drops the suggested walls from the rooms, so step 2 and later must be confirmed again
+    else if (!S.done[2] || !S.wallsOk) from = 2;
+    else if (!S.done[3] || !step3) from = 3;
     else if (!S.done[4] || !S.outdoorOk) from = 4;
     const undone = [];
     if (from) for (let n = from; n <= 5; n++) if (S.done[n]) { S.done[n] = false; undone.push(n); }
