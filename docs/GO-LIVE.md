@@ -1,6 +1,6 @@
 # Go-live plan: Sumeet Vastu (SUMV, P13)
 
-Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id b4e00267-210f-4ef9-9253-af09d0c28529 as recorded in the register, rollback e5dfa5fb-56c9-40f1-84ea-024ba952eeaf). In the checks below, `<VERSION>` is the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
+Version 0.3.3 is live (commit fd877b8, `version.json` checked 25 Dec 2026; deploy id 8d33736d-efb0-4def-ba58-0bde1edbd7a8, rollback b4e00267-210f-4ef9-9253-af09d0c28529, which is 0.3.2). In the checks below, `<VERSION>` is the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
 
 0.3.1 (commit 34c58a9) was released to production first (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` said channel "preview" because the build could not yet say "production". It was later deployed again and then replaced by 0.3.2 (above).
 
