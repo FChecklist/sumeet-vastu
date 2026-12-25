@@ -2,7 +2,7 @@
 
 Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id unverified). The version numbers in the checks below are examples from 0.3.1: use the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
 
-0.3.1 (commit 34c58a9) is live on production (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` says channel "preview" because the build could not yet say "production".
+0.3.1 (commit 34c58a9) was released to production first (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` said channel "preview" because the build could not yet say "production". It has since been replaced by 0.3.2 (above).
 
 ## What a deploy touches
 A static site on Cloudflare Pages, project `sumeet-vastu`. There is no server, database, e-mail or payment. A user's plan and drawing stay in that user's own browser (localStorage key `sumv.state.v020`, IndexedDB `sumv`). A deploy does not read or write them. When a returning user opens the new version, a saved "done" mark that no longer matches the ticks is taken off on that phone, and the user confirms the step again.
@@ -42,5 +42,5 @@ In the Cloudflare dashboard, open the project's Deployments and redeploy the pre
 2. Merge the audited pull request, check out the merge commit, and confirm its tree equals the audited head: `git diff <SHA> HEAD` prints nothing.
 3. `npm test`, `npm run build:production`, then `npx --yes wrangler@4 pages deploy dist --project-name sumeet-vastu --branch main`
 4. Checks: the preview checks above on https://sumeet-vastu.pages.dev/ (200, version, headers), except that `version.json` must say channel "production", plus the phone run.
-5. Rollback: in the Cloudflare dashboard, open the project's Deployments and choose "Rollback to this deployment" on the previous production deployment. The previous production deployment is 0.3.1 (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9) until a newer one replaces it.
+5. Rollback: in the Cloudflare dashboard, open the project's Deployments and choose "Rollback to this deployment" on the previous production deployment. 0.3.1 (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9) was the production deployment before 0.3.2.
 6. Record the deploy id, the rollback id and the version in the registry (`VERSIONS.csv`, `version-history.csv`, `releases.csv`, `tests.csv`) and update `CL-SUMV`.
