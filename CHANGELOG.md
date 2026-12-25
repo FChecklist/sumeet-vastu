@@ -1,5 +1,6 @@
 ## Unreleased (25 Dec 2026). Not deployed.
 - Better automatic reading of a plan picture: photo shadows and faint grid paper are ignored, sheet frames and stray groups are dropped, and the outer outline is found and added as outer walls.
+- Step 2: "Outer wall: tap its corners" draws the outline from tapped corners, for a picture where it was not found.
 - `scoring/` measures outline and wall accuracy against private truth files.
 - `npm run build:production` writes channel "production" into `version.json`; `npm run build` still writes "preview".
 - The home page (Add plan) shows the mark १३९.
