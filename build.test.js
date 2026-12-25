@@ -12,3 +12,13 @@ test("build writes version.json with the short commit of HEAD", () => {
   assert.equal(v.commit, head);
   assert.equal(v.version, JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8")).version);
 });
+
+test("build channel is preview by default and production only when asked", () => {
+  const channel = args => {
+    execSync("node scripts/build.js" + args, { cwd: __dirname, stdio: "pipe" });
+    return JSON.parse(fs.readFileSync(path.join(__dirname, "dist", "version.json"), "utf8")).channel;
+  };
+  assert.equal(channel(" --production"), "production");
+  assert.equal(channel(""), "preview");
+  assert.throws(() => execSync("node scripts/build.js --prod", { cwd: __dirname, stdio: "pipe" }));
+});

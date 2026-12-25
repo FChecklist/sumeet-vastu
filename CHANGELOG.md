@@ -1,3 +1,9 @@
+## Unreleased (25 Dec 2026). Not deployed.
+- `npm run build:production` writes channel "production" into `version.json`; `npm run build` still writes "preview".
+- The home page (Add plan) shows the mark १३९.
+- docs/GO-LIVE.md refreshed to 0.3.1.
+- Room type and bathrooms are not read from the plan picture; they are still set by hand.
+
 ## 0.3.1 (24 Dec 2026): phone audit of 0.3.0. Deployed to production.
 - Production: https://sumeet-vastu.pages.dev, deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9, commit 34c58a9. It carries the earlier 0.2.x and 0.3.0 changes below; their "Not deployed" headings record the state when each was written.
 - The phone viewport test was run on the preview site, not on production. `version.json` on production shows channel "preview".
