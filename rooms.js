@@ -337,7 +337,11 @@
     return true;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, reachRing, suggestWalls, coverage, MIN_COVER };
+  // An automatic room count is trusted only when no wall is still an unchecked suggestion from the picture.
+  // Hand sketches were read as dozens of rooms (62 and 25), so before that no number is shown.
+  function canCountRooms(walls, wallsOk) { return !!wallsOk || !walls.some(w => w.src === "suggested"); }
+
+  const api = { canCountRooms, roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, reachRing, suggestWalls, coverage, MIN_COVER };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);
