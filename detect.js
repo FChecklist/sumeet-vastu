@@ -88,26 +88,217 @@
     }
     return { mask: out, w: W, h: H, back };
   }
-  // Main entry. Returns walls in image pixels and the bounding box of all walls.
+  // ---------- version 2 of the reader (25 Dec 2026): own code, classical methods ----------
+  // Dark = clearly darker than the paper AROUND it, so shadows on a photo do not count and faint grid lines drop out.
+  function localMask(rgba, w, h, o) {
+    const gray = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+      const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+      // strong colour (chakra rings, coloured pen) is not a wall: treat it as paper
+      gray[i] = o.sat && hi - lo > o.sat && hi > 90 ? 255 : (r + g + b) / 3;
+    }
+    const sum = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) { row += gray[y * w + x]; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row; }
+    }
+    const half = Math.max(7, Math.round(Math.max(w, h) / o.window)), m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - half), y1 = Math.min(h, y + half + 1);
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - half), x1 = Math.min(w, x + half + 1);
+        const mean = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        const g = gray[y * w + x];
+        m[y * w + x] = g < mean - o.contrast || g < 70 ? 1 : 0;
+      }
+    }
+    return m;
+  }
+  // Widen every dark pixel up and down (for level lines) or left and right (for upright ones), so a
+  // wobbly hand-drawn stroke stays one run.
+  function widen(mask, w, h, r, horizontal) {
+    if (!r) return mask;
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      for (let d = -r; d <= r; d++) {
+        const xx = horizontal ? x : x + d, yy = horizontal ? y + d : y;
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h) out[yy * w + xx] = 1;
+      }
+    }
+    return out;
+  }
+  // Join runs on one line that are only a small break apart, then drop the ones too short to be a wall.
+  function bridged(mask, w, h, minRun, gap, horizontal) {
+    const all = runs(mask, w, h, 2, horizontal), out = [];
+    let last = null;
+    for (const r of all) {
+      if (last && last.line === r.line && r.a - last.b <= gap) last.b = r.b;
+      else { last = { line: r.line, a: r.a, b: r.b }; out.push(last); }
+    }
+    return out.filter(r => r.b - r.a + 1 >= minRun);
+  }
+  const length = s => Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+  // Do two level/upright segments come within tol of each other?
+  function near(p, q, tol) {
+    return Math.min(p.x1, p.x2) - tol <= Math.max(q.x1, q.x2) && Math.min(q.x1, q.x2) - tol <= Math.max(p.x1, p.x2) &&
+      Math.min(p.y1, p.y2) - tol <= Math.max(q.y1, q.y2) && Math.min(q.y1, q.y2) - tol <= Math.max(p.y1, p.y2);
+  }
+  const boxOf = list => ({
+    x0: Math.min(...list.map(s => Math.min(s.x1, s.x2))), y0: Math.min(...list.map(s => Math.min(s.y1, s.y2))),
+    x1: Math.max(...list.map(s => Math.max(s.x1, s.x2))), y1: Math.max(...list.map(s => Math.max(s.y1, s.y2)))
+  });
+  // Groups of segments that touch one another.
+  function clusters(segs, tol) {
+    const seen = new Array(segs.length).fill(false), out = [];
+    for (let i = 0; i < segs.length; i++) {
+      if (seen[i]) continue;
+      const group = [i]; seen[i] = true;
+      for (let k = 0; k < group.length; k++) for (let j = 0; j < segs.length; j++) {
+        if (!seen[j] && near(segs[group[k]], segs[j], tol)) { seen[j] = true; group.push(j); }
+      }
+      out.push(group.map(j => segs[j]));
+    }
+    return out;
+  }
+  // The drawing is the biggest group of touching walls (and any group nearly as big). A sheet frame is a
+  // group whose lines all run along its own outer box while other lines lie inside it: it is dropped.
+  function planOnly(segs, w, h, o) {
+    let list = segs.filter(s => !((Math.abs(s.x2 - s.x1) > 0.92 * w) || (Math.abs(s.y2 - s.y1) > 0.92 * h)));
+    const edge = o.edge * Math.max(w, h);
+    list = list.filter(s => !(Math.max(s.x1, s.x2) < edge || Math.min(s.x1, s.x2) > w - edge || Math.max(s.y1, s.y2) < edge || Math.min(s.y1, s.y2) > h - edge));
+    let groups = clusters(list, o.touch * Math.max(w, h));
+    const size = g => { const b = boxOf(g); return (b.x1 - b.x0) * (b.y1 - b.y0); };
+    const isFrame = g => {
+      const b = boxOf(g), t = 0.03 * Math.max(w, h);
+      if (size(g) < 0.4 * w * h || groups.length < 2) return false;
+      if (!g.every(s => (Math.abs(s.y1 - s.y2) < 1 && (s.y1 - b.y0 < t || b.y1 - s.y1 < t)) || (Math.abs(s.x1 - s.x2) < 1 && (s.x1 - b.x0 < t || b.x1 - s.x1 < t)))) return false;
+      // a frame stands well clear of the drawing; the outer wall of a house is met by its own inner walls
+      const inner = boxOf([].concat(...groups.filter(x => x !== g))), clear = o.clear * Math.max(w, h);
+      return [inner.x0 - b.x0, inner.y0 - b.y0, b.x1 - inner.x1, b.y1 - inner.y1].filter(d => d > clear).length >= 3;
+    };
+    groups = groups.filter(g => !isFrame(g));
+    if (!groups.length) return [];
+    const total = g => g.reduce((t, s) => t + length(s), 0);
+    const most = Math.max(...groups.map(total));
+    const main = boxOf(groups.find(g => total(g) === most));
+    const slack = o.touch * Math.max(w, h);
+    // a smaller group lying inside the main drawing is an inner wall or a pillar, so it stays
+    const within = b => b.x0 >= main.x0 - slack && b.y0 >= main.y0 - slack && b.x1 <= main.x1 + slack && b.y1 <= main.y1 + slack;
+    return [].concat(...groups.filter(g => total(g) >= o.keep * most || within(boxOf(g))));
+  }
+  // Grow the 1s by r pixels in a square, one direction at a time (fast enough for a phone).
+  function grow(src, W, H, r) {
+    const pass = (from, n, m, step, line) => {
+      const out = new Uint8Array(from.length);
+      for (let l = 0; l < m; l++) {
+        let last = -1e9;
+        for (let p = 0; p < n; p++) { const i = l * line + p * step; if (from[i]) last = p; if (p - last <= r) out[i] = 1; }
+        last = 1e9;
+        for (let p = n - 1; p >= 0; p--) { const i = l * line + p * step; if (from[i]) last = p; if (last - p <= r) out[i] = 1; }
+      }
+      return out;
+    };
+    return pass(pass(src, W, H, 1, W), H, W, W, 1);
+  }
+  // The outer outline: draw the walls thick, pour "outside" in from the picture's edge, and take what the
+  // water cannot reach. Gaps narrower than twice the pen are closed. Returns corner points, or null.
+  function outlineOf(segs, w, h, o) {
+    if (segs.length < 3) return null;
+    const r = Math.max(2, Math.round(o.close * Math.max(w, h)));
+    const W = w + 2 * r + 2, H = h + 2 * r + 2, thin = new Uint8Array(W * H);
+    for (const s of segs) {
+      const n = Math.ceil(length(s)) + 1;
+      for (let i = 0; i <= n; i++) {
+        const x = Math.round(s.x1 + (s.x2 - s.x1) * i / n) + r + 1, y = Math.round(s.y1 + (s.y2 - s.y1) * i / n) + r + 1;
+        if (x >= 0 && y >= 0 && x < W && y < H) thin[y * W + x] = 1;
+      }
+    }
+    const wall = grow(thin, W, H, r);
+    const flood = (start, ok, seen) => {
+      const stack = [start], got = [start]; seen[start] = 1;
+      while (stack.length) {
+        const i = stack.pop(), x = i % W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+          if (j >= 0 && j < W * H && !seen[j] && ok(j)) { seen[j] = 1; stack.push(j); got.push(j); }
+        }
+      }
+      return got;
+    };
+    const out = new Uint8Array(W * H);
+    flood(0, i => !wall[i], out);
+    // shrink the reached-from-outside test back by the pen width
+    const solid = grow(out, W, H, r);
+    for (let i = 0; i < W * H; i++) solid[i] = solid[i] ? 0 : 1;
+    const seen = new Uint8Array(W * H);
+    let best = [];
+    for (let i = 0; i < W * H; i++) if (solid[i] && !seen[i]) { const g = flood(i, j => solid[j] === 1, seen); if (g.length > best.length) best = g; }
+    const b = boxOf(segs);
+    if (best.length < 0.3 * (b.x1 - b.x0) * (b.y1 - b.y0)) return null;     // nothing was closed
+    const region = new Uint8Array(W * H);
+    best.forEach(i => { region[i] = 1; });
+    return simplify(trace(region, W), o.simple * Math.max(w, h)).map(p => ({ x: p.x - r - 1, y: p.y - r - 1 }));
+  }
+  // Walk round the edge of the region, along pixel borders, keeping the region on the right.
+  function trace(region, W) {
+    let start = 0;
+    while (start < region.length && !region[start]) start++;
+    const at = (x, y) => (x >= 0 && y >= 0 && x < W ? region[y * W + x] : 0);
+    const sx = start % W, sy = (start / W) | 0, D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    // the two pixels ahead of corner (x,y) when facing d: [left one, right one]
+    const AHEAD = [[[0, -1], [0, 0]], [[0, 0], [-1, 0]], [[-1, 0], [-1, -1]], [[-1, -1], [0, -1]]];
+    const pts = [];
+    let x = sx, y = sy, d = 0, guard = 0;
+    do {
+      const [l, r] = AHEAD[d];
+      let turn = 0;
+      if (at(x + l[0], y + l[1])) turn = 3; else if (!at(x + r[0], y + r[1])) turn = 1;
+      if (turn) { pts.push({ x, y }); d = (d + turn) % 4; if (turn === 1) continue; }
+      x += D4[d][0]; y += D4[d][1];
+    } while ((x !== sx || y !== sy || d !== 0) && guard++ < 4 * region.length);
+    return pts;
+  }
+  // Fewer corners (Douglas-Peucker on the closed ring).
+  function simplify(pts, tol) {
+    if (pts.length < 4) return pts;
+    let far = 0;
+    pts.forEach((p, i) => { if (Math.hypot(p.x - pts[0].x, p.y - pts[0].y) > Math.hypot(pts[far].x - pts[0].x, pts[far].y - pts[0].y)) far = i; });
+    const cut = list => {
+      const a = list[0], b = list[list.length - 1], L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      let worst = 0, at = 0;
+      for (let i = 1; i < list.length - 1; i++) {
+        const d = Math.abs((b.x - a.x) * (a.y - list[i].y) - (a.x - list[i].x) * (b.y - a.y)) / L;
+        if (d > worst) { worst = d; at = i; }
+      }
+      if (worst <= tol) return [a, b];
+      return cut(list.slice(0, at + 1)).slice(0, -1).concat(cut(list.slice(at)));
+    };
+    return cut(pts.slice(0, far + 1)).slice(0, -1).concat(cut(pts.slice(far).concat(pts[0])).slice(0, -1));
+  }
+  // Settings are shares of the picture's long side, never values for one drawing.
+  const DEFAULTS = { sat: 90, window: 60, contrast: 22, wobble: 0, minLen: 0.05, gap: 0.008, touch: 0.02, edge: 0.02, clear: 0.05, keep: 0.5, close: 0.04, simple: 0.012 };
+  // Main entry. Returns walls and the outline in image pixels, and the bounding box of all walls.
   function detectWalls(rgba, w, h, opts) {
-    const minFrac = (opts && opts.minFrac) || 0.12;
-    const mask = darkMask(rgba, w, h, opts && opts.threshold);
-    const minH = Math.max(8, Math.round(w * minFrac)), minV = Math.max(8, Math.round(h * minFrac));
+    const o = Object.assign({}, DEFAULTS, opts);
+    const mask = localMask(rgba, w, h, o);
+    const long = Math.max(w, h);
     const deg = skewAngle(mask, w, h);
     const flat = deg ? level(mask, w, h, deg) : { mask, w, h, back: null };
-    const hs = merge(runs(flat.mask, flat.w, flat.h, minH, true), true);
-    const vs = merge(runs(flat.mask, flat.w, flat.h, minV, false), false);
-    const walls = hs.concat(vs).map(s => {
-      if (!flat.back) return s;
-      const a = flat.back(s.x1, s.y1), b = flat.back(s.x2, s.y2);
+    const min = Math.max(8, Math.round(long * o.minLen)), gap = Math.round(long * o.gap);
+    const hs = merge(bridged(widen(flat.mask, flat.w, flat.h, o.wobble, true), flat.w, flat.h, min, gap, true), true);
+    const vs = merge(bridged(widen(flat.mask, flat.w, flat.h, o.wobble, false), flat.w, flat.h, min, gap, false), false);
+    const kept = planOnly(hs.concat(vs), flat.w, flat.h, o);
+    const ring = outlineOf(kept, flat.w, flat.h, o);
+    const back = p => (flat.back ? flat.back(p.x, p.y) : p);
+    const walls = kept.map(s => {
+      const a = back({ x: s.x1, y: s.y1 }), b = back({ x: s.x2, y: s.y2 });
       return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
     });
-    if (!walls.length) return { walls: [], box: null };
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    walls.forEach(s => { x0 = Math.min(x0, s.x1); y0 = Math.min(y0, s.y1); x1 = Math.max(x1, s.x1, s.x2); y1 = Math.max(y1, s.y1, s.y2); x0 = Math.min(x0, s.x2); y0 = Math.min(y0, s.y2); });
-    return { walls, box: { x0, y0, x1, y1 } };
+    if (!walls.length) return { walls: [], box: null, outline: null };
+    return { walls, box: boxOf(walls), outline: ring ? ring.map(back) : null };
   }
-  const api = { darkMask, runs, merge, skewAngle, level, detectWalls };
+  const api = { darkMask, localMask, widen, bridged, clusters, planOnly, outlineOf, simplify, runs, merge, skewAngle, level, detectWalls, DEFAULTS };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_DETECT = api;
 })(typeof window !== "undefined" ? window : globalThis);

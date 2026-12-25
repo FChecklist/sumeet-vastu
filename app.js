@@ -311,8 +311,7 @@
     if (!mime) S.imgVisitOnly = !!S.imgVisitOnly;
     // Walls read from the picture are snapped at pixel precision, so a closed room in the picture closes here (audit A2 M2).
     if (!opts.keepWalls) {
-      const found = det.walls.map(s => ({ a: pt(s.x1, s.y1), b: pt(s.x2, s.y2), src: "suggested" }));
-      S.walls = SUMV_ROOMS.joinEnds(SUMV_ROOMS.snapEnds(found, 4), 12);
+      S.walls = SUMV_ROOMS.suggestWalls(det, pt);
     }
     let note = shapeNote;
     if (opts.shrunkNote) note += " " + opts.shrunkNote;
