@@ -912,6 +912,8 @@
   // What the walls on screen make, dashed ones included, so a problem is seen before the walls are ticked.
   function wallsFound() {
     if (!S.walls.length) return "";
+    // Unchecked picture walls: no room count yet (rooms.js canCountRooms).
+    if (!SUMV_ROOMS.canCountRooms(S.walls, S.wallsOk)) return "Correct the dashed walls, then tick 'Walls match my plan'. Rooms are counted after that.";
     const found = SUMV_ROOMS.roomFaces(S.walls), ends = SUMV_ROOMS.openEnds(S.walls).length;
     if (!found.length) return "No closed room yet. Join the walls with Add or Move.";
     let text = "Rooms closed: " + found.length + ". Is that right?";

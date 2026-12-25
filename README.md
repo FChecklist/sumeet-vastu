@@ -1,6 +1,6 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.3.1. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.3.2. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
 
 ## Files
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.

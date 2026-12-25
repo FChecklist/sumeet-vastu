@@ -31,8 +31,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await fresh(page);
       await uploadTilted(page, 6);
       await page.locator("#confirm").click();
-      await expect(page.locator("#walls-found")).toContainText("Rooms closed: 4.");
+      await expect(page.locator("#walls-found")).not.toContainText("Rooms closed");
       await page.locator("#walls-ok").check({ force: true });
+      await expect(page.locator("#walls-found")).toContainText("Rooms closed: 4.");
       const n = (await saved(page)).walls.length;
       const box = await page.locator("#plan").boundingBox();
       await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.93);

@@ -179,3 +179,11 @@ test("joining leaves real openings and separate walls alone", () => {
   same([wall(0, 0, 200, 0), wall(100, 30, 100, 150)]);     // a wall that stops well short of another
   same([wall(0, 0, 100, 0), wall(160, 40, 160, 150)]);     // corners that are far apart
 });
+
+test("no automatic room count while picture walls are unchecked", () => {
+  const sugg = rect(0, 0, 100, 100).map(w => ({ ...w, src: "suggested" }));
+  assert.equal(R.canCountRooms(sugg, false), false);
+  assert.equal(R.canCountRooms(sugg.concat(rect(200, 0, 300, 100)), false), false);
+  assert.equal(R.canCountRooms(sugg, true), true);
+  assert.equal(R.canCountRooms(rect(0, 0, 100, 100).map(w => ({ ...w, src: "traced" })), false), true);
+});
