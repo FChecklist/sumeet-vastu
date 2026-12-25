@@ -20,7 +20,9 @@ for (const f of fs.readdirSync(path.join(dir, "truth")).filter(f => f.endsWith("
   const det = D.detectWalls(px, meta.w, meta.h, JSON.parse(process.env.SUMV_OPTS || "{}"));
   // the same clean-up the app does, at the app's drawing size (360 px across the long side)
   const k = 360 / Math.max(meta.w, meta.h);
-  const drawn = R.suggestWalls(det, (x, y) => ({ x: x * k, y: y * k }));
+  const map = (x, y) => ({ x: x * k, y: y * k });
+  // the second form is what the app did before suggestWalls, so an old detector can be scored for comparison
+  const drawn = R.suggestWalls ? R.suggestWalls(det, map) : R.joinEnds(R.snapEnds(det.walls.map(s => ({ a: map(s.x1, s.y1), b: map(s.x2, s.y2) })), 4), 12);
   const up = meta.scale / k;
   const walls = drawn.map(w => [[w.a.x * up, w.a.y * up], [w.b.x * up, w.b.y * up]]);
   let outline = det.outline ? det.outline.map(p => [p.x * meta.scale, p.y * meta.scale]) : null;

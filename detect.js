@@ -277,7 +277,7 @@
     return cut(pts.slice(0, far + 1)).slice(0, -1).concat(cut(pts.slice(far).concat(pts[0])).slice(0, -1));
   }
   // Settings are shares of the picture's long side, never values for one drawing.
-  const DEFAULTS = { sat: 90, window: 60, contrast: 22, wobble: 0, minLen: 0.05, gap: 0.008, touch: 0.02, edge: 0.02, clear: 0.05, keep: 0.5, close: 0.04, simple: 0.012 };
+  const DEFAULTS = { sat: 90, window: 60, contrast: 22, wobble: 2, minLen: 0.07, gap: 0.008, touch: 0.02, edge: 0.02, clear: 0.05, keep: 0.5, close: 0.04, simple: 0.012 };
   // Main entry. Returns walls and the outline in image pixels, and the bounding box of all walls.
   function detectWalls(rgba, w, h, opts) {
     const o = Object.assign({}, DEFAULTS, opts);
