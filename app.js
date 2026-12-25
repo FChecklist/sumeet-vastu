@@ -655,7 +655,7 @@
   function closeOutline() {
     if (!outlinePts || outlinePts.length < 3) return;
     mark();
-    S.walls = SUMV_ROOMS.addOutline(S.walls, outlinePts, 8, "traced");
+    S.walls = SUMV_ROOMS.reachRing(SUMV_ROOMS.addOutline(S.walls, outlinePts, 8, "traced"), outlinePts, 14);
     SUMV_INVALIDATE.applyInvalidation(S, "wall-edit");
     outlinePts = null; showOutline(); save(); refresh();
   }
@@ -1474,7 +1474,7 @@
   $("spiral").addEventListener("change", () => {});
   $("centre-ok").addEventListener("change", e => { S.centreOk = e.target.checked; save(); refresh(); });
   $("scale-cancel").addEventListener("click", () => { S.scaleMode = false; S.scalePts = []; $("scale-msg").textContent = ""; save(); refresh(); });
-  $("set-scale").addEventListener("click", () => { S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
+  $("set-scale").addEventListener("click", () => { outlinePts = null; S.scaleMode = true; S.scalePts = []; $("scale-box").hidden = false; $("scale-msg").textContent = "Tap the first corner of one wall."; save(); refresh(); });
   $("scale-ok").addEventListener("click", setScaleFromPoints);
   $("centre-back").addEventListener("click", () => { S.manualCentre = null; S.centreOk = false; S.centreNote = "Back to the centre of gravity."; save(); refresh(); });
   $("covered").addEventListener("change", () => controlChanged("outdoor"));

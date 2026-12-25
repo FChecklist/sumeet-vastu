@@ -12,6 +12,13 @@ test("tapped corners become the outer wall, and a wall already on that line is r
   assert.equal(walls.filter(w => w.src === "traced").length, 4);
   assert.equal(R.roomFaces(walls).length, 2);
 });
+test("inner walls just short of a tapped outline reach it; a real opening stays", () => {
+  const ring = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }];
+  const inner = [{ a: { x: 250, y: 11 }, b: { x: 250, y: 289 } }, { a: { x: 100, y: 0 }, b: { x: 100, y: 200 } }];
+  const walls = R.reachRing(R.addOutline(inner, ring, 8, "traced"), ring, 14);
+  assert.equal(R.roomFaces(walls).length, 2);
+  assert.equal(walls.find(w => w.a.x === 100).b.y, 200);
+});
 const sorted = rs => rs.map(r => Math.round(r.area * 1e6) / 1e6).sort((a, b) => a - b);
 
 test("a closed rectangle 400 x 300 is one room of exactly 120000", () => {

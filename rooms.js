@@ -169,6 +169,27 @@
     };
     return walls.filter(w => !edges.some(e => onEdge(w.a, e) && onEdge(w.b, e))).concat(edges.map(e => Object.assign({ src: src || "suggested" }, e)));
   }
+  // Inner walls that stop a little short of (or run a little past) a hand-tapped outer wall are moved onto it,
+  // each along its own direction, when the crossing is at most tol from the end. Longer gaps are real openings.
+  function reachRing(walls, ring, tol) {
+    return walls.map(w => {
+      const out = Object.assign({}, w, { a: { x: w.a.x, y: w.a.y }, b: { x: w.b.x, y: w.b.y } });
+      ["a", "b"].forEach(k => {
+        const e = w[k], o = w[k === "a" ? "b" : "a"], dx = e.x - o.x, dy = e.y - o.y, L = Math.hypot(dx, dy);
+        if (L < EPS) return;
+        let bd = tol;
+        ring.forEach((c, i) => {
+          const d = ring[(i + 1) % ring.length], ex = d.x - c.x, ey = d.y - c.y, M = Math.hypot(ex, ey), den = dx * ey - dy * ex;
+          if (M < EPS || Math.abs(den) < 0.3 * L * M) return;          // nearly side by side
+          const t = ((c.x - o.x) * ey - (c.y - o.y) * ex) / den, u = ((c.x - o.x) * dy - (c.y - o.y) * dx) / den;
+          if (t <= 0 || u < -tol / M || u > 1 + tol / M) return;
+          const p = { x: o.x + t * dx, y: o.y + t * dy }, far = Math.hypot(p.x - e.x, p.y - e.y);
+          if (far <= bd) { bd = far; out[k] = p; }
+        });
+      });
+      return out;
+    });
+  }
   // The walls the app suggests from a picture: what detect.js read, moved onto the drawing by map(x, y),
   // ends joined, and the outer outline added. The scoring harness uses this same function.
   function suggestWalls(det, map) {
@@ -316,7 +337,7 @@
     return true;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, suggestWalls, coverage, MIN_COVER };
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, reachRing, suggestWalls, coverage, MIN_COVER };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);
