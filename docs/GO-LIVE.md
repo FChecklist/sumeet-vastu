@@ -1,8 +1,8 @@
 # Go-live plan: Sumeet Vastu (SUMV, P13)
 
-Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id unverified). The version numbers in the checks below are examples from 0.3.1: use the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
+Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id b4e00267-210f-4ef9-9253-af09d0c28529 as recorded in the register, rollback e5dfa5fb-56c9-40f1-84ea-024ba952eeaf). In the checks below, `<VERSION>` is the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
 
-0.3.1 (commit 34c58a9) was released to production first (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` said channel "preview" because the build could not yet say "production". It has since been replaced by 0.3.2 (above).
+0.3.1 (commit 34c58a9) was released to production first (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` said channel "preview" because the build could not yet say "production". It was later deployed again and then replaced by 0.3.2 (above).
 
 ## What a deploy touches
 A static site on Cloudflare Pages, project `sumeet-vastu`. There is no server, database, e-mail or payment. A user's plan and drawing stay in that user's own browser (localStorage key `sumv.state.v020`, IndexedDB `sumv`). A deploy does not read or write them. When a returning user opens the new version, a saved "done" mark that no longer matches the ticks is taken off on that phone, and the user confirms the step again.
@@ -28,9 +28,9 @@ Run in a clean checkout of the audited head (`<SHA>`). Needs a Cloudflare login 
     curl -sI https://preview.sumeet-vastu.pages.dev/
     curl -s -o /dev/null -w "%{http_code}" https://sumeet-vastu.pages.dev/
 
-- `version.json` shows version 0.3.1, the first 7 characters of `<SHA>` and channel "preview".
+- `version.json` shows version `<VERSION>`, the first 7 characters of `<SHA>` and channel "preview".
 - The page answers 200 and keeps the Content-Security-Policy and X-Frame-Options headers.
-- The production address still answers as it did before (200, 0.3.1).
+- The production address still answers as it did before (200, the version that was live before this release).
 - The home page (Add plan) shows the mark १३९.
 - On a real phone: add a photo, confirm steps 1 to 4, move a stair, open both chakras and Common, reload, Start over. Also one iPhone or Android photo taken in portrait (EXIF rotation has not been checked on a real phone).
 
@@ -42,5 +42,5 @@ In the Cloudflare dashboard, open the project's Deployments and redeploy the pre
 2. Merge the audited pull request, check out the merge commit, and confirm its tree equals the audited head: `git diff <SHA> HEAD` prints nothing.
 3. `npm test`, `npm run build:production`, then `npx --yes wrangler@4 pages deploy dist --project-name sumeet-vastu --branch main`
 4. Checks: the preview checks above on https://sumeet-vastu.pages.dev/ (200, version, headers), except that `version.json` must say channel "production", plus the phone run.
-5. Rollback: in the Cloudflare dashboard, open the project's Deployments and choose "Rollback to this deployment" on the previous production deployment. 0.3.1 (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9) was the production deployment before 0.3.2.
+5. Rollback: in the Cloudflare dashboard, open the project's Deployments and choose "Rollback to this deployment" on the previous production deployment. The production deployment before 0.3.2 was e5dfa5fb-56c9-40f1-84ea-024ba952eeaf.
 6. Record the deploy id, the rollback id and the version in the registry (`VERSIONS.csv`, `version-history.csv`, `releases.csv`, `tests.csv`) and update `CL-SUMV`.
