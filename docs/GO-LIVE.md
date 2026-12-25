@@ -1,6 +1,6 @@
 # Go-live plan: Sumeet Vastu (SUMV, P13)
 
-Version 0.3.1. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
+Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id unverified). The version numbers in the checks below are examples from 0.3.1: use the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
 
 0.3.1 (commit 34c58a9) is live on production (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` says channel "preview" because the build could not yet say "production".
 

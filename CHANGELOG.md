@@ -1,4 +1,5 @@
-## 0.3.2 (25 Dec 2026). Not deployed.
+## 0.3.2 (25 Dec 2026). Deployed to production.
+- Production: https://sumeet-vastu.pages.dev, `version.json` checked 25 Dec 2026: 0.3.2, commit f5f4269, channel "production". Deploy id: unverified.
 - Step 2 no longer shows an automatic room count while suggested walls are unchecked (hand sketches gave counts such as 62 and 25). It is shown after the walls are ticked as matching the plan.
 - Better automatic reading of a plan picture: photo shadows and faint grid paper are ignored, sheet frames and stray groups are dropped, and the outer outline is found and added as outer walls.
 - Step 2: "Outer wall: tap its corners" draws the outline from tapped corners, for a picture where it was not found.
