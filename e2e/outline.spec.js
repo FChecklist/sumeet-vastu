@@ -30,6 +30,6 @@ test("setting the scale ends corner tapping, so the scale taps count", async ({ 
   await page.locator("#set-scale").click();
   await expect(page.locator("#outline-box")).toBeHidden();
   const b = await page.locator("#plan").boundingBox();
-  await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.5);
+  await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.2);
   await expect(page.locator("#scale-msg")).toHaveText("Tap the second corner of the same wall.");
 });
