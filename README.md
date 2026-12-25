@@ -12,7 +12,7 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.3.1. Preview: 
 `detect.js` is our own code using textbook methods (local-average threshold, deskew, run-length lines, grouping of touching lines, flood fill from the picture edge for the outline, Douglas-Peucker corner reduction). No third-party code or model is used, so it adds no licence notice. Settings are shares of the picture size, the same for every drawing. Doors, windows and stairs are not read.
 
 ## Scoring the reader
-`scoring/` scores the reader against hand-marked truth files kept in a private folder outside the repository (never commit them or the drawings). `node scoring/cache.js <folder> 800` (needs `npm install` and Edge or Chrome), then `node scoring/run.js <folder>`. Names listed in `<folder>/heldback.txt` are left out unless `--heldback` is given.
+`scoring/` scores the reader against hand-marked truth files kept in a private folder outside the repository (never commit them or the drawings). `node scoring/cache.js <folder> 800` (needs `npm install` and Edge or Chrome), then `node scoring/run.js <folder>`. Names listed in `<folder>/holdout.txt` are left out unless `--heldback` is given.
 
 ## Run tests
 `npm test` (Node 18+, no install needed). Mobile browser test: `npm install` then `npm run e2e` (Playwright (run in CI)).

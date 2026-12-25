@@ -165,9 +165,17 @@
   // The drawing is the biggest group of touching walls (and any group nearly as big). A sheet frame is a
   // group whose lines all run along its own outer box while other lines lie inside it: it is dropped.
   function planOnly(segs, w, h, o) {
-    let list = segs.filter(s => !((Math.abs(s.x2 - s.x1) > 0.92 * w) || (Math.abs(s.y2 - s.y1) > 0.92 * h)));
-    const edge = o.edge * Math.max(w, h);
-    list = list.filter(s => !(Math.max(s.x1, s.x2) < edge || Math.min(s.x1, s.x2) > w - edge || Math.max(s.y1, s.y2) < edge || Math.min(s.y1, s.y2) > h - edge));
+    // A very long line, or one along the picture's edge, may be a sheet frame or the paper's edge. It is dropped
+    // only when the biggest group of ordinary lines does not meet it: on a tightly cropped plan the outer walls
+    // are long and near the edge too, but the inner walls meet them. A title block touching a frame does not
+    // save the frame. With no ordinary line at all there is nothing to judge by: keep all.
+    const edge = o.edge * Math.max(w, h), meet = o.touch * Math.max(w, h);
+    const doubtful = s => Math.abs(s.x2 - s.x1) > 0.92 * w || Math.abs(s.y2 - s.y1) > 0.92 * h ||
+      Math.max(s.x1, s.x2) < edge || Math.min(s.x1, s.x2) > w - edge || Math.max(s.y1, s.y2) < edge || Math.min(s.y1, s.y2) > h - edge;
+    const plain = segs.filter(s => !doubtful(s));
+    const sum = g => g.reduce((t, s) => t + length(s), 0);
+    const core = clusters(plain, meet).sort((a, b) => sum(b) - sum(a))[0];
+    const list = core ? segs.filter(s => !doubtful(s) || core.some(p => near(s, p, meet))) : segs.slice();
     let groups = clusters(list, o.touch * Math.max(w, h));
     const size = g => { const b = boxOf(g); return (b.x1 - b.x0) * (b.y1 - b.y0); };
     const isFrame = g => {

@@ -74,3 +74,17 @@ for (const deg of [0, 3, -7, 12]) {
 test("inner walls that stop just short of the outer wall are joined", () => {
   assert.equal(roomsOf(0, 14).rooms.length, 4);
 });
+// Audit of 593b7b5: a tight crop must not lose the outer walls.
+for (const [margin, inner] of [[0.005, true], [0.01, true], [0.025, true], [0.01, false], [0.025, false]]) {
+  test(`outer walls are kept on a crop with ${margin * 100}% margin${inner ? "" : ", no inner walls"}`, () => {
+    const w = 800, h = 640, x0 = Math.ceil(w * margin), y0 = Math.ceil(h * margin), x1 = w - 1 - x0, y1 = h - 1 - y0;
+    const lines = [[x0 + 1, y0 + 1, x1 - 1, y0 + 1], [x1 - 1, y0 + 1, x1 - 1, y1 - 1], [x1 - 1, y1 - 1, x0 + 1, y1 - 1], [x0 + 1, y1 - 1, x0 + 1, y0 + 1]];
+    if (inner) lines.push([x0 + 1, 320, x1 - 1, 320], [400, y0 + 1, 400, y1 - 1]);
+    const walls = D.detectWalls(plan(w, h, lines), w, h).walls;
+    assert.equal(walls.length, lines.length);
+  });
+}
+test("a sheet frame standing clear of the plan is still dropped", () => {
+  const px = plan(800, 640, [[8, 8, 791, 8], [791, 8, 791, 631], [791, 631, 8, 631], [8, 631, 8, 8], [200, 160, 600, 160], [600, 160, 600, 480], [600, 480, 200, 480], [200, 480, 200, 160]]);
+  assert.equal(D.detectWalls(px, 800, 640).walls.length, 4);
+});

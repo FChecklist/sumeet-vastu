@@ -90,6 +90,11 @@ function score(found, truth) {
   };
   const parts = Object.values(out).filter(v => v !== null);
   out.structure = parts.reduce((s, v) => s + v, 0) / parts.length;
+  // SPACES: right type and box overlap 0.5 or more. 'rooms' ignores the type; it is for information only.
+  const spaces = truth.spaces || [], mine = found.spaces || [];
+  const typed = list => list.map(r => ({ kind: r.type, box: r.box })), untyped = list => list.map(r => ({ kind: "room", box: r.box }));
+  out.spaces = spaces.length ? boxF1(typed(mine), typed(spaces)) : null;
+  out.rooms = spaces.length ? boxF1(untyped(mine), untyped(spaces)) : null;
   return out;
 }
 module.exports = { score, polyIoU, covered, openingF1, boxF1, tolerance };

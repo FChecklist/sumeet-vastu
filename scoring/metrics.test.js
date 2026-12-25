@@ -22,3 +22,9 @@ test("a part the drawing does not have is left out of STRUCTURE; a missed part c
   assert.equal(s.doors, 0);
   assert.ok(Math.abs(s.structure - 2 / 3) < 0.01);
 });
+test("spaces need the right type; the room-box figure ignores it", () => {
+  const truth = { outline: square, walls: [], spaces: [{ type: "kitchen", box: [0, 0, 10, 10] }] };
+  const s = M.score({ outline: square, spaces: [{ type: null, box: [0, 0, 10, 10] }] }, truth);
+  assert.equal(s.spaces, 0);
+  assert.equal(s.rooms, 1);
+});
