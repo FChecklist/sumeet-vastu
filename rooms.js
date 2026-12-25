@@ -156,6 +156,27 @@
     }));
     return out;
   }
+  // Make the outline's edges the outer walls. A wall that already runs along an edge (both ends within tol of
+  // it) is replaced by that edge, so the outer wall is not drawn twice. ring: corner points in order.
+  function addOutline(walls, ring, tol, src) {
+    if (!ring || ring.length < 3) return walls.slice();
+    const edges = ring.map((p, i) => ({ a: { x: p.x, y: p.y }, b: { x: ring[(i + 1) % ring.length].x, y: ring[(i + 1) % ring.length].y } }))
+      .filter(e => Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) > EPS);
+    const onEdge = (p, e) => {
+      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, L2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, ((p.x - e.a.x) * dx + (p.y - e.a.y) * dy) / L2));
+      return Math.hypot(p.x - e.a.x - t * dx, p.y - e.a.y - t * dy) <= tol;
+    };
+    return walls.filter(w => !edges.some(e => onEdge(w.a, e) && onEdge(w.b, e))).concat(edges.map(e => Object.assign({ src: src || "suggested" }, e)));
+  }
+  // The walls the app suggests from a picture: what detect.js read, moved onto the drawing by map(x, y),
+  // ends joined, and the outer outline added. The scoring harness uses this same function.
+  function suggestWalls(det, map) {
+    const found = det.walls.map(s => ({ a: map(s.x1, s.y1), b: map(s.x2, s.y2), src: "suggested" }));
+    const ring = det.outline && det.outline.map(p => map(p.x, p.y));
+    // the outline goes in first, so inner walls are joined to it
+    return joinEnds(snapEnds(addOutline(found, ring, 8), 4), 12);
+  }
   // The area of the smallest rubber band around all the wall ends.
   function hullArea(walls) {
     const pts = [];
@@ -295,7 +316,7 @@
     return true;
   }
 
-  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, coverage, MIN_COVER };
+  const api = { roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, suggestWalls, coverage, MIN_COVER };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);

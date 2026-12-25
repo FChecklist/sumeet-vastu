@@ -60,8 +60,7 @@ const R = require("./rooms.js");
 // the same steps as the app: read, scale to the drawing, snap ends, join
 function roomsOf(deg, short) {
   const p = fourRooms(deg, short), det = D.detectWalls(p.px, p.w, p.h), k = 360 / 800;
-  const walls = det.walls.map(q => ({ a: { x: 20 + q.x1 * k, y: 20 + q.y1 * k }, b: { x: 20 + q.x2 * k, y: 20 + q.y2 * k } }));
-  const joined = R.joinEnds(R.snapEnds(walls, 4), 12);
+  const joined = R.suggestWalls(det, (x, y) => ({ x: 20 + x * k, y: 20 + y * k }));
   return { rooms: R.roomFaces(joined), joined };
 }
 for (const deg of [0, 3, -7, 12]) {
@@ -74,4 +73,18 @@ for (const deg of [0, 3, -7, 12]) {
 }
 test("inner walls that stop just short of the outer wall are joined", () => {
   assert.equal(roomsOf(0, 14).rooms.length, 4);
+});
+// Audit of 593b7b5: a tight crop must not lose the outer walls.
+for (const [margin, inner] of [[0.005, true], [0.01, true], [0.025, true], [0.01, false], [0.025, false]]) {
+  test(`outer walls are kept on a crop with ${margin * 100}% margin${inner ? "" : ", no inner walls"}`, () => {
+    const w = 800, h = 640, x0 = Math.ceil(w * margin), y0 = Math.ceil(h * margin), x1 = w - 1 - x0, y1 = h - 1 - y0;
+    const lines = [[x0 + 1, y0 + 1, x1 - 1, y0 + 1], [x1 - 1, y0 + 1, x1 - 1, y1 - 1], [x1 - 1, y1 - 1, x0 + 1, y1 - 1], [x0 + 1, y1 - 1, x0 + 1, y0 + 1]];
+    if (inner) lines.push([x0 + 1, 320, x1 - 1, 320], [400, y0 + 1, 400, y1 - 1]);
+    const walls = D.detectWalls(plan(w, h, lines), w, h).walls;
+    assert.equal(walls.length, lines.length);
+  });
+}
+test("a sheet frame standing clear of the plan is still dropped", () => {
+  const px = plan(800, 640, [[8, 8, 791, 8], [791, 8, 791, 631], [791, 631, 8, 631], [8, 631, 8, 8], [200, 160, 600, 160], [600, 160, 600, 480], [600, 480, 200, 480], [200, 480, 200, 160]]);
+  assert.equal(D.detectWalls(px, 800, 640).walls.length, 4);
 });
