@@ -1,6 +1,7 @@
 ## 0.3.3 (25 Dec 2026). Not deployed.
-- Phone fix (CHG-SUMV-20261225-001): on an Android phone the bottom buttons and the 'All rooms confirmed' tick box could sit under the navigation bar. The page now asks for the screen's safe area (`viewport-fit=cover`; before this, the bottom spacing in the style sheet was always 0), keeps the app above the bar, and uses the visible screen height.
-- Tested in Chromium with an emulated bottom bar. Not yet checked on a real phone.
+- Safe-area spacing (CHG-SUMV-20261225-001): the page sets `viewport-fit=cover`, keeps the app, the save warning and the straighten screen clear of the areas a phone reports as covered, and uses the visible screen height.
+- A report said the bottom buttons and 'All rooms confirmed' sat under an Android navigation bar. This was not reproduced: on a OnePlus phone (Chrome, 3-button navigation) the old version had a bottom inset of 0 and nothing was covered. So this change is not known to fix that report.
+- Tested only in Chromium with emulated insets.
 
 ## 0.3.2 (25 Dec 2026). Deployed to production.
 - Production: https://sumeet-vastu.pages.dev, `version.json` checked 25 Dec 2026: 0.3.2, commit f5f4269, channel "production". Deploy id (from the register): b4e00267-210f-4ef9-9253-af09d0c28529; rollback: e5dfa5fb-56c9-40f1-84ea-024ba952eeaf.

@@ -17,6 +17,8 @@ for (const [w, h] of [[360, 700], [412, 800]]) {
       await page.evaluate(s => { localStorage.clear(); localStorage.setItem("sumv.state.v020", JSON.stringify(s)); },
         { ui: 3, step: 3, sub: "3a", done: { 1: true, 2: true }, wallsOk: true, walls });
       await page.reload();
+      // without this a real phone reports every inset as 0; the emulation above does not need it, so it is checked here
+      expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
       await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
       for (const id of ["#back", "#undo2", "#confirm"]) {
         const b = await page.locator(id).boundingBox();
@@ -26,6 +28,24 @@ for (const [w, h] of [[360, 700], [412, 800]]) {
       const r = await page.locator("#rooms-ok").boundingBox();
       expect(r.y + r.height).toBeLessThanOrEqual(h - BAR);
       await page.locator("#rooms-ok").check();          // a real tap: fails if something covers the box
+    });
+  });
+}
+
+for (const [w, h, side] of [[360, 700, 47], [844, 390, 0]]) {
+  test.describe(`side and top insets ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    test("the app narrows only where the inset reaches it; the save warning clears the top", async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 32, left: 47, right: 47 } });
+      await page.goto(URL);
+      const css = (sel, name) => page.locator(sel).evaluate((e, n) => getComputedStyle(e)[n], name);
+      expect(await css("#app", "paddingLeft")).toBe(side + "px");
+      expect(await css("#app", "paddingRight")).toBe(side + "px");
+      expect(await css("#app", "paddingTop")).toBe("32px");
+      await page.evaluate(() => { const b = document.getElementById("save-banner"); b.textContent = "Could not save"; b.hidden = false; });
+      expect(await css("#save-banner", "paddingTop")).toBe("40px");
+      expect(await css("#app", "paddingTop")).toBe("0px");
     });
   });
 }

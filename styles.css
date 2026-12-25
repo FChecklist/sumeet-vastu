@@ -125,10 +125,14 @@ fieldset.cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.6re
 .sw.fire { background: #f4a6a0; }
 .sw.earth { background: #f2d45c; }
 
-/* SUMV 0.3.3 (CHG-SUMV-20261225-001, 2026-12-25): keep the bottom of the screen clear of the phone's navigation bar.
-   With viewport-fit=cover (index.html) the phone reports how much of the screen its bar covers, as env(safe-area-inset-*);
-   without it those values are always 0. #actions already adds the bottom value. 100dvh is the height really visible;
-   the 100% above stays as the fallback for older browsers. */
+/* SUMV 0.3.3 (CHG-SUMV-20261225-001, 2026-12-25): safe-area spacing, for phones that draw the page behind their own bars.
+   With viewport-fit=cover (index.html) the phone reports how much of the screen is covered, as env(safe-area-inset-*);
+   without it those values are 0 on a real phone. #actions already adds the bottom value. 100dvh is the height really
+   visible; the 100% above stays as the fallback for older browsers. */
 html, body { height: 100dvh; }
-#app { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+/* Sides: the app is at most 480 px wide and centred, so only the part of the inset that reaches into it is added. */
+#app { padding: env(safe-area-inset-top) max(0px, env(safe-area-inset-right) - max(0px, (100vw - 480px) / 2)) 0 max(0px, env(safe-area-inset-left) - max(0px, (100vw - 480px) / 2)); }
+/* The save warning sits above the app, so it takes the top spacing itself when it is shown. */
+.save-banner { padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.7rem + env(safe-area-inset-right)) 0.5rem calc(0.7rem + env(safe-area-inset-left)); }
+.save-banner:not([hidden]) ~ #app { padding-top: 0; }
 .straight { padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
