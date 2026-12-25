@@ -60,8 +60,7 @@ const R = require("./rooms.js");
 // the same steps as the app: read, scale to the drawing, snap ends, join
 function roomsOf(deg, short) {
   const p = fourRooms(deg, short), det = D.detectWalls(p.px, p.w, p.h), k = 360 / 800;
-  const walls = det.walls.map(q => ({ a: { x: 20 + q.x1 * k, y: 20 + q.y1 * k }, b: { x: 20 + q.x2 * k, y: 20 + q.y2 * k } }));
-  const joined = R.joinEnds(R.snapEnds(walls, 4), 12);
+  const joined = R.suggestWalls(det, (x, y) => ({ x: 20 + x * k, y: 20 + y * k }));
   return { rooms: R.roomFaces(joined), joined };
 }
 for (const deg of [0, 3, -7, 12]) {
