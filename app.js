@@ -291,6 +291,7 @@
         catch (e2) { S.imgVisitOnly = true; }
       }
     }
+    outlinePts = null;
     // A new picture: what it clears is the table's job (invalidate.js). Size or shape change: warn (MJ-B3-2).
     const oldImg = S.img;
     let shapeNote = "";
@@ -322,6 +323,7 @@
     if (opts.straight) text = "Photo made straight. Now check the walls." + (S.walls.length ? "" : " No walls found.");
     else if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
     else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
+    else if (!det.outline) text = "Walls suggested, but the outer wall was not found. In step 2, press 'Outer wall: tap its corners'.";
     else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
     const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
     sayAfterSave($("intake-msg"), text + removedNote + note);
@@ -548,6 +550,7 @@
         m.setAttribute("data-testid", "open-end"); g.appendChild(m);
       });
     });
+    drawOutline(g);
     S.stairs.forEach((s, i) => rectOutline(g, s, "#b5651d", "stair " + (i + 1)));
     S.outdoor.forEach((o, i) => rectOutline(g, o, "#2e8b57", o.type + (o.covered ? " covered" : "")));
     // walls: traced solid, suggested dashed
@@ -635,6 +638,40 @@
     return true;
   }
 
+  // ---------- outer wall by tapping its corners (when the picture did not give a good outline) ----------
+  let outlinePts = null;                       // null = not tapping corners
+  function showOutline() {
+    $("outline-btn").hidden = !!outlinePts; $("outline-box").hidden = !outlinePts;
+    if (!outlinePts) return;
+    $("outline-ok").disabled = outlinePts.length < 3;
+    $("outline-msg").textContent = outlinePts.length ? outlinePts.length + " corners. Go on round the outer wall, then close the outline." : "Tap the corners of the outer wall, one after the other, going round.";
+  }
+  function endOutline() { outlinePts = null; showOutline(); drawMap(); }
+  function tapOutline(p) {
+    const s = SUMV_SNAP.snap(p, S.walls);
+    outlinePts.push({ x: s.x, y: s.y });
+    showOutline(); drawMap();
+  }
+  function closeOutline() {
+    if (!outlinePts || outlinePts.length < 3) return;
+    mark();
+    S.walls = SUMV_ROOMS.addOutline(S.walls, outlinePts, 8, "traced");
+    SUMV_INVALIDATE.applyInvalidation(S, "wall-edit");
+    outlinePts = null; showOutline(); save(); refresh();
+  }
+  // The corners tapped so far, joined by a line.
+  function drawOutline(g) {
+    if (!outlinePts) return;
+    const line = document.createElementNS(NS, "polyline");
+    Object.entries({ points: outlinePts.map(q => q.x + "," + q.y).join(" "), fill: "none", stroke: "#3b4cca", "stroke-width": 2.5, "data-testid": "outline-line" })
+      .forEach(([k, v]) => line.setAttribute(k, v));
+    g.appendChild(line);
+    outlinePts.forEach(q => {
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", q.x); c.setAttribute("cy", q.y); c.setAttribute("r", 5); c.setAttribute("fill", "#3b4cca"); g.appendChild(c);
+    });
+  }
+
   // ---------- pointer handling on the map ----------
   // Feet are read by area.js parseFeet (audit A2: feet-inches, fractions, or a refusal).
   function parseFeet(t) { return SUMV_AREA.parseFeet(t); }
@@ -657,7 +694,7 @@
       if (chakraScreen()) return;
       e.preventDefault();                 // no text selection or native drag while drawing
       down = { p, t: Date.now() };
-      if (S.step === 2 && currentTool() === "move") {
+      if (S.step === 2 && !outlinePts && currentTool() === "move") {
         drag = grab(p);
         if (drag) mark();
       }
@@ -671,7 +708,7 @@
       const p = toPlan(svg, e);
       if (drag) { dragTo(drag, down.p, p); drawMap(); }
       else if (move) { shiftRect(move, p.x - down.p.x, p.y - down.p.y); drawMap(); }
-      else if (S.step === 2 && currentTool() === "trace") { const w = SUMV_SNAP.newWall(down.p, p, S.walls); previewLine(w.a, w.b); }
+      else if (S.step === 2 && !outlinePts && currentTool() === "trace") { const w = SUMV_SNAP.newWall(down.p, p, S.walls); previewLine(w.a, w.b); }
       else if (S.step === 3 || S.step === 4 || (S.step === 3 && S.sub === "3c")) previewRect(down.p, p);
       if (!$("loupe").hasAttribute("hidden")) showLoupe(p);
     });
@@ -692,6 +729,7 @@
         shiftRect(m, p.x - start.x, p.y - start.y);
         finishMove(m.kind); return;
       }
+      if (S.step === 2 && outlinePts) { if (moved < 10) tapOutline(p); return; }
       if (S.step === 2 && currentTool() === "trace" && moved > 10) {
         mark();
         const made = SUMV_SNAP.newWall(start, p, S.walls);
@@ -1239,6 +1277,8 @@
     const look = chakraScreen();
     // scale taps belong to step 2 only: leaving the step ends scale mode, so a room tap is never swallowed (MJ-B3-3)
     if (S.step !== 2 && S.scaleMode) { S.scaleMode = false; S.scalePts = []; }
+    if (S.step !== 2 && outlinePts) { outlinePts = null; }
+    showOutline();
     // the selection belongs to the step and sub-step it was made in: leaving them clears it (B8 MJ-B8-1)
     if (S.selArea && S.selCtx !== selCtxNow()) { S.selArea = null; $("struct-msg").textContent = ""; }
     $("set-scale").hidden = S.scaleMode;
@@ -1398,7 +1438,7 @@
       let deleted = true;
       try { await idbDelete(); if (await idbGet() !== null) deleted = false; } catch (e) { deleted = false; }
       const hist = history;
-      S = blank(); $("menu").hidden = true; history = hist;
+      S = blank(); outlinePts = null; $("menu").hidden = true; history = hist;
       if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
       save(); refresh();
       // the message lists what was removed, the same list as the question (F1)
@@ -1445,6 +1485,9 @@
   $$('input[name="ot"]').forEach(r => r.addEventListener("change", () => {}));
   // Step 4: Skip = no outdoor areas, step done
   $("skip4").addEventListener("click", () => { mark(); S.outdoor = []; S.outdoorOk = true; S.done[4] = true; S.step = 5; save(); refresh(); });
+  $("outline-btn").addEventListener("click", () => { S.scaleMode = false; S.scalePts = []; outlinePts = []; refresh(); });
+  $("outline-cancel").addEventListener("click", endOutline);
+  $("outline-ok").addEventListener("click", closeOutline);
   $("chk16").addEventListener("change", e => { S.show.c16 = e.target.checked; save(); refresh(); });
   $("chk12").addEventListener("change", e => { S.show.c12 = e.target.checked; save(); refresh(); });
   $("chkCommon").addEventListener("change", e => { S.show.common = e.target.checked; save(); refresh(); });

@@ -102,6 +102,11 @@
           <label class="chip"><input type="radio" name="tool" value="move"><span>&#8596; Move</span></label>
           <label class="chip"><input type="radio" name="tool" value="erase"><span>&#10005; Remove</span></label>
         </div>
+        <button id="outline-btn" class="btn">Outer wall: tap its corners</button>
+        <div id="outline-box" hidden>
+          <p id="outline-msg" class="msg" role="status"></p>
+          <div class="row"><button id="outline-cancel" class="btn">Cancel</button><button id="outline-ok" class="btn primary">Close the outline</button></div>
+        </div>
         <div class="scale">
           <p id="scale-status" class="msg">approximate: set the scale to see sq ft</p>
           <button id="set-scale" class="btn">Set scale: tap two corners of one wall</button>
