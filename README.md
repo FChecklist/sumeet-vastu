@@ -35,7 +35,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` copies the 19 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 19 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 
