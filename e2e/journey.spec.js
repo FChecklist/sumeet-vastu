@@ -21,10 +21,11 @@ async function tap(page, x, y) {
   const b = await page.locator("#plan").boundingBox();
   await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
 }
+// Storage is cleared from a page with no app script, so a picture still loading cannot save the old work back.
 async function start(page) {
-  await page.goto(URL);
+  await page.goto(URL.replace("index.html", "404.html"));
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto(URL);
 }
 const atStep = (page, name) => expect(page.locator("#step-name")).toHaveText(name);
 // A drawn item keeps its size and moves with the finger.

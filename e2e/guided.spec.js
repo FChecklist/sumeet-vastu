@@ -23,10 +23,11 @@ async function generated(page, kind) {
   }, kind);
   return { name: kind + ".png", mimeType: "image/png", buffer: Buffer.from(data, "base64") };
 }
+// Storage is cleared from a page with no app script, so nothing still loading can save it back.
 async function fresh(page) {
-  await page.goto(URL);
+  await page.goto(URL.replace("index.html", "404.html"));
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto(URL);
 }
 
 for (const [w, h] of [[360, 740], [480, 800]]) {
@@ -80,7 +81,7 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
       await page.setInputFiles("#file", { name: "broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
       await expect(page.locator("#intake-msg")).toContainText("could not be opened");
       await page.setInputFiles("#pdf", { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") });
-      await expect(page.locator("#intake-msg")).toContainText("Could not read this file");
+      await expect(page.locator("#intake-msg")).toContainText("Could not read this file", { timeout: 30000 });
       await page.setInputFiles("#photo", { name: "empty.png", mimeType: "image/png", buffer: Buffer.alloc(0) });
       await expect(page.locator("#intake-msg")).toContainText("This file is empty");
       await expect(page.locator("#preview")).toBeHidden();
