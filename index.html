@@ -38,6 +38,7 @@
       <svg id="chakra" class="stage overlay" viewBox="0 0 400 400" aria-label="Chakra (north up)"></svg>
       <svg id="plan" class="stage" viewBox="0 0 400 400" aria-label="Plan: walls and rooms"></svg>
       <svg id="loupe" class="loupe" viewBox="0 0 70 70" aria-hidden="true" hidden></svg>
+      <span id="sample-tag" class="sample-tag" hidden>Sample drawing</span>
       <p id="plan-empty" class="empty">No drawing yet. Add one in step 1.</p>
     </div>
   </section>
@@ -170,12 +171,14 @@
             <legend class="sr">Room type</legend>
             <div class="grid2" id="room-type-radios"></div>
           </fieldset>
-          <fieldset id="nested-choice" class="choice" hidden>
-            <legend id="nested-legend">Is the inner loop a separate room (pillar, shaft, bathroom) or a hole (not counted)?</legend>
+          <div class="confirm-row">
+          <fieldset id="nested-choice" hidden>
+            <legend class="sr">Is the inner loop a separate room (pillar, shaft, bathroom) or a hole (not counted)?</legend>
             <label class="radio"><input type="radio" name="nest" value="separate" checked><span>Separate room</span></label>
-            <label class="radio"><input type="radio" name="nest" value="hole"><span>Hole (not counted)</span></label>
+            <label class="radio"><input type="radio" name="nest" value="hole"><span>Hole, not counted</span></label>
           </fieldset>
           <label class="check"><input type="checkbox" id="rooms-ok"> All rooms confirmed</label>
+          </div>
           <div id="open-block">
           <p id="open-msg" class="msg" role="alert" hidden></p>
           <label class="check" id="open-intended-row" hidden><input type="checkbox" id="open-ok"> These open walls are intended</label>

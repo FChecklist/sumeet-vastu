@@ -89,6 +89,48 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
       await onScreen(page, "outline", ["#outline-cancel", "#outline-ok"]);
     });
 
+    // The drawing must stay big enough to tap: the width the walls take on screen.
+    const wallsWide = page => page.evaluate(() => {
+      const xs = [...document.querySelectorAll("#plan line")].flatMap(l => { const r = l.getBoundingClientRect(); return [r.left, r.right]; });
+      return Math.max(...xs) - Math.min(...xs);
+    });
+
+    test("rooms step with the sample drawing: types, tick and tabs are on screen", async ({ page }) => {
+      await page.goto(URL);
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.locator("#sample-btn").click();
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
+      await page.locator("#confirm").click();
+      await page.locator("#walls-ok").check({ force: true });
+      await page.locator("#confirm").click();
+      await page.locator("#confirm").click();
+      await expect(page.locator("#step-name")).toHaveText("Step 4: Confirm the rooms");
+      await expect(page.locator("#sample-tag")).toBeVisible();
+      await onScreen(page, "sample rooms", [".sub", "#room-type-radios label", row("#rooms-ok")]);
+      expect(await wallsWide(page)).toBeGreaterThanOrEqual(100);
+      await shot(page, "v4-sample-rooms");
+    });
+
+    test("rooms step with a loop inside a room: the question, the tick and the tabs are on screen", async ({ page }) => {
+      const box = (x0, y0, x1, y1) => [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]
+        .map(([a, b, c, d]) => ({ a: { x: a, y: b }, b: { x: c, y: d }, src: "traced" }));
+      await page.goto(URL);
+      await page.evaluate(walls => {
+        localStorage.clear();
+        localStorage.setItem("sumv.state.v020", JSON.stringify({ ui: 3, step: 3, sub: "3a", done: { 1: true, 2: true }, wallsOk: true, walls }));
+      }, box(40, 40, 360, 300).concat(box(100, 100, 180, 180)));
+      await page.reload();
+      // tap inside the inner loop; the drawing is a square in the middle of the plan box
+      const plan = await page.locator("#plan").boundingBox(), side = Math.min(plan.width, plan.height);
+      await page.mouse.click(plan.x + (plan.width - side) / 2 + side * 0.3, plan.y + (plan.height - side) / 2 + side * 0.3);
+      await expect(page.locator("#nested-choice")).toBeVisible();
+      await onScreen(page, "inner loop", [".sub", "#room-type-radios label", "#nested-choice label", row("#rooms-ok")]);
+      await expect(page.locator("#now-text")).toContainText("Inner loop");
+      expect(await wallsWide(page)).toBeGreaterThanOrEqual(100);
+      await shot(page, "v4-inner-loop");
+    });
+
     test("the question about what was drawn is on screen", async ({ page }) => {
       await page.goto(URL);
       await page.evaluate(() => localStorage.clear());

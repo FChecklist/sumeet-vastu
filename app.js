@@ -1014,6 +1014,7 @@
         if (roomGate().small && !S.smallOk) return "Check the outer wall (Back), or tick 'Yes, continue anyway'.";
         return "A wall has a gap (red dot). Close it (Back), or tick 'These open walls are intended'.";
       }
+      if (S.sub === "3a" && !$("nested-choice").hidden && !S.roomsOk) return "Inner loop: tap 'Separate room' or 'Hole', then tick 'All rooms confirmed'.";
       if (S.sub === "3a") return S.roomsOk ? "Now open the 'Bathrooms' tab below." : "Tap a numbered room, pick its type, then tick 'All rooms confirmed'.";
       if (S.sub === "3b") return S.bathsOk ? "Now open the 'Stairs' tab below." : "Tap each bathroom and mark it, then tick 'Bathrooms confirmed'.";
       return S.stairsOk ? "Now open the tab that is not yet ticked." : "Drag over any stairs or lift, then tick 'Stairs confirmed'.";
@@ -1374,6 +1375,8 @@
     $("app").classList.toggle("blocked-rooms", S.step === 3 && roomsBlocked());
     $("sample-btn").hidden = hasPlan;
     $("sample-note").hidden = !(S.sample && hasPlan);
+    $("sample-tag").hidden = !(S.sample && hasPlan);
+    $("app").classList.toggle("on-step1", S.step === 1);
     $("start-over").hidden = !hasPlan && !preview && !history.length;
     $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
