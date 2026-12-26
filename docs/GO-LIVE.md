@@ -1,6 +1,6 @@
 # Go-live plan: Sumeet Vastu (SUMV, P13)
 
-Version 0.3.2 is live (commit f5f4269, `version.json` checked 25 Dec 2026; deploy id b4e00267-210f-4ef9-9253-af09d0c28529 as recorded in the register, rollback e5dfa5fb-56c9-40f1-84ea-024ba952eeaf). In the checks below, `<VERSION>` is the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
+Version 0.4.0 is live (merge commit e18ddb9, PR 17, audited head 983b130; released 26 Dec 2026; deploy id 89bc09e2-8b3a-458c-8fe9-bcc9ecdd203e, rollback 8d33736d-efb0-4def-ba58-0bde1edbd7a8 = 0.3.3, commit fd877b8). Earlier releases: 0.3.2 (commit f5f4269, deploy b4e00267-210f-4ef9-9253-af09d0c28529). In the checks below, `<VERSION>` is the version being released. Written 24 Dec 2026, refreshed 25 Dec 2026. A checklist: run it for each release.
 
 0.3.1 (commit 34c58a9) was released to production first (deploy 08b89abf-22bb-48c5-9718-89527f7a9cd9). Its `version.json` said channel "preview" because the build could not yet say "production". It was later deployed again and then replaced by 0.3.2 (above).
 
@@ -31,7 +31,7 @@ Run in a clean checkout of the audited head (`<SHA>`). Needs a Cloudflare login 
 - `version.json` shows version `<VERSION>`, the first 7 characters of `<SHA>` and channel "preview".
 - The page answers 200 and keeps the Content-Security-Policy and X-Frame-Options headers.
 - The production address still answers as it did before (200, the version that was live before this release).
-- The home page (Add plan) shows the mark १३९.
+- The home page (Add plan) shows "Upload the drawing".
 - On a real phone: add a photo, confirm steps 1 to 4, move a stair, open both chakras and Common, reload, Start over. Also one iPhone or Android photo taken in portrait (EXIF rotation has not been checked on a real phone).
 
 ### Preview rollback
