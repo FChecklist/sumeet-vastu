@@ -1,5 +1,5 @@
 // Project SUMV, version 0.2.14. Browser tests for audit B3 (MJ-B3-1 to MJ-B3-3). Each fails on 0.2.5.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
@@ -24,7 +24,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#remove-img").click();
       await page.locator('input[name="rm"][value="keep"]').check({ force: true });
       await page.locator("#rm-ok").click();
-      await expect(page.locator("#intake-msg")).toContainText("Your traced walls are kept");
+      await expect(page.locator("#intake-msg")).toContainText("Your drawn walls are kept");
       const lines = await page.locator("#plan line").count();
       expect(lines).toBeGreaterThan(0);
       const wallsNow = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length);

@@ -1,8 +1,9 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.3.2. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.4.0. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
 
 ## Files
+- `quality.js` the photo clarity warning (on the phone only); `sample.js` the made-up practice drawing.
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.
 - `core.js` pure maths (average, above/below levels, red/green, common area) with `core.test.js`.
 - `zones.js` zone TABLES as data. 16 zones from the owner's sheet (22.5 degrees, centred on the direction). 12 zones (30 degrees, centred on N, N-NE, ..., N-NW): CONFIRMED by owner 17 Dec 2026 (15 degrees either side of each label).
@@ -41,7 +42,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 19 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 21 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 

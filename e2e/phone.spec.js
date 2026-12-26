@@ -1,5 +1,5 @@
 // Project SUMV, version 0.3.1. The phone audit of 0.3.0, through the real buttons.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const KEY = "sumv.state.v020";
 const saved = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
@@ -58,7 +58,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.locator("#small-row")).toBeVisible();
     });
 
-    test("no pull-to-refresh, a bigger panel on request, and the menu closes", async ({ page }) => {
+    test("no pull-to-refresh, a bigger panel on request, and Start again can be refused", async ({ page }) => {
       await fresh(page);
       expect(await page.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY)).toBe("none");
       await uploadTilted(page, 0);
@@ -66,12 +66,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#grow").click();
       expect((await page.locator("#sheet-body").boundingBox()).height).toBeGreaterThan(before + 80);
       page.once("dialog", d => d.dismiss());
-      await page.locator("#menu-btn").click();
       await page.locator("#start-over").click();
-      await expect(page.locator("#menu")).toBeHidden();
-      await page.locator("#menu-btn").click();
-      await page.locator("#step-name").click();
-      await expect(page.locator("#menu")).toBeHidden();
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
     });
   });
 }

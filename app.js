@@ -8,6 +8,9 @@
    0.3.0: three start buttons, straighten a photo, finger wall editing with magnifier, a chakra screen after
    the walls (chakras fixed, North up, the drawing turns), photo hidden unless 'Show photo' is ticked.
    Everything auto-saves to localStorage. North is fixed UP. Objects are a later release. */
+/* 0.4.0 (CHG-SUMV-20261226-001, 2026-12-26): guided screen. Six numbered steps (the chakra screen is step 3,
+   'Set North'), one 'What to do now' sentence, a preview before a file is used, a photo clarity warning and a
+   practice drawing. The stored step numbers are unchanged, so saved plans open as before. */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
   const KEY = "sumv.state.v020";
@@ -21,7 +24,7 @@
     rooms: {}, roomsOk: false, smallOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
-    perFt: null, measured: false, imgVisitOnly: false, selArea: null, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
+    perFt: null, measured: false, imgVisitOnly: false, selArea: null, sample: false, sampleSig: "", openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null, ui: 3, look: false,
     show: { c16: true, c12: true, common: false, padas: false, photo: false, tracePhoto: true }
   });
@@ -32,6 +35,8 @@
   const selCtxNow = () => S.step + "/" + (S.sub || "");
   function setSel(v) { S.selArea = v; S.selCtx = selCtxNow(); }
   let pdfDoc = null, pdfLib = null, pdfFile = null;
+  // The number the user sees for a stored step: the chakra screen is step 3, so later steps move up by one.
+  const shownNo = n => (n < 3 ? n : n + 1);
 
   // ---------- persistence ----------
   // ---------- persistence: the ONLY place that calls localStorage.setItem (see the structural test) ----------
@@ -208,6 +213,7 @@
   }
   // The file the user chose is kept in memory (not in the input), so a PDF page change still has it. (M3)
   let lastFile = null;
+  const TRY_AGAIN = " Please choose another file, or take a new photo.";
   const MAX_FILE_BYTES = 25 * 1024 * 1024;     // reject bigger inputs with a message (cap)
   // A picture bigger than this is asked about first (MJ2): default 'Shrink to fit (2000 px)'.
   const BIG_CHARS = 4e6;
@@ -220,6 +226,7 @@
     $("replace-keep-text").textContent = "Keep everything I drew" + (d.keeps.length ? " (" + d.keeps.join(", ") + ")" : "");
     $("replace-restart-text").textContent = "Start again: remove what is listed above";
     $("replace-choice").hidden = false;
+    refresh();
   }
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
@@ -242,7 +249,7 @@
         return;
       }
       await setImage(canvas, file.name);
-    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + ((err && err.message) || "the file could not be read."); }
+    } catch (err) { $("intake-msg").textContent = "Could not read this file: " + ((err && err.message) || "the file could not be read.") + TRY_AGAIN; }
   }
   async function resolveBig(choice) {
     $("big-choice").hidden = true;
@@ -292,6 +299,7 @@
       }
     }
     outlinePts = null;
+    if (!opts.straight) S.sample = !!opts.sample;
     // A new picture: what it clears is the table's job (invalidate.js). Size or shape change: warn (MJ-B3-2).
     const oldImg = S.img;
     let shapeNote = "";
@@ -321,8 +329,8 @@
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
     let text;
     if (opts.straight) text = "Photo made straight. Now check the walls." + (S.walls.length ? "" : " No walls found.");
-    else if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
-    else if (!S.walls.length) text = "No walls found. Try a clearer image." + (opts.hadWalls ? " Your earlier walls were removed." : "");
+    else if (opts.keepWalls === true) text = "Your drawn walls are kept; the new picture is added under them. Check them in step 2.";
+    else if (!S.walls.length) text = "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." + (opts.hadWalls ? " Your earlier walls were removed." : "");
     else if (!det.outline) text = "Walls suggested, but the outer wall was not found. In step 2, press 'Outer wall: tap its corners'.";
     else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
     const removedNote = opts.gone && opts.gone.length ? " Removed: " + opts.gone.map(r => r.label).join(", ") + "." : "";
@@ -340,11 +348,11 @@
     const gone = SUMV_INVALIDATE.describeTrigger(S, keepWalls ? "remove-keep" : "remove-all").removes;
     // the steps that were confirmed before: the picture change clears them, and the message says which (F2)
     const undone = [1, 2, 3, 4, 5].filter(n => S.done[n]);
-    S.img = null; S.imgVisitOnly = false;
+    S.img = null; S.imgVisitOnly = false; S.sample = false;
     SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
     if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
-    const removedNote = (gone.length ? " Removed: " + gone.map(r => r.text).join(", ") + "." : "") + (undone.length ? " Confirm again: steps " + undone.join(", ") + "." : "");
-    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
+    const removedNote = (gone.length ? " Removed: " + gone.map(r => r.text).join(", ") + "." : "") + (undone.length ? " Confirm again: steps " + undone.map(shownNo).join(", ") + "." : "");
+    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your drawn walls are kept." : "Image and walls removed.") + removedNote);
     refresh();
   }
   // ---------- straighten a photo: tap its four corners, or skip ----------
@@ -771,7 +779,7 @@
     const isStair = kind === "stairs";
     const wasOk = isStair ? S.stairsOk : S.outdoorOk;
     if (isStair) S.stairsOk = false; else S.outdoorOk = false;
-    $("struct-msg").textContent = "Moved the selected " + (isStair ? "stair." : "area.") + (wasOk ? " Confirm step " + (isStair ? "3" : "4") + " again." : "");
+    $("struct-msg").textContent = "Moved the selected " + (isStair ? "stair." : "area.") + (wasOk ? " Confirm step " + (isStair ? "4" : "5") + " again." : "");
     save(); refresh();
   }
   function previewLine(a, b) {
@@ -851,7 +859,7 @@
     if (isStair) { sel.item.kind = c.kind; sel.item.dir = c.dir; sel.item.spiral = c.spiral; S.stairsOk = false; }
     else { sel.item.type = c.type; sel.item.covered = c.covered; S.outdoorOk = false; }
     // a change that resets a confirmed step says so (m-B8-2)
-    const again = wasOk ? " Confirm step " + (isStair ? "3" : "4") + " again." : "";
+    const again = wasOk ? " Confirm step " + (isStair ? "4" : "5") + " again." : "";
     $("struct-msg").textContent = isStair
       ? "Changed the selected stair: " + c.kind + ", going " + c.dir + (c.spiral ? ", spiral." : ".") + again
       : "Changed the selected area to " + c.type + (c.covered ? ", covered." : ".") + again;
@@ -871,7 +879,7 @@
       S.outdoor.push(r); S.outdoorOk = false;
       setSel({ kind: "outdoor", i: S.outdoor.length - 1 });
     }
-    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it." + (wasOk ? " Confirm step " + (kind === "stairs" ? "3" : "4") + " again." : "");
+    $("struct-msg").textContent = "Drawn: the new " + (kind === "stairs" ? "stair" : "area") + " is selected; the controls now change it." + (wasOk ? " Confirm step " + (kind === "stairs" ? "4" : "5") + " again." : "");
     save(); refresh();
   }
   // A tap on a drawn stair or area selects it; a tap on empty space clears the selection (step 3c and step 4).
@@ -965,15 +973,54 @@
   }
 
   // ---------- steps: gates, header, buttons ----------
-  const TITLES = { 1: "1 Add plan", 2: "2 Trace walls", 3: "3 Rooms, bathrooms, stairs", 4: "4 Balcony and verandah", 5: "5 Chakras and results" };
-  // The reason the Confirm button is off, in words (m-B3-13, m-B4-6). Empty when Confirm is on.
+  const TITLES = { 1: "Step 1: Upload the drawing", 2: "Step 2: Confirm the walls", 3: "Step 4: Confirm the rooms", 4: "Step 5: Add balcony", 5: "Step 6: See the result" };
+  const NORTH_TITLE = "Step 3: Set North";
+  // The ticks of the rooms step that are still missing.
+  function ticksLeft() {
+    return [[S.roomsOk, "'All rooms confirmed'"], [S.bathsOk, "'Bathrooms confirmed'"], [S.stairsOk, "'Stairs confirmed'"]].filter(x => !x[0]).map(x => x[1]);
+  }
+  // The reason the Next button is off, in words (m-B3-13, m-B4-6). Empty when Next is on.
   function confirmWhy() {
+    if (preview) return preview.problems.length ? "Next is off: tap 'Retake' or 'Use it anyway' first." : "Next is off: tap 'Use this' or 'Choose another' first.";
     if (chakraScreen() || canConfirm()) return "";
-    if (S.step === 1) return "Add a plan picture, or keep walls, before you confirm this step.";
-    if (S.step === 2) return S.walls.length === 0 ? "Trace the walls first." : "Tick 'Walls match my plan' to confirm the walls.";
-    if (S.step === 3) return "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'.";
+    if (S.step === 1) return "Next is off: add your drawing first. Choose Option 1, 2 or 3.";
+    if (S.step === 2) return S.walls.length === 0 ? "Next is off: Draw the walls first." : "Next is off: tick 'Walls match my plan'.";
+    if (S.step === 3) return "Next is off. Still to tick: " + ticksLeft().join(", ") + ".";
     if (S.step === 5) return S.img ? "No walls drawn. Results are not meaningful yet." : "Results need a plan picture. Add one in step 1.";
     return "";
+  }
+  // One plain sentence for 'What to do now'.
+  function nowText() {
+    if (preview) {
+      if (!preview.problems.length) return "Look at your drawing below, then tap 'Use this'.";
+      return "Tap 'Retake' for a clearer photo, or 'Use it anyway'.";
+    }
+    if (chakraScreen()) return "Choose where North is, then tap 'Next: rooms'.";
+    if (S.step === 1) {
+      if (!$("replace-choice").hidden) return "Choose what to keep, then tap 'Continue'.";
+      if (!$("big-choice").hidden) return "Choose how to keep this large picture, then tap 'Continue'.";
+      if (!$("remove-choice").hidden) return "Choose what to remove, then tap 'Remove' or 'Cancel'.";
+      return S.img || S.walls.length ? "Your drawing is in. Tap 'Next: walls'." : "Tap one of the buttons below to add your house drawing.";
+    }
+    if (S.step === 2) {
+      if (outlinePts) return "Tap each corner of the outer wall, then 'Close the outline'.";
+      if (S.scaleMode) return "Tap two corners of one wall, type its length, then tap 'Set scale'.";
+      if (!S.walls.length) return "Draw each wall: slide your finger from one end to the other.";
+      return S.wallsOk ? "The walls are confirmed. Tap 'Next: set North'." : "Fix any wrong dashed lines, then tick 'Walls match my plan'.";
+    }
+    if (S.step === 3) {
+      if (!ticksLeft().length) return "All is ticked. Tap 'Next: balcony'.";
+      if (S.sub === "3a" && roomsBlocked()) {
+        if (roomGate().small && !S.smallOk) return "Check the outer wall (Back), or tick 'Yes, continue anyway'.";
+        return "A wall has a gap (red dot). Close it (Back), or tick 'These open walls are intended'.";
+      }
+      if (S.sub === "3a" && !$("nested-choice").hidden && !S.roomsOk) return "Inner loop: tap 'Separate room' or 'Hole', then tick 'All rooms confirmed'.";
+      if (S.sub === "3a") return S.roomsOk ? "Now open the 'Bathrooms' tab below." : "Tap a numbered room, pick its type, then tick 'All rooms confirmed'.";
+      if (S.sub === "3b") return S.bathsOk ? "Now open the 'Stairs' tab below." : "Tap each bathroom and mark it, then tick 'Bathrooms confirmed'.";
+      return S.stairsOk ? "Now open the tab that is not yet ticked." : "Drag over any stairs or lift, then tick 'Stairs confirmed'.";
+    }
+    if (S.step === 4) return S.outdoor.length ? "Check the drawn areas, then tap 'Next: result'." : "Drag over each balcony or verandah. If there is none, tap 'Skip'.";
+    return S.done[5] ? "All done. Your result is below." : "Tick 'Centre is right', then tap 'Finish'. The charts are below.";
   }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
@@ -992,7 +1039,7 @@
     S.done[S.step] = true;
     if (S.step < 5) S.step += 1;
     save(); refresh();
-    if (S.step === 5 && S.done[5] && S.img) $("results-ok").textContent = "Results confirmed.";
+    if (S.step === 5 && S.done[5] && S.img) { $("results-ok").textContent = "Results confirmed."; $("now-text").textContent = nowText(); }
   }
   function gotoStep(n) {
     if (n === S.step && !S.look) return;
@@ -1000,6 +1047,7 @@
   }
   function showChakraScreen() { S.step = 3; S.look = true; save(); refresh(); }
   function goBack() {
+    if (preview) { closePreview(); refresh(); return; }
     if (chakraScreen()) { S.look = false; S.step = 2; }
     else if (S.step > 1) { S.step -= 1; }
     save(); refresh();
@@ -1025,6 +1073,9 @@
     if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#4b3bb0", 171, true); drawElementRing(svg, g, A.c, S.rot.c16); }
     if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#a04d00", 141, false);
     if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
+    const names = document.createElementNS(NS, "g"); names.setAttribute("data-testid", "zone-names"); names.setAttribute("pointer-events", "none");
+    g.querySelectorAll("text[data-zone]").forEach(t => names.appendChild(t));
+    $("plan").appendChild(names);
     drawCentre(A.c);
   }
   // Centre marker on the top layer: small dot, large hit area, drag it to move the centre.
@@ -1065,6 +1116,7 @@
       t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
       t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", fill ? "12" : "10"); t.setAttribute("font-weight", "700"); t.setAttribute("fill", col);
       t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "3"); t.setAttribute("paint-order", "stroke");
+      t.setAttribute("data-zone", "");
       t.textContent = z.name; g.appendChild(t);
     });
   }
@@ -1266,9 +1318,9 @@
   function refresh() {
     refreshView(); save();
     // a new screen starts at the top of its panel
-    const screen = S.step + "/" + S.sub + "/" + chakraScreen();
+    const screen = [S.step, S.sub, chakraScreen(), S.scaleMode, !!outlinePts, !!preview, $("app").classList.contains("asking")].join("/");
     if (screen !== shownScreen) { shownScreen = screen; $("sheet-body").scrollTop = 0; }
-    moreCue();
+    fitPane();
   }
   function refreshView() {
     // the "done" marks must agree with the ticks before the dots and results are drawn (SUM-01)
@@ -1288,14 +1340,16 @@
     // dots: done = green, current = blue, locked = grey (reachable by tapping a done or current dot)
     $$(".dot").forEach(b => {
       const n = +b.dataset.step;
-      b.className = "dot " + (n === S.step ? "current" : S.done[n] ? "done" : "locked");
+      b.className = "dot " + (n === S.step && !look ? "current" : S.done[n] ? "done" : "locked");
       b.disabled = !(n <= S.step || S.done[n - 1]);
+      if (n === S.step && !look) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
     });
-    $("step-name").textContent = look ? "Your chakra" : TITLES[S.step];
-    $$(".step").forEach(p => { p.hidden = p.dataset.for !== (look ? "look" : String(S.step)); });
+    // North counts as done once the walls are confirmed and the user has moved on to the rooms
+    const northDone = !look && S.done[2] && (S.step >= 3 || S.done[3]);
     $("look-dot").disabled = !S.done[2];
-    $("look-dot").classList.toggle("on", look);
-    if (look) $$(".dot.current").forEach(b => { b.className = "dot locked"; });
+    $("look-dot").className = "dot-look " + (look ? "current on" : northDone ? "done" : "locked");
+    $("step-name").textContent = look ? NORTH_TITLE : TITLES[S.step];
+    $$(".step").forEach(p => { p.hidden = p.dataset.for !== (look ? "look" : String(S.step)); });
     $("app").classList.toggle("look", look);
     $("app").classList.toggle("start", S.step === 1 && !S.img && !S.walls.length);
     $("chakra-tools").hidden = !(look || S.step === 5);
@@ -1308,7 +1362,22 @@
     $("photo-row").hidden = !S.img || S.step === 1;
     const hasPlan = !!S.img || S.walls.length > 0;
     $("app").classList.toggle("hasplan", S.step === 1 && hasPlan);
-    $("start-text").textContent = hasPlan ? "Your plan is added. Press Confirm below. To change it:" : "Add the house plan.";
+    $("start-text").textContent = hasPlan ? "Your plan is added. To change it, choose again:" : "";
+    $("start-text").hidden = !hasPlan;
+    // leaving step 1 drops a file that was chosen but not used
+    if (preview && S.step !== 1) closePreview();
+    $("app").classList.toggle("previewing", !!preview);
+    // a question on step 1 takes the whole screen, so it cannot be missed
+    $("app").classList.toggle("asking", !preview && S.step === 1 && ["replace-choice", "big-choice", "remove-choice"].some(id => !$(id).hidden));
+    $("app").classList.toggle("results", S.step === 5);
+    $("app").classList.toggle("outlining", !!outlinePts);
+    $("app").classList.toggle("scaling", !!S.scaleMode);
+    $("app").classList.toggle("blocked-rooms", S.step === 3 && roomsBlocked());
+    $("sample-btn").hidden = hasPlan;
+    $("sample-note").hidden = !(S.sample && hasPlan);
+    $("sample-tag").hidden = !(S.sample && hasPlan);
+    $("app").classList.toggle("on-step1", S.step === 1);
+    $("start-over").hidden = !hasPlan && !preview && !history.length;
     $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
     // step 1 controls
@@ -1324,10 +1393,11 @@
     $$(".sub").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === S.sub)));
     $$(".sub-panel").forEach(p => { p.hidden = p.dataset.subPanel !== S.sub; });
     // footer
-    $("back").disabled = S.step === 1;
-    $("confirm").disabled = !look && !canConfirm();
+    $("back").disabled = S.step === 1 && !preview;
+    $("confirm").disabled = !!preview || (!look && !canConfirm());
     $("confirm-why").textContent = confirmWhy();
-    $("confirm").textContent = look ? "Next: rooms" : S.step === 5 ? "Done" : S.step === 2 ? "Confirm walls" : "Confirm";
+    const NEXT = { 1: "Next: walls", 2: "Next: set North", 3: "Next: balcony", 4: "Next: result", 5: "Finish" };
+    $("confirm").textContent = look ? "Next: rooms" : NEXT[S.step];
     $("undo2").disabled = !history.length;
     // where Undo is offered, say how long it lasts; after a reload it is gone and the user is told (F3)
     $("undo-note").textContent = history.length ? "Undo works until you reload this page."
@@ -1364,33 +1434,203 @@
     $("chakra").innerHTML = ""; $("charts").innerHTML = ""; $("common").hidden = true;
     if (A) drawChakras(A);
     if (A && S.step === 5) { drawCommon(A); drawCharts(A); }
+    $("now-text").textContent = nowText();
   }
 
   // ---------- 'More below': shown while part of the panel is out of sight ----------
   let shownScreen = "";
+  // The controls named in 'What to do now' on this screen.
+  function actionNow() {
+    if (preview) return ["#choose-again", "#use-this"];
+    if (chakraScreen()) return ["#north", ".turns"];
+    if (S.step === 1) return !$("replace-choice").hidden ? ["#replace-choice"] : !$("big-choice").hidden ? ["#big-choice"] : !$("remove-choice").hidden ? ["#remove-choice"] : [];
+    if (S.step === 2) return outlinePts ? ["#outline-box"] : S.scaleMode ? ["#scale-box"] : [".step[data-for='2'] .chips", "#walls-ok"];
+    if (S.step === 3) {
+      if (!ticksLeft().length) return [];
+      if (S.sub === "3a") return roomsBlocked() ? ["#open-block"] : ["#room-types", "#rooms-ok", "#nested-choice"];
+      return S.sub === "3b" ? ["#bath-on", "#bath-mode", "#baths-ok"] : ["#stairs-ok"];
+    }
+    if (S.step === 4) return S.outdoor.length ? [] : ["#skip4"];
+    return ["#centre-ok"];
+  }
+  const roomsBlocked = () => { const g = roomGate(); return g.n > 0 && g.blocked; };
+  // The plan is made shorter when needed, so those controls are seen without scrolling.
+  function fitPane() {
+    const pane = $("plan-pane"), body = $("sheet-body");
+    pane.style.height = pane.style.minHeight = "";
+    moreCue();
+    if (!pane.offsetHeight) return;
+    const top = body.getBoundingClientRect().top - body.scrollTop;
+    let need = 0;
+    actionNow().forEach(sel => {
+      const el = document.querySelector(sel);
+      if (!el || !el.getClientRects().length) return;
+      // a tick box is measured with its whole row
+      need = Math.max(need, (el.closest("label") || el).getBoundingClientRect().bottom - top + 4);
+    });
+    // more than once: the row with 'More below' can appear once the plan is shorter
+    for (let i = 0; i < 3; i++) {
+      const short = Math.ceil(need - body.clientHeight);
+      if (short <= 0) break;
+      pane.style.minHeight = "0";
+      pane.style.height = Math.max(110, pane.offsetHeight - short) + "px";
+      moreCue();
+    }
+  }
   function moreCue() {
-    const b = $("sheet-body");
-    $("more").classList.toggle("off", b.scrollHeight - b.scrollTop - b.clientHeight < 12);
+    const b = $("sheet-body"), bar = $("panelbar");
+    // the row is kept while the panel overflows, so scrolling never moves what is under the finger
+    const overflows = b.scrollHeight - (b.clientHeight + bar.offsetHeight) >= 12;
+    bar.hidden = !overflows;
+    $("more").classList.toggle("off", !overflows || b.scrollHeight - b.scrollTop - b.clientHeight < 12);
   }
   $("sheet-body").addEventListener("scroll", moreCue);
-  window.addEventListener("resize", moreCue);
+  window.addEventListener("resize", fitPane);
   $("charts-sheet").addEventListener("toggle", moreCue);
   $("more").addEventListener("click", () => { const b = $("sheet-body"); b.scrollBy(0, b.clientHeight * 0.8); });
   $("grow").addEventListener("click", () => {
     const big = $("app").classList.toggle("panel-big");
-    $("grow").textContent = big ? "\u25BD Bigger plan" : "\u25B3 Bigger panel";
-    moreCue();
+    $("grow").textContent = big ? "Bigger plan" : "Bigger panel";
+    fitPane();
   });
 
   // ---------- wiring ----------
+  // ---------- preview: the chosen file is shown first; nothing changes until 'Use this' ----------
+  let preview = null, previewNo = 0;
+  const NOT_A_DRAWING = "This file is not a photo, picture or PDF. Please choose Option 1, 2 or 3 again.";
+  const EMPTY_FILE = "This file is empty. Please choose another file, or take a new photo.";
+  const BAD_PICTURE = "This picture could not be opened. Take a new photo, or save it as JPG or PNG and try again.";
+  const BAD_PDF = "Could not read this file: it is not a PDF that opens. Please choose another file, or take a new photo.";
+  // PDF or picture is judged from the file itself, so a PDF chosen under 'image' still works.
+  const isPdf = f => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+  const isPicture = f => /^image\//.test(f.type || "") || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name || "");
+  function closePreview() {
+    preview = null; previewNo++;
+    $("preview").hidden = true; $("preview-img").removeAttribute("src");
+  }
+  // A smaller copy of the picture, for showing it and for checking how clear it is.
+  function copyAt(src, w, h, long) {
+    const k = Math.min(1, long / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  // What is wrong with a photo, checked on this phone only (quality.js). The drawing reader is not changed.
+  function photoProblems(c) {
+    const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const mask = SUMV_DETECT.localMask(data, c.width, c.height, SUMV_DETECT.DEFAULTS);
+    return SUMV_QUALITY.check(data, c.width, c.height, mask);
+  }
+  // Page 1 of a PDF, for the preview only; the plan itself is read later by intake().
+  async function pdfPreview(file) {
+    if (!pdfLib) pdfLib = await import("./vendor/pdf.min.mjs");
+    pdfLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.mjs";
+    const doc = await pdfLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const page = await doc.getPage(1), v = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 800 / (Math.max(v.width, v.height) || 800) });
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return { canvas: c, pages: doc.numPages };
+  }
+  // A mistake is shown in red, with what to do.
+  function fileError(text) {
+    $("intake-msg").textContent = text;
+    $("intake-msg").classList.add("is-error");
+    refresh();
+    $("intake-msg").scrollIntoView({ block: "nearest" });
+  }
+  async function choose(file, from) {
+    closePreview();
+    const mine = previewNo;
+    $("intake-msg").classList.remove("is-error");
+    $("replace-choice").hidden = true; pendingReplace = null; $("big-choice").hidden = true; pendingBig = null;
+    if (file.size > MAX_FILE_BYTES) { fileError("That file is over 25 MB. Please choose a smaller photo or PDF."); return; }
+    if (!file.size) { fileError(EMPTY_FILE); return; }
+    const pdf = isPdf(file);
+    if (!pdf && !isPicture(file)) { fileError(NOT_A_DRAWING); return; }
+    $("intake-msg").textContent = "Opening your file...";
+    let shown, problems = [], pages = 1;
+    try {
+      if (pdf) { const p = await pdfPreview(file); shown = p.canvas; pages = p.pages; }
+      else {
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+        shown = copyAt(bmp, bmp.width, bmp.height, 800);
+        problems = photoProblems(shown);
+      }
+    } catch (err) { if (mine === previewNo) fileError(pdf ? BAD_PDF : BAD_PICTURE); return; }
+    // a newer file was chosen meanwhile
+    if (mine !== previewNo) return;
+    // a PDF chosen under another button is read as a PDF
+    if (pdf && file.type !== "application/pdf") file = new File([file], file.name, { type: "application/pdf" });
+    preview = { file, from, problems };
+    // the preview lives on step 1, so the screen is there while it is shown
+    S.step = 1; S.look = false;
+    $("intake-msg").textContent = "";
+    $("preview-img").src = shown.toDataURL("image/jpeg", 0.85);
+    $("preview-name").textContent = file.name + (pages > 1 ? " (page 1 of " + pages + "; you can change the page after 'Use this')" : "");
+    $("quality").hidden = !problems.length;
+    $("quality-list").innerHTML = "";
+    problems.forEach(k => { const li = document.createElement("li"); li.textContent = SUMV_QUALITY.PROBLEMS[k]; $("quality-list").appendChild(li); });
+    $("choose-again").textContent = problems.length ? "Retake" : "Choose another";
+    $("use-this").textContent = problems.length ? "Use it anyway" : "Use this";
+    $("choose-again").classList.toggle("primary", problems.length > 0);
+    $("use-this").classList.toggle("primary", !problems.length);
+    $("preview").hidden = false;
+    refresh();
+    $("sheet-body").scrollTop = 0;
+  }
   // Clear the input after reading, so choosing the same photo again still fires 'change'.
   // Three inputs: 'Take a photo' (camera), 'Upload PDF' and 'Upload image'. All read the same way.
   // A camera photo then offers to be straightened.
   ["photo", "pdf", "file"].forEach(id => $(id).addEventListener("change", e => {
     const f = e.target.files[0];
     e.target.value = "";               // so choosing the same file again still fires 'change'
-    if (f) { wantStraight = id === "photo"; intake(f); }
+    if (f) choose(f, id);
   }));
+  // The three options also work from a keyboard.
+  $$("label.btn.big").forEach(l => l.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(l.htmlFor).click(); }
+  }));
+  // Retake / Choose another: the same camera or file list opens again.
+  $("choose-again").addEventListener("click", () => {
+    const from = preview && preview.from;
+    closePreview(); refresh();
+    if (from) $(from).click();
+  });
+  // What the user can have made: while this equals what the sample gave, there is nothing of theirs to lose.
+  const workSig = () => JSON.stringify([S.walls.map(w => [w.a.x, w.a.y, w.b.x, w.b.y]), S.rooms, S.holes, S.stairs, S.outdoor].map(v => v || null));
+  const untouchedSample = () => S.sample && !!S.img && workSig() === S.sampleSig;
+  // Remove the practice drawing and everything made on it, so the user's own drawing starts clean.
+  async function dropSample() {
+    try { await idbDelete(); } catch (e) { /* the next picture overwrites it */ }
+    S = blank(); history = []; outlinePts = null; reloadedUndo = false;
+    $("intake-msg").textContent = "";
+    save();
+  }
+  $("use-this").addEventListener("click", async () => {
+    if (!preview) return;
+    const { file, from } = preview;
+    closePreview();
+    if (untouchedSample()) await dropSample();
+    wantStraight = from === "photo";
+    await intake(file);
+    refresh();
+  });
+  $("sample-btn").addEventListener("click", async () => {
+    closePreview();
+    wantStraight = false;
+    $("intake-msg").classList.remove("is-error");
+    await setImage(SUMV_SAMPLE.draw(document), "Sample drawing", undefined, undefined, { sample: true });
+    S.sampleSig = workSig(); save();
+  });
+  $("own-btn").addEventListener("click", async () => {
+    if (!confirm("Remove the sample drawing and add your own drawing?")) return;
+    // the button says what happens; anything made on the practice drawing goes with it
+    closePreview();
+    await dropSample();
+    refresh();
+  });
   $("pdf-page").addEventListener("change", async e => {
     if (!lastFile) return;
     const page = +e.target.value;
@@ -1410,11 +1650,11 @@
       $("intake-msg").textContent = "This page could not be shown. Choose another page, or a different file.";
     }
   }
-  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
-  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
-  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
+  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; refresh(); });
+  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; refresh(); });
+  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; refresh(); });
   $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
-  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; wantStraight = false; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
+  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; wantStraight = false; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; refresh(); });
   $("replace-ok").addEventListener("click", async () => {
     const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
     if (!f) return;
@@ -1422,29 +1662,28 @@
     if (f.page) { await showPage(f.page, keep); return; }             // a PDF page chosen earlier
     lastFile = f; $("intake-msg").textContent = "Reading the plan...";
     try { const canvas = await toCanvas(f); await setImage(canvas, f.name, undefined, undefined, { keepWalls: keep }); }
-    catch (err) { $("intake-msg").textContent = "Could not read this file: " + (err.message || "the file could not be read."); }
+    catch (err) { $("intake-msg").textContent = "Could not read this file: " + (err.message || "the file could not be read.") + TRY_AGAIN; }
   });
   $("rm-ok").addEventListener("click", () => {
     const keep = document.querySelector('input[name="rm"]:checked').value === "keep";
     $("remove-choice").hidden = true; removeImage(keep);
   });
-  $("menu-btn").addEventListener("click", () => { $("menu").hidden = !$("menu").hidden; });
-  document.addEventListener("pointerdown", e => { if (!e.target.closest("#menu, #menu-btn")) $("menu").hidden = true; });
   $("start-over").addEventListener("click", () => {
-    $("menu").hidden = true;
     const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.text);   // includes the what-counts choices (F1)
-    const ask = "Start over? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
+    const ask = "Start again? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
     if (!confirm(ask)) return;
+    closePreview();
+    $("intake-msg").classList.remove("is-error");
     mark();                                                      // so Undo can bring everything back (A7 3)
     (async () => {
       let deleted = true;
       try { await idbDelete(); if (await idbGet() !== null) deleted = false; } catch (e) { deleted = false; }
       const hist = history;
-      S = blank(); outlinePts = null; $("menu").hidden = true; history = hist;
+      S = blank(); outlinePts = null; history = hist;
       if (!deleted) { S.imgNote = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; }
       save(); refresh();
       // the message lists what was removed, the same list as the question (F1)
-      sayAfterSave($("intake-msg"), "Started over. " + (gone.length ? "Removed: " + gone.join(", ") + "." : "Nothing you drew was removed.") + " Undo brings it back.");
+      sayAfterSave($("intake-msg"), "Started again. " + (gone.length ? "Removed: " + gone.join(", ") + "." : "Nothing you drew was removed.") + " Undo brings it back.");
     })();
   });
   $$(".dot").forEach(b => b.addEventListener("click", () => gotoStep(+b.dataset.step)));

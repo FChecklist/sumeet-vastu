@@ -1,7 +1,7 @@
 // Project SUMV, version 0.3.0. Change ID: SUMV-0.3.0-journey. Date 2026-12-24.
 // Purpose: the whole user journey through the real buttons, from adding a plan to the results and Start over,
 // at both phone sizes. No saved state is injected: every step is done the way a user does it.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const fix = f => path.join(__dirname, "fixtures", f);
@@ -21,10 +21,11 @@ async function tap(page, x, y) {
   const b = await page.locator("#plan").boundingBox();
   await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
 }
+// Storage is cleared from a page with no app script, so a picture still loading cannot save the old work back.
 async function start(page) {
-  await page.goto(URL);
+  await page.goto(URL.replace("index.html", "404.html"));
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto(URL);
 }
 const atStep = (page, name) => expect(page.locator("#step-name")).toHaveText(name);
 // A drawn item keeps its size and moves with the finger.
@@ -51,7 +52,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
 
       // step 2: scale from one wall, then confirm the walls
-      await atStep(page, "2 Trace walls");
+      await atStep(page, "Step 2: Confirm the walls");
       await page.locator("#set-scale").click();
       await tap(page, 0.2, 0.2);
       await tap(page, 0.6, 0.2);
@@ -62,7 +63,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
 
       // chakra screen: both chakras on, photo hidden, North picked and turned
-      await atStep(page, "Your chakra");
+      await atStep(page, "Step 3: Set North");
       await expect(page.locator("#chk16")).toBeChecked();
       await expect(page.locator("#chk12")).toBeChecked();
       await expect(page.getByTestId("map-image")).toHaveAttribute("display", "none");
@@ -79,7 +80,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
 
       // step 3: a room type, a bathroom, a stair that is then moved
-      await atStep(page, "3 Rooms, bathrooms, stairs");
+      await atStep(page, "Step 4: Confirm the rooms");
       const room = page.locator('[data-testid="room-label"]').first();
       await room.click({ force: true });
       await tick(page, 'input[name="rt"][value="Bedroom"]');
@@ -101,7 +102,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
 
       // step 4: a verandah that is then moved
-      await atStep(page, "4 Balcony and verandah");
+      await atStep(page, "Step 5: Add balcony");
       await drag(page, 0.03, 0.5, 0.18, 0.65);
       const area = (await saved(page)).outdoor[0];
       await drag(page, 0.1, 0.57, 0.2, 0.67);
@@ -112,7 +113,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#confirm").click();
 
       // step 5: centre, both chakras, bar charts, common area, rotation
-      await atStep(page, "5 Chakras and results");
+      await atStep(page, "Step 6: See the result");
       await tick(page, "#centre-ok");
       await untick(page, "#chk12");
       await tick(page, "#chkCommon");
@@ -137,7 +138,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 
       // the work survives a reload
       await page.reload();
-      await atStep(page, "5 Chakras and results");
+      await atStep(page, "Step 6: See the result");
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await expect(page.locator("#charts .bar-chart")).toHaveCount(2);
 
@@ -155,14 +156,13 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await tick(page, "#rooms-ok");
       await page.locator("#confirm").click();
       await page.locator("#confirm").click();
-      await atStep(page, "5 Chakras and results");
+      await atStep(page, "Step 6: See the result");
 
       // start over
       page.on("dialog", d => d.accept());
-      await page.locator("#menu-btn").click();
       await page.locator("#start-over").click();
-      await expect(page.locator("#intake-msg")).toContainText("Started over.");
-      await atStep(page, "1 Add plan");
+      await expect(page.locator("#intake-msg")).toContainText("Started again.");
+      await atStep(page, "Step 1: Upload the drawing");
       await expect(page.getByTestId("map-image")).toHaveCount(0);
       expect(errors).toEqual([]);
     });

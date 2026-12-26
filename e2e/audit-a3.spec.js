@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser tests for audit A3: the nested-loop answer (M3 and the radio),
 // a layer turn keeps the centre (minor), and a pending slider save is flushed when the page is left (minor).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
@@ -69,10 +69,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
         localStorage.setItem("sumv.state.v020", JSON.stringify({ step: 2, done: { 1: true }, walls, rot: { map: 0, c16: 30, c12: 30 }, show: { c16: false, c12: false } }));
       });
       await page.reload();
-      await expect(page.locator("#step-name")).toHaveText("2 Trace walls");
+      await expect(page.locator("#step-name")).toHaveText("Step 2: Confirm the walls");
       await page.locator("#walls-ok").check({ force: true });
       await page.locator("#confirm").click();
-      await expect(page.locator("#step-name")).toHaveText("Your chakra");
+      await expect(page.locator("#step-name")).toHaveText("Step 3: Set North");
       await expect(page.locator("#chk16")).toBeChecked();
       await expect(page.locator("#chk12")).toBeChecked();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).rot)).toEqual({ map: 330, c16: 0, c12: 0 });

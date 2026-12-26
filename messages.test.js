@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
 const md = read("docs/MESSAGES.md");
-const code = read("app.js") + read("index.html");
+const code = read("app.js") + read("index.html") + read("quality.js");
 
 // Messages in the document: the first column of each table row, text inside double quotes.
 function docMessages() {

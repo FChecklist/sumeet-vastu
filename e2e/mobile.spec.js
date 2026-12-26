@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Playwright mobile tests for the one-screen flow.
 // Sizes: 360x740 and 390x844. Run: npm run e2e. Uses a local build via SUMV_URL.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
@@ -85,9 +85,9 @@ for (const [w, h] of SIZES) {
       await page.locator("#walls-ok").check({ force: true });
       await expect(page.locator("#confirm")).toBeEnabled();
       await page.locator("#confirm").click();
-      await expect(page.locator("#step-name")).toHaveText("Your chakra");
+      await expect(page.locator("#step-name")).toHaveText("Step 3: Set North");
       await page.locator("#confirm").click();
-      await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
+      await expect(page.locator("#step-name")).toHaveText("Step 4: Confirm the rooms");
     });
 
     test("room type radio, bathroom checkbox, stairs rectangle, balcony skip", async ({ page }) => {
@@ -123,9 +123,9 @@ for (const [w, h] of SIZES) {
       await page.locator('.sub[data-sub="3c"]').click();
       await page.locator("#stairs-ok").check({ force: true });
       await page.locator("#confirm").click();
-      await expect(page.locator("#step-name")).toHaveText("4 Balcony and verandah");
+      await expect(page.locator("#step-name")).toHaveText("Step 5: Add balcony");
       await page.locator("#skip4").click();
-      await expect(page.locator("#step-name")).toHaveText("5 Chakras and results");
+      await expect(page.locator("#step-name")).toHaveText("Step 6: See the result");
     });
 
     test("outdoor types: counted checkboxes default off for verandah, centre confirm, live counted line", async ({ page }) => {
@@ -246,16 +246,16 @@ for (const [w, h] of SIZES) {
       await page.goto(URL);
       expect(await page.locator("#file").getAttribute("capture")).toBeNull();
       expect(await page.locator("#photo").getAttribute("capture")).toBe("environment");
-      await expect(page.locator('label[for="file"]')).toContainText("Upload image");
-      await expect(page.locator('label[for="pdf"]')).toContainText("Upload PDF");
-      await expect(page.locator('label[for="photo"]')).toContainText("Take a photo");
+      await expect(page.locator('label[for="file"]')).toContainText("Option 3 - Upload an image of the drawing");
+      await expect(page.locator('label[for="pdf"]')).toContainText("Option 2 - Upload a PDF of the drawing");
+      await expect(page.locator('label[for="photo"]')).toContainText("Option 1 - Take a photo of the drawing");
     });
 
     test("refresh restores progress (step and walls)", async ({ page }) => {
       await openWithPlan(page);
       await confirmTo(page, 3);
       await page.reload();
-      await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
+      await expect(page.locator("#step-name")).toHaveText("Step 4: Confirm the rooms");
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
     });
 

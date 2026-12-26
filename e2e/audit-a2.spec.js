@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser tests for audit A2 items: centre after a map turn (M4), open walls (M2),
 // the visit-only notice (minor), and square feet in the bar summaries once the scale is set (minor).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

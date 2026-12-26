@@ -7,10 +7,10 @@ const out = path.join(root, "dist");
 const args = process.argv.slice(2);
 if (args.some(a => a !== "--production")) { console.error("Unknown argument: " + args.join(" ")); process.exit(1); }
 const channel = args.length ? "production" : "preview";
-// The app assets (19 files, plus version.json) (the app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
+// The app assets (21 files, plus version.json) (the app files, the vendored pdf.js pair, 404.html and _headers); version.json is written too.
 const ASSETS = [
   "index.html", "styles.css", "app.js", "detect.js", "rooms.js", "zonearea.js", "invalidate.js", "area.js", "core.js", "geometry.js", "zones.js",
-  "north.js", "snap.js", "straighten.js",
+  "north.js", "snap.js", "straighten.js", "quality.js", "sample.js",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "404.html", "_headers", "_redirects"
 ];
 fs.rmSync(out, { recursive: true, force: true });
