@@ -1,8 +1,7 @@
 /* Project SUMV, version 0.4.0. Change ID: CHG-SUMV-20261226-001. Date 2026-12-26.
    Purpose: tell the user that a photo of a drawing is too dark, blurry, faint or tilted BEFORE it is used.
    Runs on the phone only, on the pixels already loaded; nothing is sent anywhere. Own code, no library.
-   It only warns: the user can always choose 'Use it anyway', and the drawing reader is not changed.
-   A photo taken at a slant (not turned, but seen from the side) is not detected here. */
+   It only warns: the user can always choose 'Use it anyway', and the drawing reader is not changed. */
 (function (root) {
   // The smallest value that share p (0 to 1) of a 256-step histogram is at or below.
   function percentile(hist, total, p) {

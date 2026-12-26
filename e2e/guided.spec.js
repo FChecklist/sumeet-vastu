@@ -133,10 +133,10 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
       await expect(page.locator("#replace-choice")).toBeHidden();
       await expect(page.locator("#sample-note")).toBeHidden();
       expect((await saved(page)).sample).toBe(false);
-      // and 'Use my own drawing' clears the sample
+    });
+
+    test("'Use my own drawing' clears the sample", async ({ page }) => {
       await fresh(page);
-      await page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase("sumv"); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
-      await page.reload();
       await page.locator("#sample-btn").click();
       await expect(page.locator("#sample-note")).toBeVisible();
       page.once("dialog", d => d.accept());

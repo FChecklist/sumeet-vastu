@@ -2,7 +2,7 @@
 - Guided phone screen (CHG-SUMV-20261226-001). Six numbered steps are always listed (Upload, Walls, North, Rooms, Balcony, Result), with 'What to do now' in one sentence, and Back, Undo and Next. Done steps are ticked and can be tapped. A Next button that is off says why.
 - Step 1: 'Option 1 - Take a photo of the drawing', 'Option 2 - Upload a PDF of the drawing', 'Option 3 - Upload an image of the drawing', each with an icon and a one-line hint.
 - A chosen file is shown first: 'Use this' or 'Choose another'. Wrong, empty or unopenable files are explained in plain words.
-- 'Photo not clear. Please retake.' for blurry, very dark, very faint or strongly turned pictures, checked on the phone only; 'Retake' or 'Use it anyway'. A photo taken from a slant is not detected.
+- 'Photo not clear. Please retake.' for blurry, very dark, very faint or strongly turned pictures, checked on the phone only; 'Retake' or 'Use it anyway'.
 - 'Try with a sample drawing': a practice drawing made in code, labelled as a sample.
 - 'Start again' is a button (with a confirm) in place of the menu. One colour palette, system font, buttons at least 56 px.
 - The mark under the upload buttons is removed (owner order, replacing the earlier order to keep it).
