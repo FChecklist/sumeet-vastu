@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser tests for audit B4 MJ-B4-1 and the confirm reason (m-B4-6).
 // Each fails on 0.2.7. Runs against the built dist/ (playwright.config.js).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

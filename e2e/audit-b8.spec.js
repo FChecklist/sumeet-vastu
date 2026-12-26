@@ -2,7 +2,7 @@
 // control test: every radio, checkbox and select in the page is set in each selection state (nothing, stair, area,
 // room) in the view it belongs to. After each change the displayed value must equal the saved value, and the message
 // must name the item that actually changed. Run at 360x740 and 390x844: npx playwright test e2e/audit-b8.spec.js
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const A = require("../area.js");                       // the zone-area rules the app uses (what-counts defaults, names)
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
@@ -15,7 +15,7 @@ const WALLS = [[40, 40, 360, 40], [360, 40, 360, 260], [360, 260, 40, 260], [40,
 // a stair inside the room (a stair outside the walls is not a zone face, so the counted line never names it)
 const STAIR0 = { x0: 100, y0: 100, x1: 140, y1: 140, kind: "Stairs", dir: "up", spiral: false };
 const AREA0 = { x0: 280, y0: 280, x1: 360, y1: 340, type: "Verandah", covered: false };
-// tap points as fractions of the plan box (the plan is 400 x 400 plan units)
+// tap points as fractions of the drawing square (the plan is 400 x 400 plan units)
 const TAP = { stair: [0.3, 0.3], area: [0.8, 0.775], room: [0.5, 0.375], empty: [0.5, 0.9] };
 const base = over => Object.assign({
   img: null, walls: WALLS, wallsOk: true, roomsOk: true, bathsOk: true, stairsOk: true, outdoorOk: true,
@@ -41,7 +41,9 @@ async function openState(page, st, picture = false) {
 const saved = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
 async function tapPlan(page, [fx, fy]) {
   const box = await page.locator("#plan").boundingBox();
-  await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+  // the drawing is a square in the middle of the plan box, whatever the box's shape
+  const side = Math.min(box.width, box.height);
+  await page.mouse.click(box.x + (box.width - side) / 2 + side * fx, box.y + (box.height - side) / 2 + side * fy);
 }
 async function dragOnPlan(page, x0, y0, x1, y1) {
   const box = await page.locator("#plan").boundingBox();
@@ -345,11 +347,11 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await expect(page.locator("#struct-target")).toContainText("No area selected");
     });
 
-    test("m-B8-2: a change that resets a confirmed step says 'Confirm step 3 again.'", async ({ page }) => {
+    test("m-B8-2: a change that resets a confirmed step says 'Confirm step 4 again.'", async ({ page }) => {
       await openState(page, base({ step: 3, sub: "3c" }));
       await tapPlan(page, TAP.stair);
       await page.locator('input[name="sk"][value="Lift"]').check({ force: true });
-      await expect(page.locator("#struct-msg")).toContainText("Confirm step 3 again.");
+      await expect(page.locator("#struct-msg")).toContainText("Confirm step 4 again.");
       expect((await saved(page)).stairsOk).toBe(false);
     });
 
@@ -367,9 +369,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await openState(page, base({ step: 4, leaveOut: Object.assign({}, A.DEFAULT_LEAVE_OUT, { Balcony: false, Stairs: true }) }));
       let question = "";
       page.once("dialog", async d => { question = d.message(); await d.accept(); });
-      await page.locator("#menu-btn").click();
       await page.locator("#start-over").click();
-      await expect(page.locator("#intake-msg")).toContainText("Started over.");
+      await expect(page.locator("#intake-msg")).toContainText("Started again.");
       expect(question).toContain("what counts in the zone area (Balcony counted, Stairs left out)");
       await expect(page.locator("#intake-msg")).toContainText("Removed:");
       expect((await saved(page)).leaveOut).toEqual(A.DEFAULT_LEAVE_OUT);
@@ -393,7 +394,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
       await page.locator("#remove-img").click();
       await page.locator("#rm-ok").click();
-      await expect(page.locator("#intake-msg")).toContainText("Confirm again: steps 1, 2, 3, 4, 5.", { timeout: 15000 });
+      await expect(page.locator("#intake-msg")).toContainText("Confirm again: steps 1, 2, 4, 5, 6.", { timeout: 15000 });
     });
 
     // ---- A8 F3: undo is lost on reload, and the page says so ----

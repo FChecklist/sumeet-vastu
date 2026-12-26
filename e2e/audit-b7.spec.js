@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser tests for audit B7 MJ-B7-1: the stair and area controls apply to the selected
 // area after it is drawn. Each option is set after drawing and the saved value is asserted. Fails on 0.2.10.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

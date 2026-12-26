@@ -19,7 +19,7 @@ for (const [w, h] of [[360, 700], [412, 800]]) {
       await page.reload();
       // without this a real phone reports every inset as 0; the emulation above does not need it, so it is checked here
       expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
-      await expect(page.locator("#step-name")).toHaveText("3 Rooms, bathrooms, stairs");
+      await expect(page.locator("#step-name")).toHaveText("Step 4: Confirm the rooms");
       for (const id of ["#back", "#undo2", "#confirm"]) {
         const b = await page.locator(id).boundingBox();
         expect(b.y + b.height, id).toBeLessThanOrEqual(h - BAR);

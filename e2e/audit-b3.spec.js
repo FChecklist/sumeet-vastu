@@ -1,5 +1,5 @@
 // Project SUMV, version 0.2.14. Browser tests for audit B3 (MJ-B3-1 to MJ-B3-3). Each fails on 0.2.5.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

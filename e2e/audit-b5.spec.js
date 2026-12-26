@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser test for audit B5 MJ-B5-1: a PDF page change asks keep/restart when walls exist.
 // Fails on 0.2.8. Runs against the built dist/ (playwright.config.js).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const PDF2 = path.join(__dirname, "fixtures", "two-page.pdf");

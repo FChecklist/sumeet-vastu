@@ -2,7 +2,7 @@
 // removed items equal the listed items; Undo restores what it cleared, or says it cannot (the picture cannot be
 // restored once it is deleted or replaced). Fails on 0.2.10 (start over and remove everything did not list, and
 // undo did not restore holes, scale, rotation or the confirmations).
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
@@ -66,12 +66,11 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       const before = await saved(page);
       let asked = "";
       page.once("dialog", d => { asked = d.message(); d.accept(); });
-      await page.locator("#menu-btn").click();
       await page.locator("#start-over").click();
       await expect.poll(() => asked).not.toBe("");
       // Start over clears the state after the picture is deleted from IndexedDB, which is asynchronous (slow on CI).
       // Wait for the app's own completion message (it is written only after the save) before reading the state.
-      await expect(page.locator("#intake-msg")).toContainText("Started over.");
+      await expect(page.locator("#intake-msg")).toContainText("Started again.");
       for (const label of ["traced walls", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
         expect(asked, "confirm lists " + label).toContain(label);
       }

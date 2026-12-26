@@ -1,6 +1,6 @@
 // Project SUMV, version 0.3.0. Pictures of the main screens at phone size, for a person to look at.
 // CI uploads the screens/ folder as an artifact.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
@@ -24,7 +24,7 @@ test("screens: start, straighten, walls, chakra, rooms, balcony, results", async
   await shot(page, "04-walls");
   await page.locator("#walls-ok").check({ force: true });
   await page.locator("#confirm").click();
-  await expect(page.locator("#step-name")).toHaveText("Your chakra");
+  await expect(page.locator("#step-name")).toHaveText("Step 3: Set North");
   await shot(page, "05-chakra");
   await page.locator("#show-photo").check({ force: true });
   await shot(page, "06-chakra-with-photo");

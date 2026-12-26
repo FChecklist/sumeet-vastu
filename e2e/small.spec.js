@@ -34,7 +34,7 @@ for (const [name, walls] of Object.entries(PLANS)) {
     // saved by an older version: no 'smallOk' at all
     await open(page, { step: 5, done: { 1: true, 2: true, 3: true, 4: true, 5: false }, wallsOk: true, roomsOk: true,
       bathsOk: true, stairsOk: true, outdoorOk: true, openIntended: true, walls });
-    await expect(page.locator("#step-name")).toHaveText("5 Chakras and results");
+    await expect(page.locator("#step-name")).toHaveText("Step 6: See the result");
     await page.reload();
     const st = await saved(page);
     expect([st.step, st.roomsOk, st.done[3], st.done[4]]).toEqual([5, true, true, true]);

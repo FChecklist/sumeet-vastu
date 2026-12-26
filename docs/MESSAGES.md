@@ -1,4 +1,4 @@
-# Messages after a state change (SUMV 0.2.12)
+# Messages after a state change (SUMV 0.4.0)
 
 Every message the user can see is listed here, in the first column, in double quotes. `messages.test.js` checks that each quoted text appears in the code (app.js, index.html), and that each user message in app.js is listed here.
 
@@ -15,7 +15,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Shrunk to 2000 px (JPEG) before saving." (followed by the sizes) | resolveBig, shrink | picture stored as a shrunk JPEG | yes (via setImage) |
 | "Kept for this visit only. It will not be there after a refresh." | resolveBig, keep | picture kept in memory only | yes (via setImage) |
 | "Walls suggested from the image. Go to step 2 to check them." | setImage | picture, walls | yes: sayAfterSave |
-| "No walls found. Try a clearer image." | setImage | picture | yes: sayAfterSave |
+| "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." | setImage | picture | yes: sayAfterSave |
 | "The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only." | setImage | picture kept in memory | yes: sayAfterSave |
 | "Image removed. Your traced walls are kept." | removeImage (keep walls) | picture deleted from IndexedDB, then this text | yes: sayAfterSave, after the delete is read back |
 | "Image and walls removed." | removeImage (remove everything) | picture deleted, walls and every confirmation reset | yes: sayAfterSave, after the delete is read back |
@@ -42,13 +42,9 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The new picture has a different size or shape, so the walls may not line up. Check them in step 2." | setImage (shape changed by more than 5%) | picture replaced (added to the success text) | yes |
 | "Your traced walls are kept; the new picture is added under them. Check them in step 2." | setImage (keep) | picture added, walls kept | yes: sayAfterSave |
 | "Your earlier walls were replaced by the walls read from the new picture." | setImage (start again or a new PDF page, walls existed) | walls replaced | yes: sayAfterSave |
-| "No walls found. Try a clearer image." | setImage (no walls read) | picture stored | yes: sayAfterSave |
+| "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." | setImage (no walls read) | picture stored | yes: sayAfterSave |
 | "Your earlier walls were removed." | setImage (start again, no walls read) | walls cleared | yes: sayAfterSave |
 | "The picture was shrunk to fit on this phone (the full size was refused)." | setImage (IndexedDB fallback shrink) | picture stored as a shrunk copy | yes: sayAfterSave |
-| "Trace the walls first." | confirmWhy (step 2) | none (explains the disabled Confirm) | - |
-| "Tick 'Walls match my plan' to confirm the walls." | confirmWhy (step 2) | none | - |
-| "Confirm the rooms, bathrooms and stairs first: tick 'All rooms confirmed', 'Bathrooms confirmed' and 'Stairs confirmed'." | confirmWhy (step 3) | none | - |
-| "Add a plan picture, or keep walls, before you confirm this step." | confirmWhy (step 1) | none | - |
 | "Check the room count against your plan." | step 3 (static help) | none | - |
 | "A gap between two junctions may not be detected, and the app does not check this automatically." | step 3 (static help) | none | - |
 | "Keep everything I drew" | replace question (keep choice; the kept list follows in brackets) | none | - |
@@ -69,14 +65,31 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Results need a plan picture. Add one in step 1." | confirmWhy (step 5, no picture) | none (the reason for the disabled Confirm) | yes |
 | "Undone." | undo (the picture did not change) | the drawing is restored from the snapshot | yes |
 | "Undone. The picture cannot be undone: the plan shows the picture as it is now." | undo (the picture differs from the snapshot's) | the drawing is restored; the picture is not | yes |
-| "Start over? This will remove: " (followed by the items, or "nothing you drew", and "You can undo it.") | Start over confirm | none until the user confirms | generated from the table |
+| "Start again? This will remove: " (followed by the items, or "nothing you drew", and "You can undo it.") | Start over confirm | none until the user confirms | generated from the table |
 | "Selection cleared: the next stair will be" (followed by the kind and direction) | controlChanged (a stair control with an area selected) | selection cleared | yes |
 | "Selection cleared: the next area will be" (followed by the type) | controlChanged (an area control with a stair selected) | selection cleared | yes |
 | "The next stair will be" (followed by the kind and direction) | controlChanged (stair control, nothing selected) | none (the next stair's settings) | yes |
 | "The next area will be" (followed by the type) | controlChanged (area control, nothing selected) | none (the next area's settings) | yes |
 | "Confirm again: steps" (followed by the step numbers, and "."; only when a confirmed step was cleared) | removeImage (keep walls) | the confirmed steps are unconfirmed, and the message says which | yes: sayAfterSave |
-| "Started over. " (followed by "Removed: " and the list, or "Nothing you drew was removed.", then "Undo brings it back.") | Start over (after the confirm) | everything cleared, the what-counts choices reset; undo restores them | yes: sayAfterSave |
+| "Started again. " (followed by "Removed: " and the list, or "Nothing you drew was removed.", then "Undo brings it back.") | Start over (after the confirm) | everything cleared, the what-counts choices reset; undo restores them | yes: sayAfterSave |
 | "Changed the selected room: " (followed by the type, or by bathroom on, off, attached or common) | setRoomField (a room is selected) | the selected room is changed | yes |
 | "Undo works until you reload this page." | refresh (undo offered) | none (the note under the confirm text) | - |
 | "Undo was cleared by the reload: changes made before it cannot be undone." | refresh (saved work after a reload, no undo history) | none (the note under the confirm text) | - |
-
+| "Next is off: tap 'Use this' or 'Choose another' first." | confirmWhy (preview) | none until the user acts | - |
+| "Next is off: add your drawing first. Choose Option 1, 2 or 3." | confirmWhy (step 1) | none until the user acts | - |
+| "Next is off: Trace the walls first." | confirmWhy (step 2) | none until the user acts | - |
+| "Next is off: tick 'Walls match my plan'." | confirmWhy (step 2) | none until the user acts | - |
+| "Next is off. Still to tick: " (followed by the missing ticks) | confirmWhy (rooms step) | none until the user acts | - |
+| "Opening your file..." | choose (progress) | none until the user acts | - |
+| "This file is not a photo, picture or PDF. Please choose Option 1, 2 or 3 again." | choose (input rejected) | none until the user acts | - |
+| "This file is empty. Please choose another file, or take a new photo." | choose (input rejected) | none until the user acts | - |
+| "This picture could not be opened. Take a new photo, or save it as JPG or PNG and try again." | preview (input rejected) | none until the user acts | - |
+| "Could not read this file: it is not a PDF that opens. Please choose another file, or take a new photo." | preview (input rejected) | none until the user acts | - |
+| " Please choose another file, or take a new photo." | added after 'Could not read this file' | none until the user acts | - |
+| "Photo not clear. Please retake." | preview warning; 'Retake' or 'Use it anyway' | none until the user acts | - |
+| "It is too dark. Move to a bright place or switch on a light." | preview warning | none until the user acts | - |
+| "The lines are very faint. Use more light and keep your shadow off the paper." | preview warning | none until the user acts | - |
+| "It is blurry. Hold the phone still and tap the screen to focus." | preview warning | none until the user acts | - |
+| "The drawing is turned too much. Hold the phone straight above the paper." | preview warning | none until the user acts | - |
+| "This is a sample drawing." | step panel while the practice drawing is in | none until the user acts | - |
+| "Remove the sample drawing and add your own drawing?" | 'Use my own drawing' confirm | none until the user acts | - |

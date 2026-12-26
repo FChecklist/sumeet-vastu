@@ -1,6 +1,6 @@
 // Project SUMV, version 0.3.0. Making a photo straight when work already exists: it asks, names what goes,
 // keeps the messages, clears the scale, and Undo brings back the work and the old photo.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

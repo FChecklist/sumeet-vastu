@@ -1,6 +1,6 @@
 // Project SUMV, version 0.2.14. Browser tests for audit B6: MJ-B6-1 (open walls with no closed room) and
 // MJ-B6-2 (results on a white sheet). Each fails on 0.2.9.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");

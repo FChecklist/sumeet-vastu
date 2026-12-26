@@ -1,5 +1,5 @@
 // Project SUMV, version 0.2.14. Tests for audit B2 (MJ1 to MJ4). Each one fails before the fix.
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("./helpers");
 const path = require("path");
 const URL = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 const FIX = path.join(__dirname, "fixtures", "plan-inner-walls.png");
