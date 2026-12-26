@@ -164,13 +164,13 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 #app.panel-big:not(.start) #plan-pane { height: 22%; min-height: 120px; }
 #app.start #plan-pane, #app.previewing:not(.start) #plan-pane, #app.previewing #plan-pane { display: none; }
 #app.start #panelbar, #app.start #tools, #app.previewing #tools { display: none; }
-#sheet { position: relative; }
-#sheet-body { padding: 0.5rem 0.8rem 4.5rem; }
+#sheet-body { padding: 0.5rem 0.8rem 1.2rem; }
 .tools { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 #grow { min-height: 56px; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; }
 .photo-row { margin-right: auto; margin-left: 0; min-height: 56px; font-size: 15px; }
-#panelbar { position: relative; display: block; height: 0; border: 0; background: transparent; z-index: 4; }
-#panelbar #more { position: absolute; right: 8px; bottom: 4px; min-height: 56px; padding: 0 1.1rem; border: 2px solid var(--accent); border-radius: 28px; background: #fff; color: var(--accent); white-space: nowrap; }
+/* 'More below' has its own row, so it never lies on top of a choice. The row is there only when the panel overflows. */
+#panelbar { display: flex; justify-content: center; border: 0; border-top: 1px solid var(--line); background: #fff; padding: 2px 0; }
+#panelbar #more { flex: 0 0 auto; min-height: 56px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 28px; background: #fff; color: var(--accent); }
 .btn { min-height: 56px; border: 2px solid var(--line); border-radius: 14px; font-weight: 600; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: 1; background: #e3e8f0; border-color: #e3e8f0; color: var(--lock); }

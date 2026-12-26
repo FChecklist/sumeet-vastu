@@ -1421,8 +1421,11 @@
   // ---------- 'More below': shown while part of the panel is out of sight ----------
   let shownScreen = "";
   function moreCue() {
-    const b = $("sheet-body");
-    $("more").classList.toggle("off", b.scrollHeight - b.scrollTop - b.clientHeight < 12);
+    const b = $("sheet-body"), bar = $("panelbar");
+    // the row is kept while the panel overflows, so scrolling never moves what is under the finger
+    const overflows = b.scrollHeight - (b.clientHeight + bar.offsetHeight) >= 12;
+    bar.hidden = !overflows;
+    $("more").classList.toggle("off", !overflows || b.scrollHeight - b.scrollTop - b.clientHeight < 12);
   }
   $("sheet-body").addEventListener("scroll", moreCue);
   window.addEventListener("resize", moreCue);
