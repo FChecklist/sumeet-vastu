@@ -22,14 +22,17 @@
   // light = how bright the paper is; contrast = paper against ink; sharp = how fast ink turns into paper.
   function measure(rgba, w, h) {
     const gray = grayOf(rgba, w, h), tones = new Uint32Array(256), steps = new Uint32Array(256);
-    for (let i = 0; i < w * h; i++) tones[gray[i]]++;
+    // Tones are read from the picture as it is: smoothing would turn a thin black line pale.
+    for (let i = 0; i < w * h; i++) tones[Math.round((rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3)]++;
     for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
       const v = gray[y * w + x];
       steps[Math.max(Math.abs(gray[y * w + x + 1] - v), Math.abs(gray[(y + 1) * w + x] - v))]++;
     }
     const light = percentile(tones, w * h, 0.9);
-    const contrast = light - percentile(tones, w * h, 0.01);
-    const sharp = contrast > 0 ? percentile(steps, (w - 1) * (h - 1), 0.995) / contrast : 0;
+    // A clean line drawing has very little ink (well under 1% of the picture), so the darkest and the sharpest
+    // one pixel in a thousand are used.
+    const contrast = light - percentile(tones, w * h, 0.001);
+    const sharp = contrast > 0 ? percentile(steps, (w - 1) * (h - 1), 0.999) / contrast : 0;
     return { light, contrast, sharp };
   }
   // How far the drawing is turned, in degrees (up to 44 each way): the angle at which the ink lines up best

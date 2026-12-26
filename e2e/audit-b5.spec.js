@@ -16,10 +16,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   test.describe(`audit B5 ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 
-    test("MJ-B5-1: a PDF page change with traced walls asks first; 'keep' keeps the traced walls", async ({ page }) => {
+    test("MJ-B5-1: a PDF page change with drawn walls asks first; 'keep' keeps the drawn walls", async ({ page }) => {
       await openFresh(page);
       await page.evaluate(() => {
-        // two traced walls, with no picture yet
+        // two drawn walls, with no picture yet
         const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
         st.walls = [{ a: { x: 40, y: 40 }, b: { x: 360, y: 40 }, src: "traced" }, { a: { x: 360, y: 40 }, b: { x: 360, y: 260 }, src: "traced" }];
         localStorage.setItem("sumv.state.v020", JSON.stringify(st));

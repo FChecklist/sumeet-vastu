@@ -17,7 +17,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Walls suggested from the image. Go to step 2 to check them." | setImage | picture, walls | yes: sayAfterSave |
 | "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." | setImage | picture | yes: sayAfterSave |
 | "The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only." | setImage | picture kept in memory | yes: sayAfterSave |
-| "Image removed. Your traced walls are kept." | removeImage (keep walls) | picture deleted from IndexedDB, then this text | yes: sayAfterSave, after the delete is read back |
+| "Image removed. Your drawn walls are kept." | removeImage (keep walls) | picture deleted from IndexedDB, then this text | yes: sayAfterSave, after the delete is read back |
 | "Image and walls removed." | removeImage (remove everything) | picture deleted, walls and every confirmation reset | yes: sayAfterSave, after the delete is read back |
 | "Could not delete the picture from this phone. Please clear this site's data in the browser settings." | removeImage, Start over | delete refused | - |
 | "The plan picture was not found after the refresh. Your walls and steps are kept; add the picture again to see it." | hydrateImage | none (picture missing) | - |
@@ -40,7 +40,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "No closed room yet. Draw the walls so that they close." | roomGate (step 3) | none (blocks 'All rooms confirmed') | - |
 | "Choose what to keep." | intake and PDF page (replace question) | none (asks the radio question: keep the walls, or start again) | - |
 | "The new picture has a different size or shape, so the walls may not line up. Check them in step 2." | setImage (shape changed by more than 5%) | picture replaced (added to the success text) | yes |
-| "Your traced walls are kept; the new picture is added under them. Check them in step 2." | setImage (keep) | picture added, walls kept | yes: sayAfterSave |
+| "Your drawn walls are kept; the new picture is added under them. Check them in step 2." | setImage (keep) | picture added, walls kept | yes: sayAfterSave |
 | "Your earlier walls were replaced by the walls read from the new picture." | setImage (start again or a new PDF page, walls existed) | walls replaced | yes: sayAfterSave |
 | "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." | setImage (no walls read) | picture stored | yes: sayAfterSave |
 | "Your earlier walls were removed." | setImage (start again, no walls read) | walls cleared | yes: sayAfterSave |
@@ -77,7 +77,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Undo was cleared by the reload: changes made before it cannot be undone." | refresh (saved work after a reload, no undo history) | none (the note under the confirm text) | - |
 | "Next is off: tap 'Use this' or 'Choose another' first." | confirmWhy (preview) | none until the user acts | - |
 | "Next is off: add your drawing first. Choose Option 1, 2 or 3." | confirmWhy (step 1) | none until the user acts | - |
-| "Next is off: Trace the walls first." | confirmWhy (step 2) | none until the user acts | - |
+| "Next is off: Draw the walls first." | confirmWhy (step 2) | none until the user acts | - |
 | "Next is off: tick 'Walls match my plan'." | confirmWhy (step 2) | none until the user acts | - |
 | "Next is off. Still to tick: " (followed by the missing ticks) | confirmWhy (rooms step) | none until the user acts | - |
 | "Opening your file..." | choose (progress) | none until the user acts | - |
@@ -93,3 +93,4 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The drawing is turned too much. Hold the phone straight above the paper." | preview warning | none until the user acts | - |
 | "This is a sample drawing." | step panel while the practice drawing is in | none until the user acts | - |
 | "Remove the sample drawing and add your own drawing?" | 'Use my own drawing' confirm | none until the user acts | - |
+| "Next is off: tap 'Retake' or 'Use it anyway' first." | confirmWhy (warning on the preview) | none until the user acts | - |

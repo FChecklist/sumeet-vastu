@@ -48,3 +48,18 @@ test("a blank sheet is faint", () => {
 test("every problem has words that say what to do", () => {
   for (const k of ["dark", "faint", "blurry", "tilted"]) assert.ok(Q.PROBLEMS[k].length > 20, k);
 });
+
+// A clean drawing with thin black lines on a large white sheet: under 1% of it is ink.
+function thin(width) {
+  const w = 800, h = 640, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  const dot = (x, y) => px.set([0, 0, 0, 255], (y * w + x) * 4);
+  for (let k = 0; k < width; k++) {
+    for (let x = 200; x <= 600; x++) { dot(x, 160 + k); dot(x, 480 + k); }
+    for (let y = 160; y <= 480; y++) { dot(200 + k, y); dot(600 + k, y); }
+  }
+  return { px, w, h };
+}
+for (const width of [1, 2]) {
+  test(`a clean drawing with ${width} px black lines has no problem`, () => assert.deepEqual(run(thin(width)), []));
+}
+test("a blurred thin-line drawing still gets a warning", () => assert.ok(run(blur(thin(3), 5)).length > 0));

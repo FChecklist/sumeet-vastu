@@ -24,7 +24,7 @@
     rooms: {}, roomsOk: false, smallOk: false, bathsOk: false, stairs: [], stairsOk: false,
     outdoor: [], outdoorOk: false,
     leaveOut: Object.assign({}, SUMV_AREA.DEFAULT_LEAVE_OUT), centreOk: false, centreSig: "", lastCentre: null, centreNote: "",
-    perFt: null, measured: false, imgVisitOnly: false, selArea: null, sample: false, openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
+    perFt: null, measured: false, imgVisitOnly: false, selArea: null, sample: false, sampleSig: "", openIntended: false, holes: {}, rotDeg: 0, scaleMode: false, scalePts: [], manualCentre: null,
     sel: null, sub: "3a", rot: { map: 0, c16: 0, c12: 0 }, layer: "map", centre: null, ui: 3, look: false,
     show: { c16: true, c12: true, common: false, padas: false, photo: false, tracePhoto: true }
   });
@@ -226,6 +226,7 @@
     $("replace-keep-text").textContent = "Keep everything I drew" + (d.keeps.length ? " (" + d.keeps.join(", ") + ")" : "");
     $("replace-restart-text").textContent = "Start again: remove what is listed above";
     $("replace-choice").hidden = false;
+    refresh();
   }
   async function intake(file) {
     if (file.size > MAX_FILE_BYTES) { $("intake-msg").textContent = "That file is over 25 MB. Please choose a smaller photo or PDF."; return; }
@@ -328,7 +329,7 @@
     if (!opts.visitOnly && S.imgVisitOnly) note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only.";
     let text;
     if (opts.straight) text = "Photo made straight. Now check the walls." + (S.walls.length ? "" : " No walls found.");
-    else if (opts.keepWalls === true) text = "Your traced walls are kept; the new picture is added under them. Check them in step 2.";
+    else if (opts.keepWalls === true) text = "Your drawn walls are kept; the new picture is added under them. Check them in step 2.";
     else if (!S.walls.length) text = "No walls found. Try a clearer image, or tap Next: walls and draw the walls yourself." + (opts.hadWalls ? " Your earlier walls were removed." : "");
     else if (!det.outline) text = "Walls suggested, but the outer wall was not found. In step 2, press 'Outer wall: tap its corners'.";
     else text = (opts.hadWalls ? "Your earlier walls were replaced by the walls read from the new picture. " : "") + "Walls suggested from the image. Go to step 2 to check them.";
@@ -347,11 +348,11 @@
     const gone = SUMV_INVALIDATE.describeTrigger(S, keepWalls ? "remove-keep" : "remove-all").removes;
     // the steps that were confirmed before: the picture change clears them, and the message says which (F2)
     const undone = [1, 2, 3, 4, 5].filter(n => S.done[n]);
-    S.img = null; S.imgVisitOnly = false;
+    S.img = null; S.imgVisitOnly = false; S.sample = false;
     SUMV_INVALIDATE.applyInvalidation(S, keepWalls ? "picture-remove-keep" : "picture-remove-all");
     if (!deleted) { $("intake-msg").textContent = "Could not delete the picture from this phone. Please clear this site's data in the browser settings."; refresh(); return; }
     const removedNote = (gone.length ? " Removed: " + gone.map(r => r.text).join(", ") + "." : "") + (undone.length ? " Confirm again: steps " + undone.map(shownNo).join(", ") + "." : "");
-    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your traced walls are kept." : "Image and walls removed.") + removedNote);
+    sayAfterSave($("intake-msg"), (keepWalls ? "Image removed. Your drawn walls are kept." : "Image and walls removed.") + removedNote);
     refresh();
   }
   // ---------- straighten a photo: tap its four corners, or skip ----------
@@ -980,10 +981,10 @@
   }
   // The reason the Next button is off, in words (m-B3-13, m-B4-6). Empty when Next is on.
   function confirmWhy() {
-    if (preview) return "Next is off: tap 'Use this' or 'Choose another' first.";
+    if (preview) return preview.problems.length ? "Next is off: tap 'Retake' or 'Use it anyway' first." : "Next is off: tap 'Use this' or 'Choose another' first.";
     if (chakraScreen() || canConfirm()) return "";
     if (S.step === 1) return "Next is off: add your drawing first. Choose Option 1, 2 or 3.";
-    if (S.step === 2) return S.walls.length === 0 ? "Next is off: Trace the walls first." : "Next is off: tick 'Walls match my plan'.";
+    if (S.step === 2) return S.walls.length === 0 ? "Next is off: Draw the walls first." : "Next is off: tick 'Walls match my plan'.";
     if (S.step === 3) return "Next is off. Still to tick: " + ticksLeft().join(", ") + ".";
     if (S.step === 5) return S.img ? "No walls drawn. Results are not meaningful yet." : "Results need a plan picture. Add one in step 1.";
     return "";
@@ -998,6 +999,7 @@
     if (S.step === 1) {
       if (!$("replace-choice").hidden) return "Choose what to keep, then tap 'Continue'.";
       if (!$("big-choice").hidden) return "Choose how to keep this large picture, then tap 'Continue'.";
+      if (!$("remove-choice").hidden) return "Choose what to remove, then tap 'Remove' or 'Cancel'.";
       return S.img || S.walls.length ? "Your drawing is in. Tap 'Next: walls'." : "Tap one of the buttons below to add your house drawing.";
     }
     if (S.step === 2) {
@@ -1008,12 +1010,16 @@
     }
     if (S.step === 3) {
       if (!ticksLeft().length) return "All is ticked. Tap 'Next: balcony'.";
-      if (S.sub === "3a") return S.roomsOk ? "Now open the 'Bathrooms' tab below." : "Tap each numbered room, pick its type, then tick 'All rooms confirmed'.";
+      if (S.sub === "3a" && roomsBlocked()) {
+        if (roomGate().small && !S.smallOk) return "Check the outer wall (Back), or tick 'Yes, continue anyway'.";
+        return "A wall has a gap (red dot). Close it (Back), or tick 'These open walls are intended'.";
+      }
+      if (S.sub === "3a") return S.roomsOk ? "Now open the 'Bathrooms' tab below." : "Tap a numbered room, pick its type, then tick 'All rooms confirmed'.";
       if (S.sub === "3b") return S.bathsOk ? "Now open the 'Stairs' tab below." : "Tap each bathroom and mark it, then tick 'Bathrooms confirmed'.";
       return S.stairsOk ? "Now open the tab that is not yet ticked." : "Drag over any stairs or lift, then tick 'Stairs confirmed'.";
     }
     if (S.step === 4) return S.outdoor.length ? "Check the drawn areas, then tap 'Next: result'." : "Drag over each balcony or verandah. If there is none, tap 'Skip'.";
-    return S.done[5] ? "All done. Your result is below." : "Check the centre, read the charts below, then tap 'Finish'.";
+    return S.done[5] ? "All done. Your result is below." : "Tick 'Centre is right', then tap 'Finish'. The charts are below.";
   }
   function canConfirm() {
     if (S.step === 1) return !!S.img || S.walls.length > 0;
@@ -1066,6 +1072,9 @@
     if (S.show.c16) { drawWedges(g, A.c, SUMV_ZONES.ZONES_16, S.rot.c16, "#4b3bb0", 171, true); drawElementRing(svg, g, A.c, S.rot.c16); }
     if (S.show.c12) drawWedges(g, A.c, SUMV_ZONES.ZONES_12, S.rot.c12, "#a04d00", 141, false);
     if (S.show.padas && S.show.c16 && $("plan-pane").clientWidth >= 300) drawPadaRing(g, A.c, S.rot.c16);
+    const names = document.createElementNS(NS, "g"); names.setAttribute("data-testid", "zone-names"); names.setAttribute("pointer-events", "none");
+    g.querySelectorAll("text[data-zone]").forEach(t => names.appendChild(t));
+    $("plan").appendChild(names);
     drawCentre(A.c);
   }
   // Centre marker on the top layer: small dot, large hit area, drag it to move the centre.
@@ -1106,6 +1115,7 @@
       t.setAttribute("x", c.x + R * Math.sin(a)); t.setAttribute("y", c.y - R * Math.cos(a) + 4);
       t.setAttribute("text-anchor", "middle"); t.setAttribute("font-size", fill ? "12" : "10"); t.setAttribute("font-weight", "700"); t.setAttribute("fill", col);
       t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "3"); t.setAttribute("paint-order", "stroke");
+      t.setAttribute("data-zone", "");
       t.textContent = z.name; g.appendChild(t);
     });
   }
@@ -1307,9 +1317,9 @@
   function refresh() {
     refreshView(); save();
     // a new screen starts at the top of its panel
-    const screen = S.step + "/" + S.sub + "/" + chakraScreen();
+    const screen = [S.step, S.sub, chakraScreen(), S.scaleMode, !!outlinePts, !!preview, $("app").classList.contains("asking")].join("/");
     if (screen !== shownScreen) { shownScreen = screen; $("sheet-body").scrollTop = 0; }
-    moreCue();
+    fitPane();
   }
   function refreshView() {
     // the "done" marks must agree with the ticks before the dots and results are drawn (SUM-01)
@@ -1356,6 +1366,12 @@
     // leaving step 1 drops a file that was chosen but not used
     if (preview && S.step !== 1) closePreview();
     $("app").classList.toggle("previewing", !!preview);
+    // a question on step 1 takes the whole screen, so it cannot be missed
+    $("app").classList.toggle("asking", !preview && S.step === 1 && ["replace-choice", "big-choice", "remove-choice"].some(id => !$(id).hidden));
+    $("app").classList.toggle("results", S.step === 5);
+    $("app").classList.toggle("outlining", !!outlinePts);
+    $("app").classList.toggle("scaling", !!S.scaleMode);
+    $("app").classList.toggle("blocked-rooms", S.step === 3 && roomsBlocked());
     $("sample-btn").hidden = hasPlan;
     $("sample-note").hidden = !(S.sample && hasPlan);
     $("start-over").hidden = !hasPlan && !preview && !history.length;
@@ -1420,6 +1436,44 @@
 
   // ---------- 'More below': shown while part of the panel is out of sight ----------
   let shownScreen = "";
+  // The controls named in 'What to do now' on this screen.
+  function actionNow() {
+    if (preview) return ["#choose-again", "#use-this"];
+    if (chakraScreen()) return ["#north", ".turns"];
+    if (S.step === 1) return !$("replace-choice").hidden ? ["#replace-choice"] : !$("big-choice").hidden ? ["#big-choice"] : !$("remove-choice").hidden ? ["#remove-choice"] : [];
+    if (S.step === 2) return outlinePts ? ["#outline-box"] : S.scaleMode ? ["#scale-box"] : [".step[data-for='2'] .chips", "#walls-ok"];
+    if (S.step === 3) {
+      if (!ticksLeft().length) return [];
+      if (S.sub === "3a") return roomsBlocked() ? ["#open-block"] : ["#room-types", "#rooms-ok", "#nested-choice"];
+      return S.sub === "3b" ? ["#bath-on", "#bath-mode", "#baths-ok"] : ["#stairs-ok"];
+    }
+    if (S.step === 4) return S.outdoor.length ? [] : ["#skip4"];
+    return ["#centre-ok"];
+  }
+  const roomsBlocked = () => { const g = roomGate(); return g.n > 0 && g.blocked; };
+  // The plan is made shorter when needed, so those controls are seen without scrolling.
+  function fitPane() {
+    const pane = $("plan-pane"), body = $("sheet-body");
+    pane.style.height = pane.style.minHeight = "";
+    moreCue();
+    if (!pane.offsetHeight) return;
+    const top = body.getBoundingClientRect().top - body.scrollTop;
+    let need = 0;
+    actionNow().forEach(sel => {
+      const el = document.querySelector(sel);
+      if (!el || !el.getClientRects().length) return;
+      // a tick box is measured with its whole row
+      need = Math.max(need, (el.closest("label") || el).getBoundingClientRect().bottom - top + 4);
+    });
+    // more than once: the row with 'More below' can appear once the plan is shorter
+    for (let i = 0; i < 3; i++) {
+      const short = Math.ceil(need - body.clientHeight);
+      if (short <= 0) break;
+      pane.style.minHeight = "0";
+      pane.style.height = Math.max(110, pane.offsetHeight - short) + "px";
+      moreCue();
+    }
+  }
   function moreCue() {
     const b = $("sheet-body"), bar = $("panelbar");
     // the row is kept while the panel overflows, so scrolling never moves what is under the finger
@@ -1428,13 +1482,13 @@
     $("more").classList.toggle("off", !overflows || b.scrollHeight - b.scrollTop - b.clientHeight < 12);
   }
   $("sheet-body").addEventListener("scroll", moreCue);
-  window.addEventListener("resize", moreCue);
+  window.addEventListener("resize", fitPane);
   $("charts-sheet").addEventListener("toggle", moreCue);
   $("more").addEventListener("click", () => { const b = $("sheet-body"); b.scrollBy(0, b.clientHeight * 0.8); });
   $("grow").addEventListener("click", () => {
     const big = $("app").classList.toggle("panel-big");
     $("grow").textContent = big ? "Bigger plan" : "Bigger panel";
-    moreCue();
+    fitPane();
   });
 
   // ---------- wiring ----------
@@ -1517,6 +1571,8 @@
     problems.forEach(k => { const li = document.createElement("li"); li.textContent = SUMV_QUALITY.PROBLEMS[k]; $("quality-list").appendChild(li); });
     $("choose-again").textContent = problems.length ? "Retake" : "Choose another";
     $("use-this").textContent = problems.length ? "Use it anyway" : "Use this";
+    $("choose-again").classList.toggle("primary", problems.length > 0);
+    $("use-this").classList.toggle("primary", !problems.length);
     $("preview").hidden = false;
     refresh();
     $("sheet-body").scrollTop = 0;
@@ -1539,6 +1595,9 @@
     closePreview(); refresh();
     if (from) $(from).click();
   });
+  // What the user can have made: while this equals what the sample gave, there is nothing of theirs to lose.
+  const workSig = () => JSON.stringify([S.walls.map(w => [w.a.x, w.a.y, w.b.x, w.b.y]), S.rooms, S.holes, S.stairs, S.outdoor].map(v => v || null));
+  const untouchedSample = () => S.sample && !!S.img && workSig() === S.sampleSig;
   // Remove the practice drawing and everything made on it, so the user's own drawing starts clean.
   async function dropSample() {
     try { await idbDelete(); } catch (e) { /* the next picture overwrites it */ }
@@ -1550,7 +1609,7 @@
     if (!preview) return;
     const { file, from } = preview;
     closePreview();
-    if (S.sample) await dropSample();
+    if (untouchedSample()) await dropSample();
     wantStraight = from === "photo";
     await intake(file);
     refresh();
@@ -1560,9 +1619,11 @@
     wantStraight = false;
     $("intake-msg").classList.remove("is-error");
     await setImage(SUMV_SAMPLE.draw(document), "Sample drawing", undefined, undefined, { sample: true });
+    S.sampleSig = workSig(); save();
   });
   $("own-btn").addEventListener("click", async () => {
     if (!confirm("Remove the sample drawing and add your own drawing?")) return;
+    // the button says what happens; anything made on the practice drawing goes with it
     closePreview();
     await dropSample();
     refresh();
@@ -1586,11 +1647,11 @@
       $("intake-msg").textContent = "This page could not be shown. Choose another page, or a different file.";
     }
   }
-  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; });
-  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; });
-  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; });
+  $("thumb-x").addEventListener("click", () => { $("remove-choice").hidden = false; refresh(); });
+  $("remove-img").addEventListener("click", () => { $("remove-choice").hidden = false; refresh(); });
+  $("rm-cancel").addEventListener("click", () => { $("remove-choice").hidden = true; refresh(); });
   $("big-ok").addEventListener("click", () => resolveBig(document.querySelector('input[name="big"]:checked').value));
-  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; wantStraight = false; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; });
+  $("replace-cancel").addEventListener("click", () => { const was = pendingReplace; pendingReplace = null; wantStraight = false; $("replace-choice").hidden = true; if (was && was.page && S.img && S.img.name) { $("pdf-page").value = String(S.img.name.match(/ p(\d+)$/) ? S.img.name.match(/ p(\d+)$/)[1] : 1); } if (was) $("intake-msg").textContent = ""; refresh(); });
   $("replace-ok").addEventListener("click", async () => {
     const f = pendingReplace; pendingReplace = null; $("replace-choice").hidden = true;
     if (!f) return;
@@ -1605,11 +1666,11 @@
     $("remove-choice").hidden = true; removeImage(keep);
   });
   $("start-over").addEventListener("click", () => {
-    closePreview();
-    $("intake-msg").classList.remove("is-error");
     const gone = SUMV_INVALIDATE.describeTrigger(S, "start-over").removes.map(r => r.text);   // includes the what-counts choices (F1)
     const ask = "Start again? This will remove: " + (gone.length ? gone.join(", ") : "nothing you drew") + ". You can undo it.";
-    if (!confirm(ask)) { refresh(); return; }
+    if (!confirm(ask)) return;
+    closePreview();
+    $("intake-msg").classList.remove("is-error");
     mark();                                                      // so Undo can bring everything back (A7 3)
     (async () => {
       let deleted = true;

@@ -95,6 +95,9 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
         await expect(page.locator("#quality")).toContainText(words);
         await expect(page.locator("#choose-again")).toHaveText("Retake");
         await expect(page.locator("#use-this")).toHaveText("Use it anyway");
+        await expect(page.locator("#choose-again")).toHaveClass(/primary/);
+        await expect(page.locator("#use-this")).not.toHaveClass(/primary/);
+        await expect(page.locator("#confirm-why")).toContainText("tap 'Retake' or 'Use it anyway'");
         await expect(page.locator("#use-this")).toBeInViewport({ ratio: 1 });
         await shot(page, "g08-" + kind);
         const chooser = page.waitForEvent("filechooser");
@@ -157,6 +160,47 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
       await page.locator("#start-over").click();
       await expect(page.locator("#intake-msg")).toContainText("Started again.");
       await expect(page.getByTestId("map-image")).toHaveCount(0);
+    });
+
+    test("thin black lines on white get no warning", async ({ page }) => {
+      await fresh(page);
+      const data = await page.evaluate(() => {
+        const c = document.createElement("canvas"); c.width = 2000; c.height = 1600;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 2000, 1600);
+        g.lineWidth = 3; g.strokeStyle = "#000"; g.strokeRect(300, 300, 1400, 1000);
+        g.beginPath(); g.moveTo(1000, 300); g.lineTo(1000, 1300); g.stroke();
+        return c.toDataURL("image/png").split(",")[1];
+      });
+      await page.setInputFiles("#photo", { name: "thin.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") });
+      await expect(page.locator("#preview")).toBeVisible({ timeout: 20000 });
+      await expect(page.locator("#quality")).toBeHidden();
+    });
+
+    test("after the user's own change on the sample, a new file asks before anything is removed", async ({ page }) => {
+      await fresh(page);
+      await page.locator("#sample-btn").click();
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
+      await page.locator("#confirm").click();
+      const box = await page.locator("#plan").boundingBox();
+      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.93);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.93, { steps: 5 });
+      await page.mouse.up();
+      const walls = (await saved(page)).walls.length;
+      await page.locator('.dot[data-step="1"]').click();
+      await page.setInputFiles("#file", FIX);
+      await page.locator("#use-this").click();
+      await expect(page.locator("#replace-choice")).toBeVisible();
+      expect((await saved(page)).walls.length).toBe(walls);
+    });
+
+    test("refusing 'Start again' keeps the chosen file on screen", async ({ page }) => {
+      await fresh(page);
+      await page.setInputFiles("#file", FIX);
+      await expect(page.locator("#preview")).toBeVisible({ timeout: 20000 });
+      page.once("dialog", d => d.dismiss());
+      await page.locator("#start-over").click();
+      await expect(page.locator("#preview")).toBeVisible();
     });
   });
 }

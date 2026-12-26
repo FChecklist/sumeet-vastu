@@ -45,7 +45,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#rm-ok").click();
       await expect(page.locator("#intake-msg")).toContainText("Image and walls removed");
       const msg = await page.locator("#intake-msg").textContent();
-      for (const label of ["traced walls", "room types and bathrooms", "answers for closed loops", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
+      for (const label of ["drawn walls", "room types and bathrooms", "answers for closed loops", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
         expect(msg, "lists " + label).toContain(label);
       }
       const after = await saved(page);
@@ -71,7 +71,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       // Start over clears the state after the picture is deleted from IndexedDB, which is asynchronous (slow on CI).
       // Wait for the app's own completion message (it is written only after the save) before reading the state.
       await expect(page.locator("#intake-msg")).toContainText("Started again.");
-      for (const label of ["traced walls", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
+      for (const label of ["drawn walls", "stairs and lifts", "balconies, verandahs and other outdoor areas"]) {
         expect(asked, "confirm lists " + label).toContain(label);
       }
       const cleared = await saved(page);

@@ -17,7 +17,7 @@
     return [...names].filter(k => leftOutOf(S.leaveOut, k) !== leftOutOf(DEFAULT_LEAVE, k)).sort();
   }
   const ITEMS = {
-    walls: { label: "traced walls", count: S => S.walls.length, empty: S => { S.walls = []; } },
+    walls: { label: "drawn walls", count: S => S.walls.length, empty: S => { S.walls = []; } },
     rooms: { label: "room types and bathrooms", count: S => Object.keys(S.rooms || {}).length, empty: S => { S.rooms = {}; } },
     holes: { label: "answers for closed loops", count: S => Object.keys(S.holes || {}).length, empty: S => { S.holes = {}; } },
     stairs: { label: "stairs and lifts", count: S => S.stairs.length, empty: S => { S.stairs = []; } },

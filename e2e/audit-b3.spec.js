@@ -24,7 +24,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#remove-img").click();
       await page.locator('input[name="rm"][value="keep"]').check({ force: true });
       await page.locator("#rm-ok").click();
-      await expect(page.locator("#intake-msg")).toContainText("Your traced walls are kept");
+      await expect(page.locator("#intake-msg")).toContainText("Your drawn walls are kept");
       const lines = await page.locator("#plan line").count();
       expect(lines).toBeGreaterThan(0);
       const wallsNow = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.length);

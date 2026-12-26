@@ -168,9 +168,6 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 .tools { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 #grow { min-height: 56px; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; }
 .photo-row { margin-right: auto; margin-left: 0; min-height: 56px; font-size: 15px; }
-/* 'More below' has its own row, so it never lies on top of a choice. The row is there only when the panel overflows. */
-#panelbar { display: flex; justify-content: center; border: 0; border-top: 1px solid var(--line); background: #fff; padding: 2px 0; }
-#panelbar #more { flex: 0 0 auto; min-height: 56px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 28px; background: #fff; color: var(--accent); }
 .btn { min-height: 56px; border: 2px solid var(--line); border-radius: 14px; font-weight: 600; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: 1; background: #e3e8f0; border-color: #e3e8f0; color: var(--lock); }
@@ -206,3 +203,42 @@ label.btn.big.one, label.btn.big.two, label.btn.big.three { background: var(--ac
 .xbtn { width: 56px; height: 56px; border-radius: 28px; left: 48px; top: -10px; }
 select { min-height: 56px; }
 summary { min-height: 56px; }
+/* 0.4.0: one row for the reason Next is off and 'More below'. It lies on top of no choice. */
+#statusbar { flex: 0 0 auto; display: flex; align-items: center; background: #fff; }
+#statusbar #confirm-why { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; margin: 0; padding: 0.3rem 0.6rem; font-size: 13px; line-height: 1.35; }
+#statusbar #confirm-why:empty { display: none; }
+#panelbar { flex: 1 0 auto; display: flex; justify-content: flex-end; border: 0; background: #fff; padding: 2px 6px; }
+#statusbar #confirm-why:not(:empty) + #panelbar { flex: 0 0 auto; }
+#panelbar #more { flex: 0 0 auto; min-height: 56px; padding: 0 0.8rem; border: 2px solid var(--accent); border-radius: 28px; background: #fff; color: var(--accent); }
+#sheet-body > * { flex: 0 0 auto; }
+#sheet-body { display: flex; flex-direction: column; padding-top: 0.3rem; }
+.step .check { margin: 0; }
+.step .chips { margin: 0 0 0.2rem; flex-wrap: nowrap; }
+.subtabs { margin-bottom: 0.3rem; }
+.turns { grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin: 0.3rem 0; }
+.turns .btn { padding: 0 0.2rem; font-size: 14px; line-height: 1.2; }
+/* Room types as chips, four to a row, so all of them and the tick fit on the screen. */
+#room-types { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#room-type-radios { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+#room-type-radios .radio { position: relative; min-height: 56px; margin: 0; }
+#room-type-radios input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#room-type-radios span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 56px; border: 2px solid var(--line); border-radius: 12px; font-size: 14px; }
+#room-type-radios input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+#room-type-radios input:disabled + span { color: var(--lock); background: #f4f6f9; }
+#room-type-radios input:focus-visible + span { outline: 3px solid #c25e00; }
+#bath-mode { margin: 0; }
+/* A gap in the walls: the tick that answers it comes before the room types. */
+#app.blocked-rooms .sub-panel[data-sub-panel="3a"]:not([hidden]) { display: flex; flex-direction: column; }
+#app.blocked-rooms #open-block { order: -1; }
+#open-block p { margin: 0 0 0.2rem; }
+#app.outlining .step[data-for="2"] > :not(#outline-box):not(.scale), #app.scaling .step[data-for="2"] > :not(.scale) { display: none; }
+#app.scaling #scale-status, #app.scaling #set-scale { display: none; }
+/* Questions on step 1 take the screen, like the preview. */
+#app.asking:not(.start) #plan-pane, #app.asking #plan-pane { display: none; }
+#app.asking .startbtns, #app.asking #sample-btn, #app.asking .thumbbox, #app.asking #start-text, #app.asking #straighten-btn, #app.asking #remove-img, #app.asking #tools { display: none; }
+/* The result: the tick that is asked for comes before the turn controls. */
+#app.results .step[data-for="5"] { order: -1; }
+#scale-box p { margin: 0 0 0.3rem; }
+#scale-box input { min-height: 56px; font: inherit; width: 100%; }
+#outline-box p { margin: 0 0 0.3rem; }

@@ -6,6 +6,7 @@
 - 'Try with a sample drawing': a practice drawing made in code, labelled as a sample.
 - 'Start again' is a button (with a confirm) in place of the menu. One colour palette, system font, buttons at least 56 px.
 - The mark under the upload buttons is removed (owner order, replacing the earlier order to keep it).
+- On each step the controls named in 'What to do now' are on screen without scrolling at 360 x 740; the plan is made shorter where needed. Direction names on the chakra are drawn above the walls.
 - The drawing reader, the Vastu calculations and saved plans are unchanged.
 
 ## 0.3.3 (25 Dec 2026). Not deployed.

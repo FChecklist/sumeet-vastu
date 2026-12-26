@@ -16,7 +16,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   test.describe(`audit B4 ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 
-    test("MJ-B4-1: after 'keep my traced walls', a new picture asks first; 'keep' keeps the traced walls", async ({ page }) => {
+    test("MJ-B4-1: after 'keep my drawn walls', a new picture asks first; 'keep' keeps the drawn walls", async ({ page }) => {
       await openFresh(page);
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
@@ -31,13 +31,13 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#remove-img").click();
       await page.locator('input[name="rm"][value="keep"]').check({ force: true });
       await page.locator("#rm-ok").click();
-      await expect(page.locator("#intake-msg")).toContainText("Your traced walls are kept");
+      await expect(page.locator("#intake-msg")).toContainText("Your drawn walls are kept");
       // a new picture: the app must ask, not replace the walls silently
       await page.setInputFiles("#file", FIX);
       await expect(page.locator("#replace-choice")).toBeVisible({ timeout: 15000 });
       await page.locator('input[name="replace"][value="keep"]').check({ force: true });
       await page.locator("#replace-ok").click();
-      await expect(page.locator("#intake-msg")).toContainText("traced walls are kept", { timeout: 15000 });
+      await expect(page.locator("#intake-msg")).toContainText("drawn walls are kept", { timeout: 15000 });
       const traced = await page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")).walls.filter(w => w.src === "traced").length);
       expect(traced).toBe(2);
     });
@@ -53,7 +53,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       });
       await page.reload();
       await expect(page.locator("#confirm")).toBeDisabled();
-      await expect(page.locator("#confirm-why")).toContainText("Trace the walls first.");
+      await expect(page.locator("#confirm-why")).toContainText("Draw the walls first.");
     });
   });
 }
