@@ -1,3 +1,17 @@
+## 0.5.0 (27 Dec 2026). Not deployed.
+- Fixes from the user test of 0.4.0 (CHG-SUMV-20261227-001).
+- Room names and other words on a drawing, English or Hindi, are no longer read as walls (own code, on the phone). A word that touches a wall is still not separated from it.
+- Result: 'Save picture', 'Save PDF', 'Print' and 'Share' (the phone's share sheet), all made on the device.
+- 'Undo' brings the picture back after 'Start again', a new picture or removing the picture (until the page is reloaded).
+- 'Outer wall: tap its corners' replaces the outer wall that was found, instead of adding a second one.
+- Result screen: plain verdict and colour meanings, internal notes removed; 'Finish' waits for 'Centre is right'.
+- Short phones (360 x 640): smaller header, room types in two rows of four. Lower controls on some steps still need 'More below'.
+- Zone names: one set at a time and larger (8 main names on the North screen); 'Padas' larger and explained.
+- Walls the app only suggested are no longer listed as walls you drew.
+- Old messages cleared (large picture, cancelled outline, Undo, Balcony); a lift is labelled 'lift'.
+- Ticking a room confirmation opens the next tab.
+- Not tested on a real phone: camera, share sheet, printer, Safari.
+
 ## 0.4.0 (26 Dec 2026). Not deployed.
 - Guided phone screen (CHG-SUMV-20261226-001). Six numbered steps are always listed (Upload, Walls, North, Rooms, Balcony, Result), with 'What to do now' in one sentence, and Back, Undo and Next. Done steps are ticked and can be tapped. A Next button that is off says why.
 - Step 1: 'Option 1 - Take a photo of the drawing', 'Option 2 - Upload a PDF of the drawing', 'Option 3 - Upload an image of the drawing', each with an icon and a one-line hint.

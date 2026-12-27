@@ -88,3 +88,26 @@ test("a sheet frame standing clear of the plan is still dropped", () => {
   const px = plan(800, 640, [[8, 8, 791, 8], [791, 8, 791, 631], [791, 631, 8, 631], [8, 631, 8, 8], [200, 160, 600, 160], [600, 160, 600, 480], [600, 480, 200, 480], [200, 480, 200, 160]]);
   assert.equal(D.detectWalls(px, 800, 640).walls.length, 4);
 });
+
+// 0.5.0: words written on a plan are not walls. Block letters and a joined-up word with a head line (as in Hindi)
+// are drawn as pixel shapes, so the test needs no font.
+test("words on the plan are not read as walls", () => {
+  const w = 800, h = 640;
+  const walls = [[100, 100, 700, 100], [700, 100, 700, 540], [700, 540, 100, 540], [100, 540, 100, 100], [400, 100, 400, 540]];
+  const words = [];
+  for (let i = 0; i < 7; i++) {                                        // seven letters like 'H', 4 px apart
+    const x = 160 + i * 24;
+    words.push([x, 200, x, 232], [x + 20, 200, x + 20, 232], [x, 216, x + 20, 216]);
+  }
+  words.push([470, 300, 640, 300]);                                    // the head line of a Hindi word
+  for (let x = 480; x <= 630; x += 25) words.push([x, 300, x, 336]);   // its letters hang from it
+  const found = D.detectWalls(plan(w, h, walls.concat(words)), w, h).walls;
+  assert.equal(found.length, walls.length, JSON.stringify(found));
+});
+test("a short dashed wall and two walls side by side are still read", () => {
+  const w = 800, h = 640, lines = [[100, 100, 700, 100], [700, 100, 700, 540], [700, 540, 100, 540], [100, 540, 100, 100]];
+  for (let x = 110; x < 690; x += 24) lines.push([x, 320, x + 19, 320]);     // dashes
+  assert.equal(D.detectWalls(plan(w, h, lines), w, h).walls.length, 5);
+  const pair = [[100, 100, 700, 100], [100, 130, 700, 130]];
+  assert.equal(D.detectWalls(plan(w, h, pair), w, h).walls.length, 2);
+});

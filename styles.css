@@ -254,3 +254,46 @@ summary { min-height: 56px; }
 #nested-choice span { display: flex; align-items: center; justify-content: center; text-align: center; width: 82px; min-height: 56px; border: 2px solid var(--line); border-radius: 12px; font-size: 14px; line-height: 1.2; }
 #nested-choice input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
 #nested-choice input:focus-visible + span { outline: 3px solid #c25e00; }
+
+/* SUMV 0.5.0 (CHG-SUMV-20261227-001, 2026-12-27): the result in words, keeping it, printing, and short phones. */
+.step p.verdict { font-size: 15px; background: var(--accent-soft); border-radius: 10px; padding: 0.4rem 0.6rem; }
+.keepbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+#print-area { display: none; }
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff; }
+  #app, #desktop-note, #straight, .save-banner { display: none !important; }
+  #print-area { display: block; }
+  #print-area img { display: block; width: 100%; break-after: page; }
+  #print-area img:last-child { break-after: auto; }
+}
+/* Short phones (360 x 640): a smaller header and tighter rows leave more room for the drawing and the controls. */
+@media (max-height: 700px) {
+  #top { padding: 0.15rem 0.4rem 0.2rem; }
+  #dots button { min-height: 44px; gap: 0; }
+  .num { width: 22px; height: 22px; font-size: 13px; }
+  .nm { font-size: 12px; }
+  #now { padding-top: 0.1rem; }
+  #step-name { font-size: 15px; }
+  #start-over { min-height: 40px; }
+  #now-line { font-size: 14px; line-height: 1.25; margin-top: 0.1rem; }
+  #app:not(.start) #plan-pane { height: 34%; min-height: 170px; }
+  #app.look #plan-pane { height: 40%; }
+  #sheet-body { padding: 0.25rem 0.6rem 0.8rem; }
+  .btn, #grow { min-height: 46px; padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .radio, .check, .sub, .photo-row, .chip span, .chip-btn { min-height: 44px; }
+  .check, .chips { margin: 0.15rem 0; }
+  .step p { margin: 0.15rem 0 0.3rem; font-size: 14px; }
+  .subtabs { margin-bottom: 0.2rem; }
+  /* the eight room types as two rows of four buttons; the chosen one is filled */
+  #room-types { border: 0; padding: 0; margin: 0; }
+  #room-type-radios { grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+  #room-type-radios .radio { position: relative; justify-content: center; gap: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; }
+  #room-type-radios input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #room-type-radios input:checked + span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; border-radius: 9px; }
+  #room-type-radios input:disabled + span { color: var(--lock); }
+  #actions { padding-top: 0.3rem; padding-bottom: calc(0.3rem + env(safe-area-inset-bottom)); }
+  #confirm-why { font-size: 13px; padding-top: 0.15rem; padding-bottom: 0.15rem; line-height: 1.25; }
+  #more, #grow { font-size: 13px; }
+  label.btn.big { min-height: 68px; }
+  .btn.sample { min-height: 56px; }
+}

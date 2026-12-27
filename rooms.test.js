@@ -187,3 +187,15 @@ test("no automatic room count while picture walls are unchecked", () => {
   assert.equal(R.canCountRooms(sugg, true), true);
   assert.equal(R.canCountRooms(rect(0, 0, 100, 100).map(w => ({ ...w, src: "traced" })), false), true);
 });
+
+// 0.5.0: a tapped outer wall replaces the found one, even when the taps are a little off.
+test("replaceAlong drops the found outer wall beside a tapped outline and keeps inner walls", () => {
+  const Rm = require("./rooms.js");
+  const s = (x1, y1, x2, y2) => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+  const found = [s(40, 40, 360, 40), s(360, 40, 360, 300), s(360, 300, 40, 300), s(40, 300, 40, 40), s(200, 40, 200, 300)];
+  const taps = [{ x: 52, y: 30 }, { x: 348, y: 50 }, { x: 372, y: 312 }, { x: 30, y: 290 }];
+  const kept = Rm.replaceAlong(found, taps, 20);
+  assert.deepEqual(kept, [found[4]]);
+  const walls = Rm.reachRing(Rm.addOutline(kept, taps, 8, "traced"), taps, 20);
+  assert.equal(Rm.roomFaces(walls).length, 2);
+});

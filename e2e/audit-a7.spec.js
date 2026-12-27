@@ -36,7 +36,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   test.describe(`audit A7 ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
 
-    test("remove everything: the message lists what it removed; undo brings back what it cleared (the picture cannot come back)", async ({ page }) => {
+    test("remove everything: the message lists what it removed; undo brings back what it cleared (the picture comes back too)", async ({ page }) => {
       await openFull(page);
       const before = await saved(page);
       await page.locator("#remove-img").evaluate(el => el.scrollIntoView({ block: "center" }));
@@ -52,9 +52,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect(after.walls).toEqual([]);
       expect(after.stairs).toEqual([]);
       expect(after.outdoor).toEqual([]);
-      // undo: walls, rooms, holes, stairs, outdoor and the scale and rotation come back; the picture does not
+      // undo: walls, rooms, holes, stairs, outdoor, the scale, rotation and (since 0.5.0) the picture come back
       await page.locator("#undo2").click();
-      await expect(page.locator("#intake-msg")).toContainText("picture cannot be undone");
+      await expect(page.locator("#intake-msg")).toContainText("Undone.");
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
       const back = await saved(page);
       for (const k of DRAWN.filter(k => k !== "measured" && k !== "perFt" && k !== "rot")) expect(back[k], "restored " + k).toEqual(before[k]);
       expect(back.perFt).toBe(20); expect(back.measured).toBe(true);
@@ -78,7 +79,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect(cleared.walls).toEqual([]);
       expect(cleared.stairs).toEqual([]);
       await page.locator("#undo2").click();
-      await expect(page.locator("#intake-msg")).toContainText("picture cannot be undone");
+      await expect(page.locator("#intake-msg")).toContainText("Undone.");
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
       const back = await saved(page);
       expect(back.walls).toEqual(before.walls);
       expect(back.stairs).toEqual(before.stairs);
@@ -87,7 +89,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       expect(back.perFt).toBe(20);
     });
 
-    test("a new picture that restarts: undo restores the walls, and says the old picture cannot come back", async ({ page }) => {
+    test("a new picture that restarts: undo restores the walls and the old picture", async ({ page }) => {
       await openFull(page);
       const before = await saved(page);
       await page.setInputFiles("#file", FIX);
@@ -97,7 +99,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
       await page.locator("#replace-ok").click();
       await expect(page.locator("#intake-msg")).toContainText("Removed:", { timeout: 15000 });
       await page.locator("#undo2").click();
-      await expect(page.locator("#intake-msg")).toContainText("picture cannot be undone");
+      await expect(page.locator("#intake-msg")).toContainText("Undone.");
+      await expect(page.getByTestId("map-image")).toHaveCount(1);
       const back = await saved(page);
       expect(back.walls).toEqual(before.walls);
       expect(back.stairs).toEqual(before.stairs);

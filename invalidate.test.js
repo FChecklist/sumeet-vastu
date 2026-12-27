@@ -182,3 +182,14 @@ test("a wall edit keeps walls the user had accepted", () => {
   I2.applyInvalidation(T, "wall-edit");
   assert.equal(T.walls[0].src, "suggested");
 });
+
+// 0.5.0: walls the app only suggested are not the user's work, so nothing is asked or listed for them.
+test("suggested walls that were never kept are not counted as drawn walls", () => {
+  const I = require("./invalidate.js");
+  const S = { walls: [{ src: "suggested" }, { src: "suggested" }], rooms: {}, holes: {}, stairs: [], outdoor: [], rot: { map: 0, c16: 0, c12: 0 }, leaveOut: null, wallsOk: false };
+  assert.equal(I.describeTrigger(S, "pdf-page").asks, false);
+  S.walls.push({ src: "traced" });
+  assert.match(I.removalText(S, "pdf-page"), /1 drawn wall\./);
+  S.wallsOk = true;
+  assert.match(I.removalText(S, "pdf-page"), /3 drawn walls\./);
+});
