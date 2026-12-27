@@ -1,4 +1,4 @@
-## 0.5.0 (27 Dec 2026). Not deployed.
+## 0.5.0 (27 Dec 2026). Live in production 27 Dec 2026 (PR 19).
 - Fixes from the user test of 0.4.0 (CHG-SUMV-20261227-001).
 - Room names and other words on a drawing, English or Hindi, are no longer read as walls (own code, on the phone). A word that touches a wall is still not separated from it.
 - Result: 'Save picture', 'Save PDF', 'Print' and 'Share' (the phone's share sheet), all made on the device.
@@ -12,7 +12,7 @@
 - Ticking a room confirmation opens the next tab.
 - Not tested on a real phone: camera, share sheet, printer, Safari.
 
-## 0.4.0 (26 Dec 2026). Not deployed.
+## 0.4.0 (26 Dec 2026). Live in production 26 Dec 2026 (PR 17).
 - Guided phone screen (CHG-SUMV-20261226-001). Six numbered steps are always listed (Upload, Walls, North, Rooms, Balcony, Result), with 'What to do now' in one sentence, and Back, Undo and Next. Done steps are ticked and can be tapped. A Next button that is off says why.
 - Step 1: 'Option 1 - Take a photo of the drawing', 'Option 2 - Upload a PDF of the drawing', 'Option 3 - Upload an image of the drawing', each with an icon and a one-line hint.
 - A chosen file is shown first: 'Use this' or 'Choose another'. Wrong, empty or unopenable files are explained in plain words.
@@ -23,7 +23,7 @@
 - On each step the controls named in 'What to do now' are on screen without scrolling at 360 x 740; the plan is made shorter where needed. Direction names on the chakra are drawn above the walls.
 - The drawing reader, the Vastu calculations and saved plans are unchanged.
 
-## 0.3.3 (25 Dec 2026). Not deployed.
+## 0.3.3 (25 Dec 2026). Live in production 25 Dec 2026 (PR 15).
 - Safe-area spacing (CHG-SUMV-20261225-001): the page sets `viewport-fit=cover`, keeps the app, the save warning and the straighten screen clear of the areas a phone reports as covered, and uses the visible screen height.
 - A report said the bottom buttons and 'All rooms confirmed' sat under an Android navigation bar. This was not reproduced: on a OnePlus phone (Chrome, 3-button navigation) the old version had a bottom inset of 0 and nothing was covered. So this change is not known to fix that report.
 - Tested only in Chromium with emulated insets.
