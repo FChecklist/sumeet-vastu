@@ -1,8 +1,9 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.4.0. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.5.0. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.3.1, commit 34c58a9, deployed 24 Dec 2026). Go-live plan: docs/GO-LIVE.md.
 
 ## Files
+- `report.js` the result as a picture or PDF (own code; nothing is sent anywhere).
 - `quality.js` the photo clarity warning (on the phone only); `sample.js` the made-up practice drawing.
 - `index.html` one screen; `styles.css` mobile layout; `app.js` screens and finger editing.
 - `core.js` pure maths (average, above/below levels, red/green, common area) with `core.test.js`.
@@ -10,7 +11,7 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.4.0. Preview: 
 - `geometry.js` exact polygon-wedge clipping (areas, common region). `core.js` owner rules (AVG, UPPER, LOWER, colours, borderline).
 
 ## Reading the walls from a picture
-`detect.js` is our own code using textbook methods (local-average threshold, deskew, run-length lines, grouping of touching lines, flood fill from the picture edge for the outline, Douglas-Peucker corner reduction). No third-party code or model is used, so it adds no licence notice. Settings are shares of the picture size, the same for every drawing. Doors, windows and stairs are not read.
+`detect.js` is our own code using textbook methods (local-average threshold, deskew, run-length lines, grouping of touching lines, flood fill from the picture edge for the outline, Douglas-Peucker corner reduction). Words on the plan are wiped first (small separate shapes with several strokes); a word that touches a wall is not separated. No third-party code or model is used, so it adds no licence notice. Settings are shares of the picture size, the same for every drawing. Doors, windows and stairs are not read.
 
 ## Scoring the reader
 `scoring/` scores the reader against hand-marked truth files kept in a private folder outside the repository (never commit them or the drawings). `node scoring/cache.js <folder> 800` (needs `npm install` and Edge or Chrome), then `node scoring/run.js <folder>`. Names listed in `<folder>/holdout.txt` are left out unless `--heldback` is given.
@@ -42,7 +43,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 21 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 22 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 

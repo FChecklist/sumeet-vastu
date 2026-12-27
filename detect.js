@@ -284,8 +284,51 @@
     };
     return cut(pts.slice(0, far + 1)).slice(0, -1).concat(cut(pts.slice(far).concat(pts[0])).slice(0, -1));
   }
+  // Words written on the plan (room names in any script) are not walls. A wall belongs to a long solid line; a
+  // letter or a word is a small separate shape with several strokes. Those shapes are wiped before lines are read.
+  // Own code (connected shapes), no library. A word that touches a wall is one shape with it and stays.
+  function dropWords(mask, w, h, o) {
+    const long = Math.max(w, h), minRun = Math.max(8, Math.round(long * o.minLen));
+    const thin = Math.max(10, Math.round(long * o.thin)), tall = Math.round(long * o.textTall), wide = long * o.textWide;
+    const out = Uint8Array.from(mask), seen = new Uint8Array(w * h);
+    for (let start = 0; start < w * h; start++) {
+      if (!mask[start] || seen[start]) continue;
+      const shape = [start]; seen[start] = 1;
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      for (let k = 0; k < shape.length; k++) {
+        const x = shape[k] % w, y = (shape[k] / w) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy, j = yy * w + xx;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && mask[j] && !seen[j]) { seen[j] = 1; shape.push(j); }
+        }
+      }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, a = Math.max(bw, bh), b = Math.min(bw, bh);
+      let text;
+      if (a < minRun) text = !(shape.length >= 0.6 * bw * bh && a >= 2.5 * b);     // a short solid dash stays
+      else text = b > thin && b <= tall && a <= wide && strokes(mask, w, x0, y0, bw, bh) >= o.strokes;
+      if (text) shape.forEach(i => { out[i] = 0; });
+    }
+    return out;
+  }
+  // How many separate ink strokes a line through the middle of a shape crosses, along its long side. A word
+  // crosses many; a wall, or two walls side by side, crosses one.
+  function strokes(mask, w, x0, y0, bw, bh) {
+    const flat = bw >= bh, len = flat ? bw : bh, across = flat ? bh : bw;
+    let total = 0, lines = 0;
+    for (let l = Math.round(across * 0.25); l < across * 0.8; l++) {
+      let runs = 0, on = false;
+      for (let p = 0; p < len; p++) {
+        const ink = mask[(flat ? y0 + l : y0 + p) * w + (flat ? x0 + p : x0 + l)] === 1;
+        if (ink && !on) runs++;
+        on = ink;
+      }
+      if (runs) { total += runs; lines++; }
+    }
+    return lines ? total / lines : 0;
+  }
   // Settings are shares of the picture's long side, never values for one drawing.
-  const DEFAULTS = { sat: 90, window: 60, contrast: 22, wobble: 2, minLen: 0.07, gap: 0.008, touch: 0.02, edge: 0.02, clear: 0.05, keep: 0.5, close: 0.04, simple: 0.012 };
+  const DEFAULTS = { sat: 90, window: 60, contrast: 22, wobble: 2, minLen: 0.07, gap: 0.008, touch: 0.02, edge: 0.02, clear: 0.05, keep: 0.5, close: 0.04, simple: 0.012, thin: 0.015, textTall: 0.09, textWide: 0.5, strokes: 1.8 };
   // Main entry. Returns walls and the outline in image pixels, and the bounding box of all walls.
   function detectWalls(rgba, w, h, opts) {
     const o = Object.assign({}, DEFAULTS, opts);
@@ -293,6 +336,7 @@
     const long = Math.max(w, h);
     const deg = skewAngle(mask, w, h);
     const flat = deg ? level(mask, w, h, deg) : { mask, w, h, back: null };
+    flat.mask = dropWords(flat.mask, flat.w, flat.h, o);
     const min = Math.max(8, Math.round(long * o.minLen)), gap = Math.round(long * o.gap);
     const hs = merge(bridged(widen(flat.mask, flat.w, flat.h, o.wobble, true), flat.w, flat.h, min, gap, true), true);
     const vs = merge(bridged(widen(flat.mask, flat.w, flat.h, o.wobble, false), flat.w, flat.h, min, gap, false), false);
@@ -306,7 +350,7 @@
     if (!walls.length) return { walls: [], box: null, outline: null };
     return { walls, box: boxOf(walls), outline: ring ? ring.map(back) : null };
   }
-  const api = { darkMask, localMask, widen, bridged, clusters, planOnly, outlineOf, simplify, runs, merge, skewAngle, level, detectWalls, DEFAULTS };
+  const api = { dropWords, darkMask, localMask, widen, bridged, clusters, planOnly, outlineOf, simplify, runs, merge, skewAngle, level, detectWalls, DEFAULTS };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_DETECT = api;
 })(typeof window !== "undefined" ? window : globalThis);

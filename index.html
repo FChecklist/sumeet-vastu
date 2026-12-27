@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.4.0. Change ID: CHG-SUMV-20261226-001. Date 2026-12-26.
+<!-- Project SUMV, version 0.5.0. Change ID: CHG-SUMV-20261227-001. Date 2026-12-27.
      Purpose: ONE SCREEN, guided. The six steps are always listed at the top, then 'What to do now' in one
      sentence, the plan, the action area, and Back / Undo / Next. Built for 360 to 480 px wide screens. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sumeet Vastu Project (SUMV) v0.4.0</title>
+<title>Sumeet Vastu Project (SUMV) v0.5.0</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -235,20 +235,33 @@
         <label class="check"><input type="checkbox" id="covered"> Covered</label>
         <div id="count-list" class="choice"><p class="msg">Tick what counts in the zone area. Only types that exist in your plan are listed.</p></div>
         <p id="counted-line" class="msg"></p>
-        <p class="msg">Skip is off while areas are drawn. Tap Undo below to remove them.</p>
+        <p id="skip-why" class="msg" hidden>Skip is off while areas are drawn. Tap Undo below to remove them.</p>
       </div>
 
       <!-- STEP 5 -->
       <div class="step" data-for="5" hidden>
         <label class="check"><input type="checkbox" id="centre-ok"> Centre is right</label>
+        <div id="keep" hidden>
+          <div class="keepbtns">
+            <button id="save-png" type="button" class="btn">Save picture</button>
+            <button id="save-pdf" type="button" class="btn">Save PDF</button>
+            <button id="print-btn" type="button" class="btn">Print</button>
+            <button id="share-btn" type="button" class="btn primary">Share</button>
+          </div>
+          <p id="keep-msg" class="msg" role="status"></p>
+        </div>
         <p id="results-why" class="msg" role="status" hidden></p>
         <p id="results-ok" class="msg" role="status"></p>
         <p id="centre-line" class="msg"></p>
-        <p class="msg">Ring = element, bars = above/below average. Blue = water (to confirm), light green = air, light red = fire, yellow = earth. NE, S, WSW, W, WNW and NW have no element on the owner's sheet (NE to confirm).</p>
+        <p id="verdict" class="verdict" hidden></p>
+        <p class="msg">Green: that direction has clearly more floor area than the others. Red: clearly less. Grey: about average.</p>
+        <p class="msg">Outer ring colours: blue is water, green is air, red is fire, yellow is earth. Directions without a colour have none.</p>
+        <p class="msg">The names on the drawing are the 16 zones. Untick 16-zone to see the 12 zone names.</p>
         <div class="chips">
           <label class="chip"><input type="checkbox" id="chkCommon"><span>Common</span></label>
           <label class="chip"><input type="checkbox" id="chkPadas"><span>Padas</span></label>
         </div>
+        <p id="padas-note" class="msg" hidden>Padas are small equal parts of each side, numbered 1 to 8 (N1 to N8 on the north side, and so on).</p>
         <details id="charts-sheet" open>
           <summary>Bar charts</summary>
           <div id="charts"></div>
@@ -277,6 +290,7 @@
     </footer>
   </section>
 </div>
+<div id="print-area" aria-hidden="true"></div>
 <div id="straight" class="straight" role="dialog" aria-label="Make the photo straight" hidden>
   <p><b>Tap the 4 corners of the plan.</b></p>
   <canvas id="straight-canvas"></canvas>
@@ -296,6 +310,7 @@
 <script src="zonearea.js"></script>
 <script src="quality.js"></script>
 <script src="sample.js"></script>
+<script src="report.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

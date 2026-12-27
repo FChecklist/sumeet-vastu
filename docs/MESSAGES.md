@@ -31,8 +31,8 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "Scale set. Sizes are set from your real length." | setScaleFromPoints | scale saved | yes: sayAfterSave |
 | "Counted area:" (followed by the numbers) | countedLine | none (live line) | - |
 | "Tick what counts in the zone area. Rooms and bathrooms always count." | renderCountList | none | - |
-| "Centre moved, re-confirm?" (followed by the distance) | updateCentreState | centre changed (saved by refresh) | state note |
-| "Centre moved by " (followed by the distance and "Tick 'Centre is right' to confirm.") | centre marker drag | manual centre saved | yes: save on release |
+| "Your drawing changed, so the black dot moved. Check it again." | updateCentreState | centre changed (saved by refresh) | state note |
+| "Centre moved by hand" (with the distance once the scale is set, then "Tick 'Centre is right' to confirm.") | centre marker drag | manual centre saved | yes: save on release |
 | "Back to the centre of gravity." | Back to centre button | manual centre cleared | yes: save then refresh |
 | "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use." | save() failure (banner and message) | every save | the banner IS the failure message |
 | "The picture was for this visit only, so it is gone after the refresh. Your walls and steps are kept." | hydrateImage (next visit) | none (the visit-only picture is gone) | - |
@@ -63,8 +63,7 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "The stair controls change the selected stair." / "The area controls change the selected area." | syncStructControls (selected) | none (the label) | - |
 | "No walls drawn. Results are not meaningful yet." | refresh (step 5, no walls) | none (the reason) | - |
 | "Results need a plan picture. Add one in step 1." | confirmWhy (step 5, no picture) | none (the reason for the disabled Confirm) | yes |
-| "Undone." | undo (the picture did not change) | the drawing is restored from the snapshot | yes |
-| "Undone. The picture cannot be undone: the plan shows the picture as it is now." | undo (the picture differs from the snapshot's) | the drawing is restored; the picture is not | yes |
+| "Undone." | undo (a removed or replaced picture comes back too) | the drawing is restored from the snapshot | yes |
 | "Start again? This will remove: " (followed by the items, or "nothing you drew", and "You can undo it.") | Start over confirm | none until the user confirms | generated from the table |
 | "Selection cleared: the next stair will be" (followed by the kind and direction) | controlChanged (a stair control with an area selected) | selection cleared | yes |
 | "Selection cleared: the next area will be" (followed by the type) | controlChanged (an area control with a stair selected) | selection cleared | yes |

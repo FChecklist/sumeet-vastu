@@ -137,6 +137,14 @@ for (const [w, h] of [[360, 740], [480, 800]]) {
       await page.reload();
       await page.setInputFiles("#file", FIX);
       await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
+      // the question is only asked for work the user made: here the walls are kept by the user (0.5.0)
+      await page.evaluate(() => {
+        const st = JSON.parse(localStorage.getItem("sumv.state.v020"));
+        st.walls.forEach(w => { w.src = "traced"; });
+        localStorage.setItem("sumv.state.v020", JSON.stringify(st));
+      });
+      await page.reload();
+      await expect(page.getByTestId("map-image")).toHaveCount(1, { timeout: 20000 });
       await page.setInputFiles("#file", FIX);
       await onScreen(page, "replace question", ["#replace-ok", "#replace-cancel"]);
     });

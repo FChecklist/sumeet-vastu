@@ -17,7 +17,8 @@
     return [...names].filter(k => leftOutOf(S.leaveOut, k) !== leftOutOf(DEFAULT_LEAVE, k)).sort();
   }
   const ITEMS = {
-    walls: { label: "drawn walls", count: S => S.walls.length, empty: S => { S.walls = []; } },
+    // Walls the app read from the picture and the user never kept are not the user's work: they are not counted.
+    walls: { label: "drawn walls", count: S => S.walls.filter(w => w.src !== "suggested" || S.wallsOk).length, empty: S => { S.walls = []; } },
     rooms: { label: "room types and bathrooms", count: S => Object.keys(S.rooms || {}).length, empty: S => { S.rooms = {}; } },
     holes: { label: "answers for closed loops", count: S => Object.keys(S.holes || {}).length, empty: S => { S.holes = {}; } },
     stairs: { label: "stairs and lifts", count: S => S.stairs.length, empty: S => { S.stairs = []; } },
@@ -76,7 +77,7 @@
   function removalText(S, trigger) {
     const d = describeTrigger(S, trigger);
     if (!d.asks) return "";
-    return "This will remove: " + d.removes.map(r => (r.key === "walls" || r.key === "stairs" || r.key === "outdoor" ? r.count + " " : "") + r.text).join(", ") + ".";
+    return "This will remove: " + d.removes.map(r => (r.key === "walls" || r.key === "stairs" || r.key === "outdoor" ? r.count + " " : "") + (r.key === "walls" && r.count === 1 ? "drawn wall" : r.text)).join(", ") + ".";
   }
 
   // Apply a confirmation kind to a state object S (mutates S). Returns the names of what it cleared.

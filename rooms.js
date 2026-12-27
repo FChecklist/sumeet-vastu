@@ -169,6 +169,25 @@
     };
     return walls.filter(w => !edges.some(e => onEdge(w.a, e) && onEdge(w.b, e))).concat(edges.map(e => Object.assign({ src: src || "suggested" }, e)));
   }
+  // For a hand-tapped outline: a wall that runs alongside an edge (nearly the same direction, within tol of it,
+  // and mostly inside the edges' length) is the same outer wall read a little differently. It goes, so the outer
+  // wall is never drawn twice and no thin false rooms appear.
+  function replaceAlong(walls, ring, tol) {
+    return walls.filter(w => {
+      const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = Math.hypot(dx, dy);
+      if (L < EPS) return false;
+      let covered = 0;
+      ring.forEach((c, i) => {
+        const d = ring[(i + 1) % ring.length], ex = d.x - c.x, ey = d.y - c.y, M = Math.hypot(ex, ey);
+        if (M < EPS || Math.abs(dx * ey - dy * ex) > 0.25 * L * M) return;            // another direction
+        const off = p => Math.abs((p.x - c.x) * ey - (p.y - c.y) * ex) / M;
+        if (off(w.a) > tol || off(w.b) > tol) return;
+        const t = p => ((p.x - c.x) * ex + (p.y - c.y) * ey) / M;
+        covered += Math.max(0, Math.min(M, Math.max(t(w.a), t(w.b))) - Math.max(0, Math.min(t(w.a), t(w.b))));
+      });
+      return covered < 0.6 * L;
+    });
+  }
   // Inner walls that stop a little short of (or run a little past) a hand-tapped outer wall are moved onto it,
   // each along its own direction, when the crossing is at most tol from the end. Longer gaps are real openings.
   function reachRing(walls, ring, tol) {
@@ -341,7 +360,7 @@
   // Hand sketches were read as dozens of rooms (62 and 25), so before that no number is shown.
   function canCountRooms(walls, wallsOk) { return !!wallsOk || !walls.some(w => w.src === "suggested"); }
 
-  const api = { canCountRooms, roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, addOutline, reachRing, suggestWalls, coverage, MIN_COVER };
+  const api = { canCountRooms, roomFaces, inside, roomAt, signedArea, splitSegments, centroid, openEnds, gaps, allFaces, snapEnds, roomKeyOf, isNestedIn, onSegment, joinEnds, mergePieces, replaceAlong, addOutline, reachRing, suggestWalls, coverage, MIN_COVER };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_ROOMS = api;
 })(typeof window !== "undefined" ? window : globalThis);
