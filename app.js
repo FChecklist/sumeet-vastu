@@ -182,8 +182,9 @@
   async function saveWork() {
     $("intake-msg").classList.remove("is-error");
     let state = storedCopy(true), picture = S.img && S.img.href, smaller = false;
-    let text = SUMV_WORK.pack(state, picture, appVersion());
-    if (picture && new Blob([text]).size > MAX_WORK_BYTES) {
+    let text = null;
+    try { text = SUMV_WORK.pack(state, picture, appVersion()); } catch (e) { /* too big even to write out: the smaller copy is tried */ }
+    if (picture && (!text || new Blob([text]).size > MAX_WORK_BYTES)) {
       try {
         const im = new Image(); im.src = picture; await im.decode();
         const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;

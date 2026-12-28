@@ -85,6 +85,7 @@ test("a very large picture kept for this visit saves a work file that opens agai
     const dt = new DataTransfer(); dt.items.add(new File([blob], "big.jpg", { type: "image/jpeg" }));
     input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  await page.locator("#use-this").click({ timeout: 90000 }); // the picture is shown first
   await expect(page.locator("#big-choice")).toBeVisible({ timeout: 90000 });
   await page.locator('input[name="big"][value="keep"]').check();
   await page.locator("#big-ok").click();
