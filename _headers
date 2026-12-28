@@ -5,3 +5,8 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+# The offline worker itself must be checked on every visit, so a new version is noticed at once.
+/sw.js
+  Cache-Control: no-cache
+/version.json
+  Cache-Control: no-cache

@@ -1,6 +1,6 @@
 # Sumeet Vastu Project (SUMV)
 
-Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.5.0. Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.5.0, commit 206027e, deployed 27 Dec 2026). Go-live plan: docs/GO-LIVE.md.
+Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.6.0 (not deployed). Preview: preview.sumeet-vastu.pages.dev. Production: sumeet-vastu.pages.dev (0.5.0, commit 206027e, deployed 27 Dec 2026). Go-live plan: docs/GO-LIVE.md.
 
 ## Files
 - `report.js` the result as a picture or PDF (own code; nothing is sent anywhere).
@@ -9,6 +9,10 @@ Mobile-only web app (stage 1). Project code SUMV (P13). Version 0.5.0. Preview: 
 - `core.js` pure maths (average, above/below levels, red/green, common area) with `core.test.js`.
 - `zones.js` zone TABLES as data. 16 zones from the owner's sheet (22.5 degrees, centred on the direction). 12 zones (30 degrees, centred on N, N-NE, ..., N-NW): CONFIRMED by owner 17 Dec 2026 (15 degrees either side of each label).
 - `geometry.js` exact polygon-wedge clipping (areas, common region). `core.js` owner rules (AVG, UPPER, LOWER, colours, borderline).
+
+## Without internet, updates and the work file (0.6.0)
+- `sw.js` keeps the app files at the first visit; online, the network is always used first. `pwa.js` shows "New version - Reload" and never reloads by itself. `scripts/build.js` writes the file list and version into `dist/sw.js`, so a new app file only has to be added to its `ASSETS`.
+- `workfile.js`: "Save my work file" / "Open my work file" (work and plan picture in one `.json` file, on the phone only).
 
 ## Reading the walls from a picture
 `detect.js` is our own code using textbook methods (local-average threshold, deskew, run-length lines, grouping of touching lines, flood fill from the picture edge for the outline, Douglas-Peucker corner reduction). Words on the plan are wiped first (small separate shapes with several strokes); a word that touches a wall is not separated. No third-party code or model is used, so it adds no licence notice. Settings are shares of the picture size, the same for every drawing. Doors, windows and stairs are not read.
@@ -43,7 +47,7 @@ Wrangler is used through npx, not a devDependency: `cd dist && npx wrangler@4 pa
 
 
 ## Deploy (preview only, never production without the PM)
-1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the 22 files (app files, pdf.js pair, 404 page, _headers, _redirects) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
+1. `npm run build` (preview) or `npm run build:production` (production; `version.json` then says channel "production") copies the app files (listed in scripts/build.js) plus version.json into `dist/` (see scripts/build.js). Nothing else is published.
 2. `npx --yes wrangler pages deploy dist --project-name sumeet-vastu --branch preview`
 Do not use `--branch main`. Production is a separate decision (owner order: P13 beta after P05 to P10).
 

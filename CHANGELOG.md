@@ -1,3 +1,10 @@
+## 0.6.0 (28 Dec 2026). Not deployed.
+- Change CHG-SUMV-20261228-001. After the first visit the app opens without internet, and it can be added to the home screen.
+- Online, the newest files are always used. When a newer version is ready, 'New version - Reload' is shown; the page is never reloaded by itself.
+- After work is first saved, the app asks the browser not to clear it (a request only; the browser may refuse).
+- Step 1: 'Save my work file' (the work and the plan picture in one file) and 'Open my work file'. Opening asks first when there is work, and Undo brings the earlier work back.
+- No change to the drawing reader, the Vastu calculations or saved plans. Not tested on a real phone.
+
 ## 0.5.0 (27 Dec 2026). Live in production 27 Dec 2026 (PR 19).
 - Fixes from the user test of 0.4.0 (CHG-SUMV-20261227-001).
 - Room names and other words on a drawing, English or Hindi, are no longer read as walls (own code, on the phone). A word that touches a wall is still not separated from it.

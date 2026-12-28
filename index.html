@@ -1,12 +1,18 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.5.0. Change ID: CHG-SUMV-20261227-001. Date 2026-12-27.
+<!-- Project SUMV, version 0.6.0. Change ID: CHG-SUMV-20261228-001. Date 2026-12-28.
+     0.6.0: works without internet (sw.js, pwa.js, manifest) and a work file can be saved and opened.
      Purpose: ONE SCREEN, guided. The six steps are always listed at the top, then 'What to do now' in one
      sentence, the plan, the action area, and Back / Undo / Next. Built for 360 to 480 px wide screens. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sumeet Vastu Project (SUMV) v0.5.0</title>
+<title>Sumeet Vastu Project (SUMV) v0.6.0</title>
+<meta name="app-version" content="0.6.0">
+<meta name="theme-color" content="#3b4cca">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -103,6 +109,11 @@
           <label class="radio"><input type="radio" name="rm" value="all"><span>Remove everything</span></label>
           <div class="row"><button id="rm-cancel" class="btn">Cancel</button><button id="rm-ok" class="btn primary">Remove</button></div>
         </fieldset>
+        <div id="workfile" class="workfile">
+          <button id="work-save" type="button" class="btn" hidden>Save my work file</button>
+          <button id="work-open" type="button" class="btn">Open my work file</button>
+          <input id="work-input" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
 
       <!-- STEP 2 -->
@@ -311,6 +322,8 @@
 <script src="quality.js"></script>
 <script src="sample.js"></script>
 <script src="report.js"></script>
+<script src="workfile.js"></script>
 <script src="app.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>

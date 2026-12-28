@@ -44,16 +44,28 @@
   // A visit-only image is kept in memory and left out of storage on purpose; that still counts as saved.
   const SAVE_FAIL = "Could not save on this phone: storage is full, so your work is only in this tab. Finish, or start over later with less storage in use.";
   let saveOk = true;
-  function save() {
-    // The picture is kept out of the payload: only its size and name go in (audit A2 M5).
+  // The work as plain data. The picture is kept out: only its size and name go in (audit A2 M5).
+  function storedCopy(keepImg) {
     const { img, ...rest } = S;
     const copy = JSON.parse(JSON.stringify(rest));
-    copy.img = img && !S.imgVisitOnly ? { w: img.w, h: img.h, name: img.name, f: img.f, id: img.id } : null;
-    copy.imgVisitLost = img && S.imgVisitOnly ? { name: img.name } : null;   // said again on the next visit
+    copy.img = img && (keepImg || !S.imgVisitOnly) ? { w: img.w, h: img.h, name: img.name, f: img.f, id: img.id } : null;
+    copy.imgVisitLost = img && S.imgVisitOnly && !keepImg ? { name: img.name } : null;   // said again on the next visit
+    return copy;
+  }
+  // 0.6.0: once there is real work, ask the browser not to clear it. A request only; asked once per page load.
+  let keepAsked = false;
+  function keepWork() {
+    if (keepAsked || !(S.img || S.walls.length)) return;
+    keepAsked = true;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* not offered */ }
+  }
+  function save() {
+    const copy = storedCopy(false);
     let ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(copy)); }
     catch (e) { ok = false; }
     saveOk = ok;
+    if (ok) keepWork();
     const banner = document.getElementById("save-banner");
     if (banner) { banner.textContent = ok ? "" : SAVE_FAIL; banner.hidden = ok; }
     return ok;
@@ -160,6 +172,50 @@
     undone = true;
     refresh();
     sayAfterSave($("intake-msg"), "Undone." + warning);
+  }
+
+  // ---------- 0.6.0: the work file (backup and restore), see workfile.js ----------
+  const MAX_WORK_BYTES = 40 * 1024 * 1024;
+  const appVersion = () => (document.querySelector('meta[name="app-version"]') || {}).content || "";
+  function saveWork() {
+    $("intake-msg").classList.remove("is-error");
+    const text = SUMV_WORK.pack(storedCopy(true), S.img && S.img.href, appVersion());
+    download(new File([text], "sumeet-vastu-work-" + new Date().toISOString().slice(0, 10) + ".json", { type: "application/json" }));
+    $("intake-msg").textContent = "Work file saved. Look in your Downloads.";
+  }
+  const BAD_WORK = "This is not a Sumeet Vastu work file, or it is damaged. Nothing was changed.";
+  function badWork() {
+    $("intake-msg").classList.add("is-error");
+    $("intake-msg").textContent = BAD_WORK;
+    $("intake-msg").scrollIntoView({ block: "nearest" });
+  }
+  async function openWork(file) {
+    let work = null;
+    try { if (file.size <= MAX_WORK_BYTES) work = SUMV_WORK.unpack(await file.text()); } catch (e) { work = null; }
+    if (!work) { badWork(); return; }
+    if ((S.img || S.walls.length) && !confirm("Open this work file? It replaces the work now on this phone. You can undo it.")) return;
+    closePreview(); pendingReplace = null; pendingBig = null; wantStraight = false;
+    ["replace-choice", "big-choice", "remove-choice"].forEach(id => { $(id).hidden = true; });
+    $("intake-msg").classList.remove("is-error");
+    const before = S;
+    mark();                                                      // so Undo can bring the earlier work back, as after 'Start again'
+    const last = JSON.parse(history.pop());
+    last.full = JSON.stringify(Object.assign({}, S, { img: null }));
+    let note = "";
+    const next = SUMV_NORTH.upgrade(Object.assign(blank(), work.state), work.state);
+    next.imgVisitOnly = false; next.imgVisitLost = null;
+    next.img = next.img && work.picture ? Object.assign({}, next.img, { href: work.picture, id: "file-" + Date.now().toString(36) }) : null;
+    try { if (next.img) await idbPut(next.img.href); else await idbDelete(); }
+    catch (e) { if (next.img) { next.imgVisitOnly = true; note = " The picture could not be kept after a refresh (the browser refused storage), so it is for this visit only."; } }
+    history.push(JSON.stringify(last));
+    S = next; lastFile = null; pdfDoc = null; outlinePts = null; reloadedUndo = false;
+    try { refresh(); }
+    catch (e) {                                                  // a file that cannot be shown: the earlier work comes back
+      history.pop(); S = before;
+      try { if (S.img && !S.imgVisitOnly) await idbPut(S.img.href); else await idbDelete(); } catch (e2) { /* kept in memory */ }
+      refresh(); badWork(); return;
+    }
+    sayAfterSave($("intake-msg"), "Work file opened." + note);
   }
 
   // ---------- geometry helpers ----------
@@ -1471,6 +1527,7 @@
     $("show-photo").checked = !!S.show[photoKey()];
     $("app").classList.toggle("sheet-big", S.step === 5 && S.show.common);
     // step 1 controls
+    $("work-save").hidden = !hasPlan;
     $("thumb").hidden = !S.img; $("thumb-x").hidden = !S.img; $("remove-img").hidden = !S.img;
     if (S.img && S.img.href) $("thumb").src = S.img.href;
     if (S.img) { $("caption").textContent = S.img.name + " (" + S.img.w + " x " + S.img.h + " px)"; }
@@ -1840,6 +1897,14 @@
   $("chkPadas").addEventListener("change", e => { S.show.padas = e.target.checked; save(); refresh(); });
   $$('input[name="rt"]').forEach(() => {});
   $$('input[name="sd"]').forEach(() => {});
+
+  $("work-save").addEventListener("click", saveWork);
+  $("work-open").addEventListener("click", () => $("work-input").click());
+  $("work-input").addEventListener("change", e => {
+    const f = e.target.files[0];
+    e.target.value = "";               // so the same file can be chosen again
+    if (f) openWork(f);
+  });
 
   // Load, then draw
   load();
