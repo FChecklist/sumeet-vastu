@@ -302,3 +302,12 @@ summary { min-height: 56px; }
 .workfile { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .workfile .btn { flex: 1 1 150px; }
 #app.previewing .workfile, #app.asking .workfile { display: none; }
+
+/* SUMV 0.6.2 (CHG-SUMV-20261228-003, 2026-12-28): the bar with Back and Next is never pushed off the screen.
+   The panel above it scrolls and ends where the bar starts. The warning shown when saving fails takes its height
+   from the app, not from below the screen. #sheet keeps room for the reason line and one row of controls. */
+body { display: flex; flex-direction: column; }
+#app { flex: 1 1 0; min-height: 0; width: 100%; }
+#sheet { min-height: 120px; }
+#app.tight #top { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+@media print { body { display: block; } }

@@ -1,3 +1,6 @@
+## 0.6.2 (28 Dec 2026). Not deployed.
+- Back, Undo and Next are a bar fixed at the bottom of the screen on every step; on short screens or with large phone text it is no longer pushed out of view. The drawing gets shorter first, then the header scrolls (CHG-SUMV-20261228-003).
+
 ## 0.6.1 (28 Dec 2026). Not deployed.
 - A very large picture kept for this visit only could make a work file that could not be opened again. The file now carries a smaller copy of the picture (CHG-SUMV-20261228-002).
 

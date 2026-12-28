@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Project SUMV, version 0.6.1. Change ID: CHG-SUMV-20261228-001. Date 2026-12-28.
+<!-- Project SUMV, version 0.6.2. Change ID: CHG-SUMV-20261228-003. Date 2026-12-28.
      0.6.0: works without internet (sw.js, pwa.js, manifest) and a work file can be saved and opened.
      Purpose: ONE SCREEN, guided. The six steps are always listed at the top, then 'What to do now' in one
      sentence, the plan, the action area, and Back / Undo / Next. Built for 360 to 480 px wide screens. -->
@@ -7,8 +7,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sumeet Vastu Project (SUMV) v0.6.1</title>
-<meta name="app-version" content="0.6.1">
+<title>Sumeet Vastu Project (SUMV) v0.6.2</title>
+<meta name="app-version" content="0.6.2">
 <meta name="theme-color" content="#3b4cca">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -294,12 +294,13 @@
       <p id="confirm-why" class="msg" role="status"></p>
       <div id="panelbar"><button id="more" type="button" class="off">&#9660; More below</button></div>
     </div>
-    <footer id="actions">
-      <button id="back" class="btn">Back</button>
-      <button id="undo2" class="btn">Undo</button>
-      <button id="confirm" class="btn primary">Next</button>
-    </footer>
   </section>
+  <!-- 0.6.2: the bottom bar is outside the sheet, so it stays at the bottom of the screen on every step -->
+  <footer id="actions">
+    <button id="back" class="btn">Back</button>
+    <button id="undo2" class="btn">Undo</button>
+    <button id="confirm" class="btn primary">Next</button>
+  </footer>
 </div>
 <div id="print-area" aria-hidden="true"></div>
 <div id="straight" class="straight" role="dialog" aria-label="Make the photo straight" hidden>

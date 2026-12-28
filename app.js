@@ -1634,6 +1634,7 @@
   function fitPane() {
     const pane = $("plan-pane"), body = $("sheet-body");
     pane.style.height = pane.style.minHeight = "";
+    keepBarRoom();
     moreCue();
     if (!pane.offsetHeight) return;
     const top = body.getBoundingClientRect().top - body.scrollTop;
@@ -1649,9 +1650,23 @@
       const short = Math.ceil(need - body.clientHeight);
       if (short <= 0) break;
       pane.style.minHeight = "0";
-      pane.style.height = Math.max(110, pane.offsetHeight - short) + "px";
+      pane.style.height = Math.max(Math.min(110, pane.offsetHeight), pane.offsetHeight - short) + "px";
       moreCue();
     }
+  }
+  // 0.6.2: Back, Undo and Next must stay on the screen. On a very short screen, or with large phone text, the header,
+  // drawing and panel can need more than the screen has: the drawing gives up height first, then the header scrolls.
+  const SHEET_ROOM = 120;                      // the same as #sheet's min-height in styles.css
+  function keepBarRoom() {
+    const app = $("app"), pane = $("plan-pane");
+    app.classList.remove("tight");
+    const over = () => Math.ceil($("top").offsetHeight + pane.offsetHeight + SHEET_ROOM + $("actions").offsetHeight - (app.clientHeight - parseFloat(getComputedStyle(app).paddingTop)));
+    if (pane.offsetHeight && over() > 0) {
+      const height = Math.max(80, pane.offsetHeight - over());
+      pane.style.minHeight = "0";
+      pane.style.height = height + "px";
+    }
+    if (over() > 0) app.classList.add("tight");
   }
   function moreCue() {
     const b = $("sheet-body"), bar = $("panelbar");
