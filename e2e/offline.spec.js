@@ -3,11 +3,12 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
 test.use({ serviceWorkers: "allow" });
+const URL_ = process.env.SUMV_URL || "http://127.0.0.1:8766/index.html";
 
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem("sumv.state.v020")));
 
 test("opens without internet after the first visit; a new version is announced, never forced", async ({ page, context }) => {
-  await page.goto("/index.html");
+  await page.goto(URL_);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
@@ -33,7 +34,7 @@ test("the browser is asked to keep the work once there is some", async ({ page }
     window.asked = 0;
     Object.defineProperty(navigator.storage, "persist", { configurable: true, value: async () => { window.asked += 1; return true; } });
   });
-  await page.goto("/index.html");
+  await page.goto(URL_);
   expect(await page.evaluate(() => window.asked)).toBe(0);
   await page.locator("#sample-btn").click();
   await expect.poll(() => page.evaluate(() => window.asked)).toBe(1);
@@ -41,7 +42,7 @@ test("the browser is asked to keep the work once there is some", async ({ page }
 
 test("save my work file, start again, open it: the same work and picture come back", async ({ page }) => {
   page.on("dialog", d => d.accept());
-  await page.goto("/index.html");
+  await page.goto(URL_);
   await expect(page.locator("#work-save")).toBeHidden();
   await page.locator("#sample-btn").click();
   await expect(page.locator("#sample-note")).toBeVisible();
@@ -64,7 +65,7 @@ test("save my work file, start again, open it: the same work and picture come ba
 });
 
 test("a wrong file changes nothing", async ({ page }) => {
-  await page.goto("/index.html");
+  await page.goto(URL_);
   await page.locator("#work-input").setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"a":1}') });
   await expect(page.locator("#intake-msg")).toContainText("not a Sumeet Vastu work file");
 });
