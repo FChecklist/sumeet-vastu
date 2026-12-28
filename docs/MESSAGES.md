@@ -93,3 +93,12 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | "This is a sample drawing." | step panel while the practice drawing is in | none until the user acts | - |
 | "Remove the sample drawing and add your own drawing?" | 'Use my own drawing' confirm | none until the user acts | - |
 | "Next is off: tap 'Retake' or 'Use it anyway' first." | confirmWhy (warning on the preview) | none until the user acts | - |
+
+## Work file (0.6.0)
+
+| Message | Where | State change | Checked |
+|---|---|---|---|
+| "Work file saved. Look in your Downloads." | step 1 | none (a file is downloaded) | - |
+| "Work file opened." | step 1 | the work and the picture are replaced by the file's; Undo brings the earlier work back | yes |
+| "Open this work file? It replaces the work now on this phone. You can undo it." | confirm | none until the user acts | - |
+| "This is not a Sumeet Vastu work file, or it is damaged. Nothing was changed." | step 1 | none (file rejected) | - |

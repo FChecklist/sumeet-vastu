@@ -22,3 +22,28 @@ test("build channel is preview by default and production only when asked", () =>
   assert.equal(channel(""), "preview");
   assert.throws(() => execSync("node scripts/build.js --prod", { cwd: __dirname, stdio: "pipe" }));
 });
+
+// 0.6.0: the offline worker. These tests sit in this file because they build dist/ too (one file runs its tests one at a time).
+const harness = require("./sw.harness.js");
+function built() {
+  execSync("node scripts/build.js", { cwd: __dirname, stdio: "pipe" });
+  const dist = path.join(__dirname, "dist");
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.relative(dist, path.join(d, e.name)).split(path.sep).join("/")]);
+  return { dist, files: walk(dist), sw: fs.readFileSync(path.join(dist, "sw.js"), "utf8") };
+}
+test("the offline worker keeps exactly the built files, under this version", () => {
+  const { dist, files, sw } = built();
+  const shell = harness.constant(sw, "SHELL");
+  const notAsked = ["sw.js", "_headers", "_redirects", "404.html"];
+  assert.deepEqual([...shell].sort(), files.filter(f => !notAsked.includes(f)).sort());
+  const v = JSON.parse(fs.readFileSync(path.join(dist, "version.json"), "utf8"));
+  assert.equal(harness.constant(sw, "VERSION"), v.version + "+" + v.commit);
+  const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+  assert.ok(html.includes('name="app-version" content="' + v.version + '"'));
+  for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.ok(shell.includes(m[1]), m[1] + " is used by the page but not kept");
+  const manifest = JSON.parse(fs.readFileSync(path.join(dist, "manifest.webmanifest"), "utf8"));
+  manifest.icons.forEach(i => assert.ok(shell.includes(i.src), i.src));
+});
+test("the offline worker: kept at install, network first online, the kept copy offline", async () => {
+  await harness.behaves(built().sw, "sumv-");
+});

@@ -297,3 +297,8 @@ summary { min-height: 56px; }
   label.btn.big { min-height: 68px; }
   .btn.sample { min-height: 56px; }
 }
+
+/* 0.6.0: save and open a work file (step 1) */
+.workfile { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.workfile .btn { flex: 1 1 150px; }
+#app.previewing .workfile, #app.asking .workfile { display: none; }
