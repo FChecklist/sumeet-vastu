@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.6.0. Change CHG-SUMV-20261228-001. Date 2026-12-28.
+/* Project SUMV, version 0.6.1. Change CHG-SUMV-20261228-001. Date 2026-12-28.
    Purpose: the app opens without internet after the first visit, and nobody is left on an old version.
    How: while online, pages and app files always come from the network. The copy kept on the phone is used only when the network
    cannot be reached (or a page takes more than 4 seconds). Each version has its own cache; older ones are deleted.

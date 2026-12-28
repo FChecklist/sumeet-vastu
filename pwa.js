@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.6.0. Change CHG-SUMV-20261228-001. Date 2026-12-28.
+/* Project SUMV, version 0.6.1. Change CHG-SUMV-20261228-001. Date 2026-12-28.
    Purpose: switch on the offline copy (sw.js) and tell the user when a newer version is ready.
    Nothing is ever reloaded by itself: the user presses Reload. */
 (function () {

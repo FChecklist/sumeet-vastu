@@ -1,4 +1,4 @@
-// Project SUMV, version 0.6.0 (CHG-SUMV-20261228-001: the offline worker list and version are written here). Build: copies ONLY the app files into dist/ (the deploy folder).
+// Project SUMV, version 0.6.1 (CHG-SUMV-20261228-001: the offline worker list and version are written here). Build: copies ONLY the app files into dist/ (the deploy folder).
 // Usage: npm run build (preview) or npm run build:production. Nothing else is published.
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");

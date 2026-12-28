@@ -1,4 +1,7 @@
-## 0.6.0 (28 Dec 2026). Not deployed.
+## 0.6.1 (28 Dec 2026). Not deployed.
+- A very large picture kept for this visit only could make a work file that could not be opened again. The file now carries a smaller copy of the picture (CHG-SUMV-20261228-002).
+
+## 0.6.0 (28 Dec 2026). Live in production 28 Dec 2026 (PR 21).
 - Change CHG-SUMV-20261228-001. After the first visit the app opens without internet, and it can be added to the home screen.
 - Online, the newest files are always used. When a newer version is ready, 'New version - Reload' is shown; the page is never reloaded by itself.
 - After work is first saved, the app asks the browser not to clear it (a request only; the browser may refuse).

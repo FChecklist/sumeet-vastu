@@ -99,6 +99,8 @@ Rule: a success message is shown only when the save worked. Success messages aft
 | Message | Where | State change | Checked |
 |---|---|---|---|
 | "Work file saved. Look in your Downloads." | step 1 | none (a file is downloaded) | - |
+| "The picture in it is a smaller copy, so the file can be opened again." | step 1 | added to the saved message when the picture was too large | - |
+| "The work file could not be saved: the picture is too large. Add the picture again and choose 'Shrink to fit'." | step 1 | none (no file) | - |
 | "Work file opened." | step 1 | the work and the picture are replaced by the file's; Undo brings the earlier work back | yes |
 | "Open this work file? It replaces the work now on this phone. You can undo it." | confirm | none until the user acts | - |
 | "This is not a Sumeet Vastu work file, or it is damaged. Nothing was changed." | step 1 | none (file rejected) | - |
