@@ -175,13 +175,32 @@
   }
 
   // ---------- 0.6.0: the work file (backup and restore), see workfile.js ----------
-  const MAX_WORK_BYTES = 40 * 1024 * 1024;
+  const MAX_WORK_BYTES = SUMV_WORK.MAX_BYTES;
   const appVersion = () => (document.querySelector('meta[name="app-version"]') || {}).content || "";
-  function saveWork() {
+  // 0.6.1: a very large picture (kept for this visit only) could make a file that was too big to open again.
+  // The file then carries a smaller copy of the picture; the picture on screen is not changed.
+  async function saveWork() {
     $("intake-msg").classList.remove("is-error");
-    const text = SUMV_WORK.pack(storedCopy(true), S.img && S.img.href, appVersion());
+    let state = storedCopy(true), picture = S.img && S.img.href, smaller = false;
+    let text = SUMV_WORK.pack(state, picture, appVersion());
+    if (picture && new Blob([text]).size > MAX_WORK_BYTES) {
+      try {
+        const im = new Image(); im.src = picture; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        c.getContext("2d").drawImage(im, 0, 0);
+        const small = shrinkCanvas(c);
+        state = SUMV_WORK.withSmallerPicture(state, small.width, small.height);
+        picture = small.toDataURL("image/jpeg", 0.85); smaller = true;
+        text = SUMV_WORK.pack(state, picture, appVersion());
+      } catch (e) { text = null; }
+    }
+    if (!text || new Blob([text]).size > MAX_WORK_BYTES) {
+      $("intake-msg").classList.add("is-error");
+      $("intake-msg").textContent = "The work file could not be saved: the picture is too large. Add the picture again and choose 'Shrink to fit'.";
+      return;
+    }
     download(new File([text], "sumeet-vastu-work-" + new Date().toISOString().slice(0, 10) + ".json", { type: "application/json" }));
-    $("intake-msg").textContent = "Work file saved. Look in your Downloads.";
+    $("intake-msg").textContent = "Work file saved. Look in your Downloads." + (smaller ? " The picture in it is a smaller copy, so the file can be opened again." : "");
   }
   const BAD_WORK = "This is not a Sumeet Vastu work file, or it is damaged. Nothing was changed.";
   function badWork() {

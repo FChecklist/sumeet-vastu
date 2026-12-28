@@ -69,3 +69,31 @@ test("a wrong file changes nothing", async ({ page }) => {
   await page.locator("#work-input").setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"a":1}') });
   await expect(page.locator("#intake-msg")).toContainText("not a Sumeet Vastu work file");
 });
+
+// 0.6.1: a very large photo kept for this visit only must still make a work file that opens.
+test("a very large picture kept for this visit saves a work file that opens again", async ({ page }) => {
+  test.setTimeout(180000);
+  page.on("dialog", d => d.accept());
+  await page.goto(URL_);
+  await page.evaluate(async () => {
+    const c = document.createElement("canvas"); c.width = 4200; c.height = 3200;
+    const g = c.getContext("2d"), d = g.createImageData(4200, 3200);
+    for (let i = 0; i < d.data.length; i += 4) { d.data[i] = Math.random() * 256; d.data[i + 1] = Math.random() * 256; d.data[i + 2] = Math.random() * 256; d.data[i + 3] = 255; }
+    g.putImageData(d, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.8));
+    const input = document.querySelector("#file");
+    const dt = new DataTransfer(); dt.items.add(new File([blob], "big.jpg", { type: "image/jpeg" }));
+    input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(page.locator("#big-choice")).toBeVisible({ timeout: 90000 });
+  await page.locator('input[name="big"][value="keep"]').check();
+  await page.locator("#big-ok").click();
+  await expect(page.locator("#work-save")).toBeVisible({ timeout: 90000 });
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90000 }), page.locator("#work-save").click()]);
+  const file = test.info().outputPath(download.suggestedFilename());
+  await download.saveAs(file);
+  expect(fs.statSync(file).size).toBeLessThanOrEqual(40 * 1024 * 1024);
+  await expect(page.locator("#intake-msg")).toContainText("smaller copy");
+  await page.locator("#work-input").setInputFiles(file);
+  await expect(page.locator("#intake-msg")).toContainText("Work file opened", { timeout: 60000 });
+});

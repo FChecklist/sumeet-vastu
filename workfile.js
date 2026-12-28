@@ -1,4 +1,4 @@
-/* Project SUMV, version 0.6.0. Change CHG-SUMV-20261228-001. Date 2026-12-28.
+/* Project SUMV, version 0.6.1. Change CHG-SUMV-20261228-001. Date 2026-12-28.
    Purpose: "Save my work file" and "Open my work file". One file holds the whole work and the plan picture, so the user has a
    backup the browser cannot clear. It is made and read on the phone; nothing is sent anywhere. */
 (function (root) {
@@ -21,7 +21,15 @@
     if (s.img && !(isObject(s.img) && isNum(s.img.w) && isNum(s.img.h) && s.img.w > 0 && s.img.h > 0 && isObject(s.img.f) && picture)) return null;
     return { state: s, picture };
   }
-  const api = { pack, unpack };
+  // The largest work file that can be opened again. Whatever is saved must fit under it (0.6.1).
+  const MAX_BYTES = 40 * 1024 * 1024;
+  // The same work with a smaller copy of the picture: the picture's size and scale change together, so it sits
+  // in exactly the same place on the plan and the walls still line up.
+  function withSmallerPicture(state, w, h) {
+    const img = state.img, k = img.w / w;
+    return Object.assign({}, state, { img: Object.assign({}, img, { w, h, f: Object.assign({}, img.f, { s: img.f.s * k }) }) });
+  }
+  const api = { pack, unpack, MAX_BYTES, withSmallerPicture };
   if (typeof module !== "undefined") module.exports = api;
   root.SUMV_WORK = api;
 })(typeof window !== "undefined" ? window : globalThis);
