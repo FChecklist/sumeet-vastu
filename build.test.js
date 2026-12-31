@@ -47,3 +47,9 @@ test("the offline worker keeps exactly the built files, under this version", () 
 test("the offline worker: kept at install, network first online, the kept copy offline", async () => {
   await harness.behaves(built().sw, "sumv-");
 });
+
+// Audit SUM-06: the licence of the bundled pdf.js goes out with the app.
+test("the build publishes the pdf.js licence text", () => {
+  const { dist } = built();
+  assert.match(fs.readFileSync(path.join(dist, "vendor", "PDFJS-LICENSE.txt"), "utf8"), /Apache License/);
+});

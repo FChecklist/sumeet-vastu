@@ -1,3 +1,8 @@
+## Unreleased (31 Dec 2026). Not deployed.
+- The Apache-2.0 licence text of pdf.js is published with the app at vendor/PDFJS-LICENSE.txt (audit SUM-06).
+- The automatic tests install exactly the locked versions (npm ci) and the Playwright version is pinned (audit SUM-12).
+- No screen, wording or calculation change.
+
 ## 0.6.2 (28 Dec 2026). Not deployed.
 - Back, Undo and Next are a bar fixed at the bottom of the screen on every step; on short screens or with large phone text it is no longer pushed out of view. The drawing gets shorter first, then the header scrolls (CHG-SUMV-20261228-003).
 
