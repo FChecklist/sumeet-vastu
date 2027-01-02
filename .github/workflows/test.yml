@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund   # installs exactly what package-lock.json lists (audit SUM-12)
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e           # builds dist/ from this commit, then tests it locally (never the live preview)
